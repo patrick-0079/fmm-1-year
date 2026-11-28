@@ -68,7 +68,12 @@ export async function verifyArcadeStamps(world: World, log: (line: string) => vo
       control("ArrowDown", false);
       assert(e.status === "won", "按住方向键自动略过了通关结算");
     } else if (e instanceof HopGame) {
-      for (let n = 0; n < 8 && e.status === "playing"; n++) {
+      for (let n = 0; n < 16; n++) {
+        if (e.status === "won") {
+          assert(e.score === 8 && !save().achievements.earned.includes("rabbit-satchel"), "通关时提前盖了双倍奖励章");
+          continuePlay();
+        }
+        assert(e.status === "playing", "月兔双倍挑战中断");
         const next = e.platforms[e.platformId + 1];
         const time = (175 + Math.sqrt(175 ** 2 + 880 * (next.y - 5 - e.y))) / 440;
         control(" ", true);
@@ -76,6 +81,8 @@ export async function verifyArcadeStamps(world: World, log: (line: string) => vo
         control(" ", false);
         for (let i = 0; i < 200 && !e.grounded; i++) tick(1/120);
       }
+      assert(e.score === 16 && save().achievements.earned.includes("rabbit-satchel") &&
+        readInventory(localStorage.getItem(INVENTORY_KEY)).owned.includes("rabbitSatchel"), "跳到第 16 个平台后没有收到斜挎包和对应徽章");
     } else if (e instanceof FlightGame) {
       for (let i = 0; i < 7000 && e.score < 16 && e.status !== "lost"; i++) {
         if (e.status === "won") {

@@ -63,6 +63,7 @@ export class Inventory {
   gardenTape: () => GardenTape = () => "missing";
   private mailCleanups: (() => void)[] | null = null;
   private onBagReturn?: () => void;
+  private scrollBeforeOpen = 0;
   private trigger = document.querySelector<HTMLButtonElement>(".bag-toggle")!;
   private root: HTMLElement = document.querySelector(".inventory-panel")!;
   private tab: BagTab = "wardrobe";
@@ -307,6 +308,7 @@ export class Inventory {
   }
   open() {
     if (!this.root.hidden || !this.canOpen()) return;
+    this.scrollBeforeOpen = window.scrollY;
     this.root.hidden = false;
     this.tab = "wardrobe";
     this.category = "all";
@@ -425,7 +427,7 @@ export class Inventory {
       document.querySelector<HTMLButtonElement>("#game-help[open] .help-close")?.focus({ preventScroll: true });
     } else {
       this.world.canvas.focus({ preventScroll: true });
-      if (!onReturn) revealGame(this.world.canvas);
+      if (!onReturn) revealGame(this.world.canvas, this.scrollBeforeOpen);
     }
     onReturn?.();
   }

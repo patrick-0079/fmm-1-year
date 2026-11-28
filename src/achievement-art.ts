@@ -540,6 +540,14 @@ const art: Record<string, (c: Ink, choice?: string) => void> = {
       oval(c, x, y, 1, 1, "#a26e67");
     line(c, rose, [5, 15], [26, 15]);
   },
+  "rabbit-satchel"(c) {
+    line(c, ink, [5, 17], [8, 7], [15, 4], [23, 5], [27, 9], [22, 18]);
+    line(c, gold, [6, 17], [9, 8], [15, 5], [22, 6], [26, 9], [21, 18]);
+    oval(c, 15, 21, 11, 7, ink);
+    oval(c, 15, 21, 10, 6, "#e7b792");
+    token(c, "bunny", 15, 18, 15);
+    flower(c, 22, 16, rose);
+  },
   "flight-16"(c) {
     gate(c, 11, 19, 7);
     gate(c, 21, 11, 8);

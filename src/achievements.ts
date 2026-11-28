@@ -118,6 +118,7 @@ const days = [
 ] as const;
 const advanced: Definition[] = [
   { id: "all-games", chapter: "advanced", name: "游园券上盖满啦", difficulty: "挑战", description: "将下方七款小游戏各通关一次，小镇四款，回声遗迹三款。每款的通关记录都会保留，可以分次完成。" },
+  { id: "rabbit-satchel", chapter: "advanced", name: "花环兔斜挎包", difficulty: "进阶", description: "任选一款游园小游戏，通关后选择「继续游玩」，在同一局达到双倍目标，收下花环兔斜挎包。" },
   { id: "flight-16", chapter: "advanced", name: "星门后面还有星门", difficulty: "挑战", description: "在「芙芙晚安飞行」的任意一局中，穿过第 8 道星门时选择「继续游玩」，接着飞过第 16 道星门。" },
   { id: "miner-320", chapter: "advanced", name: "再往井底一点", difficulty: "进阶", description: "在「琥珀深井黄金矿工」的任意一局中，攒够 160 矿光时选择「继续游玩」，在同一局攒到至少 320 矿光。" },
   ...days.map(({ days, name, difficulty }): Definition => ({
@@ -303,6 +304,11 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
   const allGames = meter(clearedGames, gameRows.length, "款游戏",
     gameRows.map(g => `${ARCADES[g.id].title} · ${(progress.arcadeBests[g.id] ?? 0) >= g.goal ? "已通关" : "待通关"}`));
   meters.set("all-games", allGames);
+  const hasSatchel = context.owned.includes("rabbitSatchel");
+  const doubleGoal = yesNo(hasSatchel || gameRows.some(g => (progress.arcadeBests[g.id] ?? 0) >= g.goal * 2));
+  if (hasSatchel) doubleGoal.progressLabel = "已收下花环兔斜挎包";
+  doubleGoal.details = gameRows.map(g => `${ARCADES[g.id].title} · 单局最好 ${progress.arcadeBests[g.id] ?? 0} / ${g.goal * 2} ${g.unit}`);
+  meters.set("rabbit-satchel", doubleGoal);
   meters.set("flight-16", meter(progress.arcadeBests.flight ?? 0, 16, "道星门（单局最好）"));
   meters.set("miner-320", meter(progress.arcadeBests.miner ?? 0, 320, "矿光（单局最好）"));
 

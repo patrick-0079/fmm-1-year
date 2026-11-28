@@ -7,7 +7,7 @@ export class BedNote {
   private pin: HTMLButtonElement = document.querySelector(".bed-note-pin")!;
   get isOpen() { return !this.root.hidden; }
   constructor(private world: World) {
-    this.root.innerHTML = `<span class="note-tape" aria-hidden="true"></span><header><span>小叶子的床边便签</span><button class="note-close" aria-label="收起小叶子的便签">×</button></header><div class="bed-note-content"><p>小叶子让你休息一下再重新出发，<br><strong>辛苦啦宝宝</strong><span>♡ 小叶子</span></p></div><small>休息好了，按 E 或点「起身」继续出发</small>`;
+    this.root.innerHTML = `<span class="note-tape" aria-hidden="true"></span><header><span>小叶子的床边便签</span><button class="note-close" aria-label="收起小叶子的便签">×</button></header><div class="bed-note-content"><p>小叶子让你休息一下再重新出发，<br><strong>辛苦啦宝宝</strong><span>♡ 小叶子</span></p></div><small></small>`;
     const illustration = sceneImage(noteImage);
     illustration.alt = "小叶子送来的芙芙四格插画";
     illustration.draggable = false;
@@ -19,6 +19,9 @@ export class BedNote {
   }
   open(message = "") {
     if (this.world.scene !== "room") return;
+    this.root.querySelector("small")!.textContent = this.world.restState?.kind === "lying"
+      ? "休息好了，按 E 或点「起身」继续出发"
+      : "读完后点右上角的 × 收起便签";
     this.root.querySelector(".note-extra")?.remove();
     if (message) {
       const extra = document.createElement("p");

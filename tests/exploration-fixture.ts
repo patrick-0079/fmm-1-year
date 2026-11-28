@@ -420,10 +420,14 @@ q("#check-fox").addEventListener("click",()=>void run(async()=>{
   world.switchScene("challenge",scenes.challenge.hazards[0]);
   await wait(()=>world.scene==="room" && !q(".bed-note").hidden);
   expect(state().achievements.earned.includes("bed-note"),"陷阱复活便签展开后没有盖章");
+  expect(q(".bed-note small").textContent?.includes("起身"),"床上的便签没有提示如何起身");
   expect(bubble.hidden && state().roomFox.waitingForNote,"小狐狸抢在便签之前问候");
   q(".note-close").click();
   await wait(()=>words("嗷呜！") && !state().roomFox.waitingForNote);
-  q(".bed-note-pin").click();q(".note-close").click();
+  world.standUp();
+  q(".bed-note-pin").click();
+  expect(!q(".bed-note").hidden && q(".bed-note small").textContent?.includes("收起便签"),"站着重读便签仍然提示起身");
+  q(".note-close").click();
   await go("garden");expect(state().roomFox.missed===3,"复活重复计数");
   await go("room");expect(bubble.hidden,"第四次仍主动欢迎");
   world.visit(foxNook.id);await wait(()=>words("嗷呜！！呜呜！！") && state().roomFox.rebuffed);
@@ -737,6 +741,18 @@ q("#check-bass").addEventListener("click",()=>void run(async()=>{
     b.left>=map.left-1 && b.right<=map.right+1 && Math.abs(scrollY-sy2)<3,"背包没有完整显示在游戏画面中或打开时页面滚动了");
   key("Escape"); expect(!q(".arcade-hud").hidden && !world.suspended,"背包关闭后小游戏未恢复");
   expect(Math.abs(scrollY-sy2)<3,"收起背包后没有回到打开前的视口");
+  // Leave room below the fixture to scroll the open backpack almost entirely offscreen.
+  const spacer=document.createElement("div");spacer.style.height="100vh";document.body.append(spacer);
+  try {
+    q(".bag-toggle").click();
+    window.scrollBy({top:world.canvas.getBoundingClientRect().bottom-4,behavior:"instant"});
+    const edge=world.canvas.getBoundingClientRect();
+    expect(edge.bottom>0 && edge.bottom<8,"没有将棋盘滚到只剩几像素可见");
+    key("Escape");
+    const restored=world.canvas.getBoundingClientRect();
+    const visible=Math.min(restored.bottom,innerHeight)-Math.max(restored.top,0);
+    expect(visible>=Math.min(restored.height,innerHeight)*.8,"收起背包后仍只看得到棋盘的边缘");
+  } finally {spacer.remove();}
   key("Escape");
   log("调试试穿、传送阵预览与真实存档相互独立；小镇四时段、跳台开局不滚动、小游戏内打开背包均通过");
 }));

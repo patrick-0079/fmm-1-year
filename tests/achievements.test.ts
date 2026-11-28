@@ -65,10 +65,10 @@ test("two open books keep the highest single run and show the score that earned 
   }
 });
 
-test("the book starts with 63 unique stamps in five chapters and seals unopened public letters", () => {
+test("the book starts with 64 unique stamps in five chapters and seals unopened public letters", () => {
   const p = newGame(), { entries, fresh } = reconcileAchievements(p, empty);
-  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 8, 21, 5]);
-  assert.equal(new Set(entries.map(e => e.id)).size, 63);
+  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 8, 21, 6]);
+  assert.equal(new Set(entries.map(e => e.id)).size, 64);
   assert.deepEqual(fresh, []);
   assert.ok(entries.every(e => !e.earned && e.current === 0 && e.progressLabel));
   const mail = entries.filter(e => e.chapter === "letters");
@@ -165,7 +165,26 @@ test("all seven game thresholds match their real engines and advanced scores req
   p.arcadeBests.flight = 15; p.arcadeBests.miner = 319;
   assert.deepEqual(reconcileAchievements(p, empty).fresh, []);
   p.arcadeBests.flight = 16; p.arcadeBests.miner = 320;
-  assert.deepEqual(reconcileAchievements(p, empty).fresh, ["flight-16", "miner-320"]);
+  assert.deepEqual(reconcileAchievements(p, empty).fresh, ["rabbit-satchel", "flight-16", "miner-320"]);
+});
+
+test("the rabbit satchel stamp accepts any single doubled arcade goal or an existing earned bag", () => {
+  const stamp = "rabbit-satchel";
+  const earns = (p: ReturnType<typeof newGame>, owned: string[] = []) =>
+    reconcileAchievements(p, { ...empty, owned }).fresh.includes(stamp);
+  for (const id of Object.keys(ARCADES) as GameId[]) {
+    const p = newGame(), target = createEngine(id).goal * 2;
+    p.arcadeBests[id] = target - 1;
+    assert.equal(earns(p), false, id);
+    p.arcadeBests[id] = target;
+    assert.equal(earns(p), true, id);
+    assert.equal(earns(readProgress(JSON.stringify(p)), ["rabbitSatchel"]), false, id);
+  }
+  const old = newGame();
+  assert.equal(earns(old, ["moonBag"]), false);
+  assert.equal(earns(old, ["rabbitSatchel"]), true);
+  const restored = reconcileAchievements(old, { ...empty, owned: ["rabbitSatchel"] });
+  assert.equal(restored.entries.find(e => e.id === stamp)?.progressLabel, "已收下花环兔斜挎包");
 });
 
 test("split visits, flowers, stars, clues and foreground time require distinct receipts and exact thresholds", () => {
@@ -237,9 +256,9 @@ test("every documented stamp can be completed and replay never duplicates receip
   for (const l of allLetters) markLetterRead(p.residents, l.id);
   for (const id of Object.keys(ARCADES) as GameId[]) p.arcadeBests[id] = 400;
   const ctx = { ...empty, hasBouquet:true, hasFlowerMap:true, owned:["mikoOutfit"], townTalked: TOWN_NPCS.map(n => n.id), playSeconds: 7 * 24 * 60 };
-  assert.equal(reconcileAchievements(p, ctx).fresh.length, 63);
+  assert.equal(reconcileAchievements(p, ctx).fresh.length, 64);
   assert.deepEqual(reconcileAchievements(p, ctx).fresh, []);
-  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 63);
+  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 64);
   assert.deepEqual(readAchievementMemory({ earned: ["cake","bad","cake","gifts"] }).earned, ["cake","gifts"]);
   assert.equal(achievementDefinitions.filter(d => d.id.startsWith("ruin-")).length, 5);
 });

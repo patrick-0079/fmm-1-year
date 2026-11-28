@@ -175,7 +175,8 @@ const cases:DepthCase[]=[
   {id:"dock-north-back-0-1",scene:"town",depth:900,solid:[{x:893,y:882.7}],clear:[{x:893,y:887},{x:893,y:898}],actor:{x:888.2,positions:[891.7,900,910]}},
   {id:"wheat-stair-solitary-post",scene:"town",depth:740,solid:[{x:156,y:725}],clear:[{x:146,y:721},{x:165,y:725}]},
   {id:"blocks-pine",scene:"town",depth:607,solid:[{x:1124,y:544}],clear:[{x:1109,y:523},{x:1136,y:520}],existingOutline:workshopCanopies[0].points,fragments:[workshopCanopies[0].points]},
-  {id:"camp-kettle",scene:"meadow",depth:145,solid:[{x:250,y:117.5},{x:253,y:135}],clear:[{x:251,y:123},{x:238,y:141}]},
+  // Sample the handle opening and the ground beneath the kettle, beyond the animated campfire.
+  {id:"camp-kettle",scene:"meadow",depth:145,solid:[{x:250,y:117.5},{x:253,y:135}],clear:[{x:251,y:123},{x:249,y:147}]},
   {id:"campfire",scene:"meadow",depth:170,solid:[{x:232,y:165},{x:221,y:162}],
     spriteSolid:[{x:231,y:146}],clear:[{x:207,y:146},{x:219,y:140}]},
   {id:"south-rose-arch",scene:"garden",depth:976*gardenScale,solid:[gp(750,830)],clear:[gp(750,900),gp(750,984)],actor:{x:750*gardenScale,positions:[860,950,980].map(y=>y*gardenScale)},edges:{

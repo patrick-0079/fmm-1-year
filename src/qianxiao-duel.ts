@@ -13,7 +13,7 @@ export const cards = {
   lantern: { name: "提灯萤",   attack: 1, health: 2, copies: 2, text: "登场时从牌组摸一张牌。", tag: "摸牌" },
   swallow: { name: "逐星燕",   attack: 2, health: 1, copies: 2, text: "登场当回合就能攻击一次。", tag: "速攻" },
   fawn:    { name: "铃兰幼鹿", attack: 2, health: 3, copies: 2, text: "登场时为自己的牌手回复 1 点生命。", tag: "回春" },
-  spark:   { name: "星火",     attack: 0, health: 0, copies: 2, text: "对敌方牌手或一位伙伴造成 2 点伤害。", tag: "伤害 2" },
+  spark:   { name: "星火",     attack: 0, health: 0, copies: 2, text: "对敌方牌手或一位敌方伙伴造成 2 点伤害。", tag: "伤害 2" },
   wish:    { name: "晚安祈愿", attack: 0, health: 0, copies: 2, text: "为受伤的己方牌手或伙伴回复最多 3 点生命。", tag: "回复 3" },
   shield:  { name: "弦月之盾", attack: 0, health: 0, copies: 2, text: "让一位己方伙伴抵消下一次伤害。护盾不能叠加。", tag: "护盾" },
 } as const;

@@ -1,9 +1,23 @@
 /** Keep the map and its normal controls in view when the player enters or returns to it. */
-export function revealGame(canvas: HTMLCanvasElement) {
+export function revealGame(canvas: HTMLCanvasElement, previousScrollY?: number) {
   const viewport = canvas.closest<HTMLElement>(".game-viewport");
   if (!viewport || document.fullscreenElement) return;
   const visible = window.visualViewport;
   if (visible && visible.scale !== 1) return;
+  if (previousScrollY !== undefined) {
+    const viewTop = visible?.offsetTop ?? 0;
+    const viewBottom = viewTop + (visible?.height ?? document.documentElement.clientHeight);
+    const controls = viewport.querySelectorAll<HTMLElement>(".window-bar, .scene-nav, .touch-controls");
+    const boxes = [canvas.getBoundingClientRect(), ...Array.from(controls).flatMap(control => Array.from(control.getClientRects()))];
+    const fits = (shift: number) => boxes.every(box => box.top - shift >= viewTop - 1 && box.bottom - shift <= viewBottom + 1);
+    const shift = previousScrollY - window.scrollY;
+    // Restore the player's position if it still fits after a resize or rotation.
+    if (fits(shift)) {
+      if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: "instant" });
+      return;
+    }
+    if (fits(0)) return;
+  }
   const style = getComputedStyle(viewport);
   const insetTop = parseFloat(style.scrollMarginTop);
   const top = (visible?.offsetTop ?? 0) + insetTop;
