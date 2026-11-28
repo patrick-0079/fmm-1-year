@@ -6,6 +6,8 @@ import "./visibility.css";
 
 const bounds = rig.visibleBounds;
 const canvasWidth = 600, canvasHeight = 750;
+const gazeOriginX = (canvasWidth / 2 - bounds.left) / bounds.width;
+const gazeOriginY = (canvasHeight * rig.eyeY - bounds.top) / bounds.height;
 
 function clampDrag(offset: number, extent: number, viewport: number, allowance: number) {
   const end = viewport - extent, slack = Math.min(extent, viewport) * allowance;
@@ -22,11 +24,11 @@ export class FufuPet extends HTMLElement {
       .pet-handle{display:block;position:absolute;left:12px;bottom:12px;width:calc(clamp(128px,18vw,184px) * var(--pet-scale,1) * ${bounds.width / canvasWidth});aspect-ratio:${bounds.width}/${bounds.height};border:0;background:transparent;cursor:grab;touch-action:none;padding:0;pointer-events:auto}.pet-handle:active{cursor:grabbing}
       img,span{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
       .artwork{left:${-100*bounds.left/bounds.width}%;top:${-100*bounds.top/bounds.height}%;width:${100*canvasWidth/bounds.width}%;height:${100*canvasHeight/bounds.height}%}
-      .stance,.breath{transform-origin:50% 96%}.stance{transition:transform 260ms ease-out}
+      .stance,.breath{transform-origin:50% 96%}
       .breath{animation:fufu-breathe 3.8s ease-in-out infinite alternate}
       @keyframes fufu-breathe{from{transform:rotate(-1.1deg) scale(1.01,.98)}to{transform:rotate(0) scale(1,1)}}
-      .face{transform-origin:50% ${rig.neckY * 100}%;transition:transform 125ms ease-out}.pupils{transition:transform 65ms ease-out}
-      @media(prefers-reduced-motion:reduce){.stance,.breath,.face,.pupils{animation:none;transition:none;transform:none!important}}
+      .face{transform-origin:50% ${rig.neckY * 100}%}
+      @media(prefers-reduced-motion:reduce){.stance,.breath,.face,.pupils{animation:none;transform:none!important}}
       section{position:fixed;pointer-events:auto;box-sizing:border-box;width:min(180px,100vw);max-height:100dvh;overflow:auto;padding:10px 12px;border-radius:12px;background:#fff4f8;box-shadow:0 2px 10px #72475955}
       label{display:block}label+label{margin-top:6px}output{float:right}input{width:100%;margin:4px 0 0;accent-color:#ba6484}
       .pet-hide{width:100%;margin-top:8px;padding:6px;border:1px solid #d8b6c5;border-radius:8px;background:#fffafc;color:inherit;cursor:pointer}small{display:block;text-align:center;margin-top:4px}
@@ -40,7 +42,6 @@ export class FufuPet extends HTMLElement {
       sizeText = root.querySelector("output")!,
       range = root.querySelector<HTMLInputElement>("#opacity")!,
       stance = root.querySelector<HTMLElement>(".stance")!,
-      artwork = root.querySelector<HTMLElement>(".artwork")!,
       face = root.querySelector<HTMLElement>(".face")!,
       pupils = root.querySelector<HTMLElement>(".pupils")!;
     const events = new AbortController(),
@@ -50,7 +51,11 @@ export class FufuPet extends HTMLElement {
       drag:
         | { id: number; x: number; y: number; left: number; top: number }
         | undefined,
-      moved = false;
+      moved = false,
+      dragNeedsLayout = false,
+      pointerFrame = 0,
+      pointerX = 0,
+      pointerY = 0;
     const key = "fufu-pet-v1";
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "{}");
@@ -71,17 +76,17 @@ export class FufuPet extends HTMLElement {
         );
       } catch {}
     };
-    const layout = () => {
-      if (!this.hidden && left !== undefined && top !== undefined) {
-        const rect = button.getBoundingClientRect();
-        left = clampDrag(left, rect.width, innerWidth, .3);
-        top = clampDrag(top, rect.height, innerHeight, .06);
-        Object.assign(button.style, {
-          left: left + "px",
-          top: top + "px",
-          bottom: "auto",
-        });
-      }
+    const layout = (rect?: DOMRect) => {
+      if (this.hidden || left === undefined || top === undefined) return;
+      rect ??= button.getBoundingClientRect();
+      left = clampDrag(left, rect.width, innerWidth, .3);
+      top = clampDrag(top, rect.height, innerHeight, .06);
+      Object.assign(button.style, {
+        left: left + "px",
+        top: top + "px",
+        bottom: "auto",
+      });
+      return { left, top };
     };
     const placePanel = () => {
       if (panel.hidden) return;
@@ -177,12 +182,30 @@ export class FufuPet extends HTMLElement {
     button.addEventListener(
       "lostpointercapture",
       () => {
-        if (drag && moved) save();
+        if (drag && moved) {
+          if (dragNeedsLayout) layout();
+          dragNeedsLayout = false;
+          save();
+        }
         drag = undefined;
       },
       options,
     );
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const paintPointer = () => {
+      pointerFrame = 0;
+      if (this.hidden || (!dragNeedsLayout && motion.matches)) return;
+      const rect = button.getBoundingClientRect();
+      const origin = dragNeedsLayout ? layout(rect) ?? rect : rect;
+      dragNeedsLayout = false;
+      if (motion.matches) return;
+      const dx = pointerX - origin.left - rect.width * gazeOriginX,
+        dy = pointerY - origin.top - rect.height * gazeOriginY,
+        scale = Math.max(75, Math.hypot(dx, dy));
+      stance.style.transform = `rotate(${(dx / scale) * 4}deg) scaleY(${1 - (dy / scale) * .013})`;
+      face.style.transform = `translate(${(dx / scale) * .45}%,${(dy / scale) * .35}%) rotate(${(dx / scale) * 2.5}deg)`;
+      pupils.style.transform = `translate(${(dx / scale) * rig.eyeTravelX * 100}%,${(dy / scale) * rig.eyeTravelY * 100}%)`;
+    };
     window.addEventListener(
       "pointermove",
       (event) => {
@@ -191,26 +214,26 @@ export class FufuPet extends HTMLElement {
           const dx = event.clientX - drag.x,
             dy = event.clientY - drag.y;
           if (moved || Math.hypot(dx, dy) > 4) {
+            if (!moved) show(false);
             moved = true;
-            show(false);
             left = drag.left + dx;
             top = drag.top + dy;
-            layout();
+            dragNeedsLayout = true;
           }
         }
-        if (motion.matches) return;
-        const rect = artwork.getBoundingClientRect(),
-          dx = event.clientX - rect.left - rect.width / 2,
-          dy = event.clientY - rect.top - rect.height * rig.eyeY,
-          scale = Math.max(75, Math.hypot(dx, dy));
-        stance.style.transform = `rotate(${(dx / scale) * 4}deg) scaleY(${1 - (dy / scale) * .013})`;
-        face.style.transform = `translate(${(dx / scale) * .45}%,${(dy / scale) * .35}%) rotate(${(dx / scale) * 2.5}deg)`;
-        pupils.style.transform = `translate(${(dx / scale) * rig.eyeTravelX * 100}%,${(dy / scale) * rig.eyeTravelY * 100}%)`;
+        pointerX = event.clientX;
+        pointerY = event.clientY;
+        if (!pointerFrame && (dragNeedsLayout || !motion.matches)) {
+          pointerFrame = requestAnimationFrame(paintPointer);
+        }
       },
       options,
     );
     window.addEventListener("resize", () => { layout(); placePanel(); }, options);
-    this.cleanup = () => events.abort();
+    this.cleanup = () => {
+      events.abort();
+      cancelAnimationFrame(pointerFrame);
+    };
   }
   disconnectedCallback() {
     this.cleanup?.();

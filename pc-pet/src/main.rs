@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod motion;
+mod render;
 use motion::{Aim, Motion, Pose};
 use std::{
     cell::RefCell,
@@ -9,7 +10,13 @@ use std::{
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
-    System::LibraryLoader::GetModuleHandleW,
+    System::{
+        LibraryLoader::GetModuleHandleW,
+        Threading::{
+            CreateWaitableTimerExW, SetWaitableTimer, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+            INFINITE, SYNCHRONIZATION_SYNCHRONIZE, TIMER_MODIFY_STATE,
+        },
+    },
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
 
@@ -23,6 +30,9 @@ const SIZES: [i32; 13] = [
     50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500,
 ];
 const SIZE_COMMAND: usize = 10;
+const FRAME_MS: i32 = 16;
+const FALLBACK_TIMER: usize = 1;
+const MENU_TIMER: usize = 2;
 type Sprite = [u8; (ART_WIDTH * ART_HEIGHT * 4) as usize];
 const BODY: &Sprite = include_bytes!("../target/art/body.rgba");
 const HEAD: &Sprite = include_bytes!("../target/art/head.rgba");
@@ -34,9 +44,10 @@ struct State {
     size: i32,
     motion: Motion,
     animate: bool,
-    last: Option<([i16; 7], u8)>,
+    last: Option<((i32, i32), Pose, u8)>,
 }
 thread_local! {static STATE: RefCell<State> = RefCell::new(State {opacity:255,size:100,..Default::default()});}
+thread_local! { static SURFACE: RefCell<Option<Surface>> = const { RefCell::new(None) }; }
 fn size_file() -> Option<std::path::PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|base| {
         std::path::PathBuf::from(base)
@@ -189,98 +200,122 @@ mod tests {
         );
     }
 }
-unsafe fn draw(hwnd: HWND) {
-    let mut rect: RECT = zeroed();
-    GetWindowRect(hwnd, &mut rect);
-    let mut pos: POINT = zeroed();
-    GetCursorPos(&mut pos);
-    let (width, height) = dimensions(STATE.with(|state| state.borrow().size));
-    let pixel_scale = WIDTH as f32 / width as f32;
-    let dx = (pos.x - rect.left) as f32 * pixel_scale - 60.;
-    let dy = (pos.y - rect.top) as f32 * pixel_scale - HEIGHT as f32 * EYE_Y;
-    let scale = dx.hypot(dy).max(75.);
-    let frame = STATE.with(|state| {
-        let mut state = state.borrow_mut();
-        let animate = state.animate;
-        let pose = state.motion.update(Aim(dx / scale, dy / scale), animate);
-        let key = (pose.key(), state.opacity);
-        if state.last == Some(key) {
+struct Surface {
+    size: (i32, i32),
+    dc: HDC,
+    bitmap: HBITMAP,
+    previous_bitmap: HGDIOBJ,
+    pixels: *mut u8,
+}
+
+impl Surface {
+    unsafe fn new(size: (i32, i32)) -> Option<Self> {
+        let (width, height) = size;
+        let dc = CreateCompatibleDC(null_mut());
+        if dc.is_null() {
             return None;
         }
-        state.last = Some(key);
-        Some((state.opacity, pose))
-    });
-    let Some((opacity, pose)) = frame else { return };
-    let dc = CreateCompatibleDC(null_mut());
-    if dc.is_null() {
-        return;
+        let mut info: BITMAPINFO = zeroed();
+        info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+        info.bmiHeader.biWidth = width;
+        info.bmiHeader.biHeight = -height;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        let mut bits = null_mut();
+        let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+        if bitmap.is_null() {
+            DeleteDC(dc);
+            return None;
+        }
+        let previous_bitmap = SelectObject(dc, bitmap);
+        if previous_bitmap.is_null() {
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+            return None;
+        }
+        Some(Self {
+            size,
+            dc,
+            bitmap,
+            previous_bitmap,
+            pixels: bits.cast(),
+        })
     }
-    let mut info: BITMAPINFO = zeroed();
-    info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-    info.bmiHeader.biWidth = width;
-    info.bmiHeader.biHeight = -height;
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    let mut bits = null_mut();
-    let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
-    if bitmap.is_null() {
-        DeleteDC(dc);
-        return;
+
+    unsafe fn paint(&mut self, hwnd: HWND, pose: Pose, opacity: u8) -> bool {
+        let (width, height) = self.size;
+        let pixels = std::slice::from_raw_parts_mut(self.pixels, (width * height * 4) as usize);
+        render::compose(pixels, width, height, pose);
+        UpdateLayeredWindow(
+            hwnd,
+            null_mut(),
+            null(),
+            &SIZE {
+                cx: width,
+                cy: height,
+            },
+            self.dc,
+            &POINT { x: 0, y: 0 },
+            0,
+            &BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: opacity,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            },
+            ULW_ALPHA,
+        ) != 0
     }
-    let old = SelectObject(dc, bitmap);
-    let pixels = std::slice::from_raw_parts_mut(bits as *mut u8, (width * height * 4) as usize);
-    pixels.fill(0);
-    let stance = pose.stance();
-    let Pose {
-        face: Aim(hx, hy),
-        eyes: Aim(ex, ey),
-        ..
-    } = pose;
-    let (sin, cos) = (hx * 2.5f32.to_radians()).sin_cos();
-    for row in 0..height {
-        for col in 0..width {
-            let out = &mut pixels[((row * width + col) * 4) as usize..];
-            let px = (col as f32 + 0.5) * pixel_scale;
-            let py = (row as f32 + 0.5) * HEIGHT as f32 / height as f32;
-            let (px, py) = stance.local(px, py);
-            let sample = |coord: f32| (coord * ART_DENSITY as f32).floor() as i32;
-            blend(out, BODY, sample(px), sample(py));
-            let x = px - 60. - 0.54 * hx;
-            let y = py - HEIGHT as f32 * NECK_Y - 0.525 * hy;
-            let sx = 60. + cos * x + sin * y;
-            let sy = HEIGHT as f32 * NECK_Y - sin * x + cos * y;
-            blend(
-                out,
-                EYES,
-                sample(sx - WIDTH as f32 * EYE_TRAVEL_X * ex),
-                sample(sy - HEIGHT as f32 * EYE_TRAVEL_Y * ey),
-            );
-            blend(out, HEAD, sample(sx), sample(sy));
+}
+
+impl Drop for Surface {
+    fn drop(&mut self) {
+        unsafe {
+            SelectObject(self.dc, self.previous_bitmap);
+            DeleteObject(self.bitmap);
+            DeleteDC(self.dc);
         }
     }
-    let blend_fn = BLENDFUNCTION {
-        BlendOp: AC_SRC_OVER as u8,
-        BlendFlags: 0,
-        SourceConstantAlpha: opacity,
-        AlphaFormat: AC_SRC_ALPHA as u8,
+}
+
+unsafe fn draw(hwnd: HWND) {
+    let mut rect: RECT = zeroed();
+    let mut pos: POINT = zeroed();
+    if GetWindowRect(hwnd, &mut rect) == 0 {
+        return;
+    }
+    let cursor = (GetCursorPos(&mut pos) != 0).then_some(pos);
+    let frame = STATE.with(|state| {
+        let state = state.borrow();
+        let size = dimensions(state.size);
+        let aim = cursor.map_or(Aim::default(), |pos| {
+            let pixel_scale = WIDTH as f32 / size.0 as f32;
+            let dx = (pos.x - rect.left) as f32 * pixel_scale - 60.;
+            let dy = (pos.y - rect.top) as f32 * pixel_scale - HEIGHT as f32 * EYE_Y;
+            let scale = dx.hypot(dy).max(75.);
+            Aim(dx / scale, dy / scale)
+        });
+        let pose = state.motion.pose(aim, state.animate);
+        let frame = (size, pose, state.opacity);
+        (state.last != Some(frame)).then_some(frame)
+    });
+    let Some((size, pose, opacity)) = frame else {
+        return;
     };
-    UpdateLayeredWindow(
-        hwnd,
-        null_mut(),
-        null(),
-        &SIZE {
-            cx: width,
-            cy: height,
-        },
-        dc,
-        &POINT { x: 0, y: 0 },
-        0,
-        &blend_fn,
-        ULW_ALPHA,
-    );
-    SelectObject(dc, old);
-    DeleteObject(bitmap);
-    DeleteDC(dc);
+    let painted = SURFACE.with(|surface| {
+        let Ok(mut surface) = surface.try_borrow_mut() else {
+            return false;
+        };
+        if surface.as_ref().is_none_or(|current| current.size != size) {
+            *surface = Surface::new(size);
+        }
+        surface
+            .as_mut()
+            .is_some_and(|surface| surface.paint(hwnd, pose, opacity))
+    });
+    if painted {
+        STATE.with(|state| state.borrow_mut().last = frame);
+    }
 }
 unsafe fn resize_pet(hwnd: HWND, percent: i32) {
     let mut rect = zeroed();
@@ -310,11 +345,7 @@ unsafe fn resize_pet(hwnd: HWND, percent: i32) {
         0,
         SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE,
     );
-    STATE.with(|state| {
-        let mut state = state.borrow_mut();
-        state.size = percent;
-        state.last = None;
-    });
+    STATE.with(|state| state.borrow_mut().size = percent);
     draw(hwnd);
     if let Some(path) = size_file() {
         if std::fs::create_dir_all(path.parent().unwrap()).is_ok() {
@@ -335,8 +366,11 @@ unsafe fn refresh_motion_setting() {
 unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let mut pos: POINT = zeroed();
     match msg {
-        WM_TIMER => draw(hwnd),
-        WM_SETTINGCHANGE => refresh_motion_setting(),
+        WM_TIMER if wp == FALLBACK_TIMER || wp == MENU_TIMER => draw(hwnd),
+        WM_SETTINGCHANGE => {
+            refresh_motion_setting();
+            draw(hwnd);
+        }
         WM_LBUTTONDOWN => {
             GetCursorPos(&mut pos);
             let mut rect = zeroed();
@@ -389,7 +423,9 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                 AppendMenuW(menu, MF_STRING, id, wide(text).as_ptr());
             }
             SetForegroundWindow(hwnd);
+            SetTimer(hwnd, MENU_TIMER, FRAME_MS as u32, None);
             TrackPopupMenu(menu, TPM_RIGHTBUTTON, pos.x, pos.y, 0, hwnd, null());
+            KillTimer(hwnd, MENU_TIMER);
             DestroyMenu(menu);
         }
         WM_COMMAND => {
@@ -413,6 +449,60 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     }
     0
 }
+
+unsafe fn run_message_loop(hwnd: HWND) {
+    let access = SYNCHRONIZATION_SYNCHRONIZE | TIMER_MODIFY_STATE;
+    let mut timer = CreateWaitableTimerExW(
+        null(),
+        null(),
+        CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+        access,
+    );
+    if timer.is_null() {
+        timer = CreateWaitableTimerExW(null(), null(), 0, access);
+    }
+    let mut msg: MSG = zeroed();
+    if !timer.is_null()
+        && SetWaitableTimer(
+            timer,
+            &(-i64::from(FRAME_MS) * 10_000),
+            FRAME_MS,
+            None,
+            null(),
+            0,
+        ) != 0
+    {
+        loop {
+            let ready =
+                MsgWaitForMultipleObjectsEx(1, &timer, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            if ready == WAIT_FAILED {
+                break;
+            }
+            // Give input a turn even when a frame took longer than the timer interval.
+            if PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
+                if msg.message == WM_QUIT {
+                    break;
+                }
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            if ready == WAIT_OBJECT_0 {
+                draw(hwnd);
+            }
+        }
+        CloseHandle(timer);
+    } else {
+        if !timer.is_null() {
+            CloseHandle(timer);
+        }
+        SetTimer(hwnd, FALLBACK_TIMER, FRAME_MS as u32, None);
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
 fn main() {
     unsafe {
         SetProcessDPIAware();
@@ -448,11 +538,6 @@ fn main() {
         assert!(!window.is_null());
         draw(window);
         ShowWindow(window, SW_SHOWNOACTIVATE);
-        SetTimer(window, 1, 32, None);
-        let mut msg = zeroed();
-        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
+        run_message_loop(window);
     }
 }
