@@ -5,7 +5,6 @@ import { meadowFlock as flock } from "./meadow-ground";
 import { sfx } from "./sound";
 import { drawLightHalo as glow } from "./lights";
 import { bakeLightField } from "./light-field";
-import { outdoorLightReach } from "./light-falloff";
 import { drawWildSprite } from "./wild-art";
 import { drawMapProp } from "./map-prop-frames";
 import type { DepthLayer, World } from "./world";
@@ -344,8 +343,7 @@ export class NightMeadow {
         const light = person.shape ? starLights[person.shape] : meadowStarLight;
         lights.push({x:person.x, y:person.y-8, radius:light.radius*2.1, strength:.7, color:light.halo});
       }
-      const outdoorLights = lights.map(light => ({ ...light, radius: light.radius * outdoorLightReach }));
-      this.lightField = {collection, image:bakeLightField(width,height,outdoorLights).glow};
+      this.lightField = {collection, image:bakeLightField(width,height,lights).glow};
     }
     c.save();
     c.globalCompositeOperation = "screen";
