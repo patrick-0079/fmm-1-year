@@ -27,32 +27,33 @@ export function anniversaryPoster() {
   c.fillRect(0, 0, w, h);
   c.fillStyle = "#fff0da";
   c.beginPath();
-  c.ellipse(19, 23, 17, 19, -.18, 0, Math.PI * 2);
+  c.ellipse(27, 36, 22, 28, -.18, 0, Math.PI * 2);
   c.fill();
 
   // Two rows of gingham make a little tablecloth for the cake.
   c.fillStyle = "#ef9dae";
-  c.fillRect(0, 40, w, 7);
+  const table = h - 14;
+  c.fillRect(0, table, w, 14);
   c.fillStyle = "#ffdcdc";
   for (let x = 0; x < w; x += 8) {
-    c.fillRect(x, 40, 4, 3.5);
-    c.fillRect(x + 4, 43.5, 4, 3.5);
+    c.fillRect(x, table, 4, 7);
+    c.fillRect(x + 4, table + 7, 4, 7);
   }
   if (fufu.naturalWidth) {
     const front = costumeFrame(0, 0);
-    c.drawImage(fufu, front.x, front.y, front.w, front.h, -1, -1, 34.2, 43.7);
+    c.drawImage(fufu, front.x, front.y, front.w, front.h, 2, 10, 44.5, 56.9);
   }
-  if (cake.naturalWidth) c.drawImage(cake, 18, 23, 27, 25);
+  if (cake.naturalWidth) c.drawImage(cake, 59, 45, 27, 25);
 
   c.fillStyle = "#b84c70";
   c.textAlign = "center";
   c.font = 'bold 10px "Microsoft YaHei", "PingFang SC", sans-serif';
-  c.fillText("芙芙", 71.5, 16.5);
+  c.fillText("芙芙", 72, 23);
   c.fillStyle = "#73314d";
   c.font = 'bold 11.5px "Microsoft YaHei", "PingFang SC", sans-serif';
-  c.fillText("一周年快乐", 71.5, 32);
+  c.fillText("一周年快乐", 72, 40);
   c.fillStyle = "#c88047";
-  for (const [x, y] of [[52, 11.5], [90, 11.5], [36, 7]]) {
+  for (const [x, y] of [[52, 16], [92, 15], [41, 10], [93, 55]]) {
     c.beginPath();
     c.moveTo(x, y - 2.8);
     c.lineTo(x + .7, y - .65);

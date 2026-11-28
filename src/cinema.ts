@@ -1,6 +1,6 @@
 import type { World } from "./world";
 import type { GardenTape } from "./core";
-import { gardenFilm, gardenScreen, televisionSilhouette } from "./cinema-config";
+import { gardenCinemaDepth, gardenCinemaFocus, gardenFilm, gardenScreen, televisionBounds, televisionFragments } from "./cinema-config";
 import { anniversaryPoster } from "./cinema-poster";
 import { drawGardenScreen } from "./cinema-screen";
 import { CinemaSession, mediaTime, containVideo, gardenScreeningHint } from "./cinema-state";
@@ -9,6 +9,7 @@ import { FilmPreloader, downloadLabel, filmDownloadAmount } from "./film-preload
 import { traffic } from "./network-debug";
 import { reservedShortcut, readingTarget } from "./input";
 import { revealGame } from "./game-viewport";
+import { mapFragment } from "./map-fragment";
 
 export class GardenCinema {
   private session = new CinemaSession();
@@ -36,6 +37,10 @@ export class GardenCinema {
       action = world.onAction,
       pointer = world.onPointer;
     const cancel = world.onInputCancel;
+    const outline = new Path2D();
+    for (const fragment of televisionFragments) outline.addPath(mapFragment(fragment).mask);
+    const { left, right, top, bottom } = televisionBounds;
+    const cover = { x: left, y: top, w: right - left, h: bottom - top };
     world.onInputCancel = () => {
       cancel();
       if (world.suspended && this.active) {
@@ -46,12 +51,12 @@ export class GardenCinema {
     };
     world.getDepthLayers = () => world.scene !== "garden" ? layers() : [
       ...layers(),
-      { y: 273, draw: (c) => {
+      { y: gardenCinemaDepth, outline, draw: (c) => {
         c.save();
         const feet = world.player;
-        if (!this.active && feet.x > 635 && feet.x < 792 && feet.y > 169 && feet.y < 273)
+        if (!this.active && feet.x > left && feet.x < right && feet.y > top && feet.y < gardenCinemaDepth)
           c.globalAlpha *= 0.64;
-        world.drawMapFragment(c, televisionSilhouette);
+        world.drawMapCover(c, cover, outline);
         this.draw(c);
         c.restore();
       } },
@@ -167,6 +172,9 @@ export class GardenCinema {
     const filmRate = traffic?.film;
     if (filmRate) this.download.onBytes = bytes => filmRate.add(bytes, performance.now());
     window.addEventListener("online", () => this.prepare());
+    const resize = new ResizeObserver(() => this.focusScreen());
+    resize.observe(this.world.canvas);
+    resize.observe(this.hud);
     this.render();
   }
   prepare() {
@@ -186,6 +194,15 @@ export class GardenCinema {
   get active() {
     return this.session.active;
   }
+  private focusScreen() {
+    if (!this.active || this.expanded) return;
+    const canvas = this.world.canvas.getBoundingClientRect();
+    const clearHeight = Math.min(canvas.height, this.hud.getBoundingClientRect().top - canvas.top);
+    if (!canvas.width || clearHeight <= 0) return;
+    const maxZoom = window.matchMedia("(max-width: 540px)").matches ? 4 : 2.7;
+    const { point, zoom } = gardenCinemaFocus(canvas.width, canvas.height, clearHeight, maxZoom);
+    this.world.setFocus(point, zoom);
+  }
   open() {
     if (this.world.scene !== "garden" || !this.session.open(this.getTape())) return;
     this.ensureVideo();
@@ -196,11 +213,10 @@ export class GardenCinema {
     this.lastStage = "";
     this.world.standUp();
     this.world.clearInput();
-    const phone = window.matchMedia("(max-width: 540px)").matches;
-    this.world.setFocus({ x: 711, y: phone ? 231 : 250 }, phone ? 4 : 2.7);
     this.world.paused = true;
     this.world.canvas.parentElement!.classList.add("cinema-active");
     this.render();
+    this.focusScreen();
     this.world.canvas.focus({ preventScroll: true });
     revealGame(this.world.canvas);
   }
@@ -343,6 +359,7 @@ export class GardenCinema {
     this.player.hidden = true;
     this.video!.controls = false;
     this.render();
+    this.focusScreen();
     this.world.canvas.focus({ preventScroll: true });
   }
   private toggle() {
@@ -497,6 +514,7 @@ export class GardenCinema {
       const download = this.download.progress;
       const downloading = download.state === "loading";
       if (!v || loading || downloading || s === "error") {
+        const statusY = box.y + box.h / 2 - 7;
         if (v && this.session.hasFrame) c.fillStyle = "#25263ddd";
         else c.fillStyle = "#25263d";
         c.fillRect(box.x, box.y, box.w, box.h);
@@ -506,7 +524,7 @@ export class GardenCinema {
         c.fillText(
           s === "error" ? "画面还在路上" : s === "buffering" ? "正在缓冲播放画面…" : "正在加载周年录像…",
           box.x + box.w / 2,
-          box.y + 21,
+          statusY,
         );
         c.font = '5px "Microsoft YaHei","PingFang SC",sans-serif';
         c.fillStyle = "#d6c4df";
@@ -517,17 +535,17 @@ export class GardenCinema {
               ? "可以先去逛逛，回来再看"
               : "走近大屏，按 E / 右键",
           box.x + box.w / 2,
-          box.y + 34,
+          statusY + 13,
         );
         if (downloading && download.total) {
           const left = box.x + 13, width = box.w - 26;
-          c.fillStyle = "#756482"; c.fillRect(left, box.y + 39, width, 3);
-          c.fillStyle = "#efbed2"; c.fillRect(left, box.y + 39, Math.min(1, download.received / download.total) * width, 3);
+          c.fillStyle = "#756482"; c.fillRect(left, statusY + 18, width, 3);
+          c.fillStyle = "#efbed2"; c.fillRect(left, statusY + 18, Math.min(1, download.received / download.total) * width, 3);
         } else if (loading)
           for (let i = 0; i < 5; i++) {
             c.fillStyle =
               i === Math.floor(this.time * 4) % 5 ? "#ffd489" : "#8e7eae";
-            c.fillRect(box.x + box.w / 2 - 11 + i * 5, box.y + 40, 3, 2);
+            c.fillRect(box.x + box.w / 2 - 11 + i * 5, statusY + 19, 3, 2);
           }
       }
     });

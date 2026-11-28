@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gardenScreen } from "../src/cinema-config.ts";
+import { gardenCinemaFocus, gardenScreen, gardenScreenCorners, televisionBounds } from "../src/cinema-config.ts";
 import {
   CinemaSession,
   bufferedUntil,
@@ -132,5 +132,37 @@ test("both landscape and portrait videos fit the garden TV without stretching", 
     assert.ok(fit.x >= box.x && fit.y >= box.y);
     assert.ok(fit.x + fit.w <= box.x + box.w + 1e-8);
     assert.ok(fit.y + fit.h <= box.y + box.h + 1e-8);
+  }
+});
+
+test("the painted 4:3 screen fits the full anniversary film with equal side bars", () => {
+  const box = gardenScreen;
+  const [tl, tr, br, bl] = gardenScreenCorners;
+  assert.equal(box.w / box.h, 4 / 3);
+  assert.equal((tr.x - tl.x) / (bl.y - tl.y), 4 / 3);
+  assert.equal(tr.y - tl.y, br.y - bl.y);
+  const fit = containVideo(1080, 1916, box);
+  assert.equal(fit.h, box.h);
+  assert.equal(fit.y, 0);
+  assert.ok(Math.abs(fit.x - (box.w - fit.x - fit.w)) < 1e-8);
+  assert.ok(fit.w / box.w > .42 && fit.w / box.w < .43);
+});
+
+test("cinema framing fits the cabinet when controls sit below or overlap the canvas", () => {
+  for (const [width, height, clearHeight, maxZoom] of [
+    [1029, 686, 490, 2.7], // desktop controls over the bottom of the map
+    [480, 320, 155, 2.7],  // wrapped controls, including the retry button
+    [390, 260, 260, 4],    // controls below the portrait phone canvas
+    [576, 384, 384, 2.7],  // controls below the short landscape canvas
+  ]) {
+    const { point, zoom } = gardenCinemaFocus(width, height, clearHeight, maxZoom);
+    const cameraX = Math.round(Math.max(0, Math.min(900 - 600 / zoom, point.x - 300 / zoom)));
+    const cameraY = Math.round(Math.max(0, Math.min(600 - 400 / zoom, point.y - 200 / zoom)));
+    const { left, right, top, bottom } = televisionBounds;
+    assert.ok(zoom <= maxZoom);
+    assert.ok((left - cameraX) * zoom > 0);
+    assert.ok((right - cameraX) * zoom < 600);
+    assert.ok((top - cameraY) * zoom > 0);
+    assert.ok((bottom - cameraY) * zoom < 400 * clearHeight / height);
   }
 });

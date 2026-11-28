@@ -21,7 +21,7 @@ import { workshopCanopies } from "../src/town-workshop-vegetation";
 import { southEdgeCanopies, townCanopies } from "../src/town-scenery";
 import { gardenSign } from "../src/garden-sign";
 import { rainbowFlowers } from "../src/rainbow-flowers";
-import { televisionSilhouette } from "../src/cinema-config";
+import { televisionFragments, televisionSilhouette } from "../src/cinema-config";
 
 // This standalone page uses the complete game but never writes its real saves.
 const prefix="fufu-depth-fixture/";
@@ -272,7 +272,10 @@ const cases:DepthCase[]=[
   {id:"rabbit-west-hedge",scene:"town",depth:582,solid:[{x:400,y:549},{x:406,y:555}],clear:[{x:424,y:545},{x:431,y:592}]},
   {id:"bakery-fence-pennants",scene:"town",overhead:true,depth:247,solid:[{x:978,y:186}],clear:[{x:985,y:185},{x:998,y:184}]},
   {id:"garden-sign",scene:"garden",depth:479,solid:[{x:191,y:415},{x:208,y:415}],clear:[{x:197,y:420},{x:205,y:471}],existingOutline:gardenSign,fragments:[gardenSign]},
-  {id:"garden-screen",scene:"garden",depth:273,solid:[{x:708,y:163},{x:721,y:164}],clear:[{x:716,y:169},{x:680,y:175}],existingOutline:televisionSilhouette,fragments:[televisionSilhouette]},
+  {id:"garden-screen",scene:"garden",depth:273,
+    solid:[{x:680,y:165},{x:750,y:170},{x:714,y:225},{x:715,y:157},{x:711,y:148},{x:682,y:149},{x:749,y:157}],
+    clear:[{x:673,y:145},{x:715,y:148},{x:752,y:148}],
+    existingOutline:televisionSilhouette,fragments:televisionFragments},
   {id:"town-west-tree",scene:"town",depth:432,solid:[{x:340,y:350},{x:320,y:370}],clear:[{x:330,y:331},{x:345,y:334}],existingOutline:townCanopies[0].points,fragments:[townCanopies[0].points]},
   // The last two solid probes sit beside the shoes and on a distant branch.
   {id:"south-road-west-crowns",scene:"town",depth:1025,solid:[{x:531,y:968},{x:520,y:972},{x:579,y:978}],clear:[{x:560,y:970},{x:595,y:984}],
