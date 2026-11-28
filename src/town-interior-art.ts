@@ -100,25 +100,35 @@ export function paintTownInteriorLight(c: CanvasRenderingContext2D, image: HTMLI
   const frames = townInteriors[scene].art.lights;
   if (!mix || mix.from === mix.to || mix.mix === 0 || mix.mix === 1) {
     paint(c, image, frames[mix?.mix === 1 ? mix.to : mix?.from ?? phase]);
-    return;
+  } else {
+    if (!lightBlend) {
+      const layer = document.createElement("canvas");
+      layer.width = 600; layer.height = 400;
+      lightBlend = layer.getContext("2d")!;
+    }
+    // Interpolate premultiplied colors and opacity on a clear layer. Applying the
+    // two translucent phases directly to the room would brighten shared shadows halfway through.
+    lightBlend.clearRect(0, 0, 600, 400);
+    lightBlend.globalCompositeOperation = "copy";
+    lightBlend.globalAlpha = 1 - mix.mix;
+    paint(lightBlend, image, frames[mix.from]);
+    lightBlend.globalCompositeOperation = "lighter";
+    lightBlend.globalAlpha = mix.mix;
+    paint(lightBlend, image, frames[mix.to]);
+    c.save();
+    c.imageSmoothingEnabled = true;
+    c.drawImage(lightBlend.canvas, 0, 0);
+    c.restore();
   }
-  if (!lightBlend) {
-    const layer = document.createElement("canvas");
-    layer.width = 600; layer.height = 400;
-    lightBlend = layer.getContext("2d")!;
-  }
-  // Interpolate premultiplied colors and opacity on a clear layer. Applying the
-  // two translucent phases directly to the room would brighten shared shadows halfway through.
-  lightBlend.clearRect(0, 0, 600, 400);
-  lightBlend.globalCompositeOperation = "copy";
-  lightBlend.globalAlpha = 1 - mix.mix;
-  paint(lightBlend, image, frames[mix.from]);
-  lightBlend.globalCompositeOperation = "lighter";
-  lightBlend.globalAlpha = mix.mix;
-  paint(lightBlend, image, frames[mix.to]);
+  const night = mix
+    ? (mix.from === "night" ? 1 - mix.mix : 0) + (mix.to === "night" ? mix.mix : 0)
+    : Number(phase === "night");
+  if (!night) return;
+  // A small neutral fill raises deep wood and fabric tones while leaving the lit glass near its original value.
   c.save();
-  c.imageSmoothingEnabled = true;
-  c.drawImage(lightBlend.canvas, 0, 0);
+  c.globalAlpha *= night;
+  c.fillStyle = "#ffffff07";
+  c.fillRect(0, 0, 600, 400);
   c.restore();
 }
 

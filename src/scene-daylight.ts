@@ -14,19 +14,19 @@ const palettes: Record<Scene, Record<Phase, Palette>> = {
     dawn: ["#fff0bd58", "#f9c99c20", "#ad9bc22c", .16],
     day: ["#fff7d310", "#fff4c908", "#dfc9b109", 0],
     dusk: ["#ffbb825f", "#e99d792d", "#7762864b", .72],
-    night: ["#5277ac6a", "#47466e68", "#42385876", 1],
+    night: ["#5d82b76a", "#52517968", "#4d436376", 1],
   },
   garden: {
     dawn: ["#fff0ba60", "#fbd1c734", "#a896ba34", .12],
     day: ["#ffefbd0e", "#fff5dd05", "#92bdd20a", 0],
     dusk: ["#ffb07878", "#df8d9356", "#7f779c62", .72],
-    night: ["#465f987e", "#49558384", "#343e728e", 1],
+    night: ["#5069a27e", "#535f8d84", "#3e487c8e", 1],
   },
   challenge: {
     dawn: ["#ebeabc58", "#c2d6c337", "#8da5bc42", .14],
     day: ["#f3ecc60c", "#f4efc806", "#648c830e", 0],
     dusk: ["#e7ad7272", "#b18c884c", "#64708868", .66],
-    night: ["#4d6d887c", "#3e5b7189", "#313f668e", 1],
+    night: ["#5676917c", "#47647a89", "#3a486f8e", 1],
   },
 };
 const grades = new Map<string, HTMLCanvasElement>();

@@ -8,7 +8,7 @@ const palettes: Record<Phase, [string, string, string, number]> = {
   dawn: ["#ffe3a286", "#ffd6b032", "#a1c8c039", 0.14],
   day: ["#fff8da0b", "#fff4c208", "#e6f6ff08", 0],
   dusk: ["#db99aa63", "#bd9bbe48", "#7e82b477", 0.38],
-  night: ["#3a699d91", "#48568d89", "#67569092", 1],
+  night: ["#4372a691", "#515f9689", "#705f9992", 1],
 };
 const skies = new Map<Phase, HTMLCanvasElement>();
 function sky(phase: Phase) {
