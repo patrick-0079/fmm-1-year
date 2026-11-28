@@ -7,6 +7,7 @@ import { rainbowFlowers } from "./rainbow-flowers.ts";
 import { producers } from "./star-catalog.ts";
 import { deliveryIds } from "./letters.generated.ts";
 import { achievementEvents, type AchievementEvent } from "./achievement-events.ts";
+import { campEncounterIds, type CampEncounterId } from "./camp-encounters.ts";
 import { townCollectionReward } from "./items.ts";
 import { townInteriorKeys } from "./town-interior-id.ts";
 import { townKeepsakeBadge, townKeepsakeChoice, townKeepsakeInfo } from "./town-keepsakes.ts";
@@ -44,7 +45,7 @@ const daily: Definition[] = [
   { id: "balloons", chapter: "daily", name: "把愿望交给风", difficulty: "简单", description: "给粉、蓝、紫三只气球充好气，一起放飞。" },
   { id: "fireworks", chapter: "daily", name: "夜空替我说", difficulty: "简单", description: "在周年花园的同一次互动中放出三朵烟花。开场的第一朵也算，收起后重新计数。" },
   { id: "courage", chapter: "daily", name: "带一朵勇气回家", difficulty: "普通", description: "穿过勇气花园，摘下终点的勇气之花。" },
-  { id: "wreath", chapter: "daily", name: "芙芙今天戴花", difficulty: "简单", description: "捡到花环或采花编成花环后，按 H 或在背包里为芙芙戴上它。" },
+  { id: "wreath", chapter: "daily", name: "芙芙今天戴花", difficulty: "简单", description: "捡到花环或采花编成花环后，在背包的「头饰」里为芙芙戴上它。" },
   { id: "bass", chapter: "daily", name: "把晚安弹给你", difficulty: "普通", description: "在白色贝斯上跟着提示亲手弹完 16 个音，静音也可以。" },
   { id: "memories", chapter: "daily", name: "这一年有画面", difficulty: "简单", description: "在小屋相册里点开任意一张照片，并在周年花园装入录像带、打开放映界面。两件事顺序不限，影片还在载入也算。" },
   { id: "fox", chapter: "daily", name: "嗷～嗷呜", difficulty: "简单", description: "摸摸小屋狐狸，让它舒服地眯起眼睛。" },
@@ -52,6 +53,9 @@ const daily: Definition[] = [
   { id: "companions", chapter: "daily", name: "旅伴有两位", difficulty: "普通", description: "在周年花园找星星带上桃桃，找霉霉带上棉棉。两位旅伴都邀请过就能获得徽章，顺序不限。" },
   { id: "friends", chapter: "daily", name: "小路尽头都是朋友", difficulty: "挑战", description: "和下方名单里的每位朋友打过招呼。遇到小叶子时，陪它抱一会儿，等它松开才算相遇。" },
   { id: "bed-note", chapter: "daily", name: "床头留了一张便签", difficulty: "简单", description: "触发勇气花园的陷阱，回到小屋床上，看到小叶子的便签。", hint: "遇到小挫折回家时，看看枕边有没有人给你留话。" },
+  { id: "welcome-pin", chapter: "daily", name: "银铃认出你啦", difficulty: "简单", description: "叫醒小镇迎宾员银铃，问问她在等谁，收到她送的一周年纪念胸针。" },
+  { id: "qingya-bouquet", chapter: "daily", name: "青芽挑的那束花", difficulty: "简单", description: "和小镇的青芽聊聊喜欢的花，再收下她亲手挑的洋桔梗。" },
+  { id: "baker-cake", chapter: "daily", name: "给你留的第一块", difficulty: "简单", description: "尝完小镇蛋糕师栗栗送的草莓蛋糕。当场吃或请栗栗留到下次都可以。" },
 ];
 
 function letter(key: string, letterId: string, name: string, difficulty: Difficulty, description: string, hint?: string): Definition {
@@ -62,8 +66,9 @@ const letters = [
   letter("yeshenhua", deliveryIds["radio-host"], "夜神华 · 夹在节目单里", "普通", "和夜神华聊起她当电台主持的原因，任选一个回答，再收下她递来的信。"),
   letter("kerry", "kerry-anniversary-letter", "Kerry · 灵验的祝福", "简单", "在晚安信箱里拆开 Kerry 的周年来信，看到正文即可。"),
   letter("suyan", deliveryIds.suyan, "苏颜 · 很多很多颗心", "简单", "和苏颜聊聊帽子，在大巴掌之后收下她递来的信。"),
+  letter("zhenghao", deliveryIds.zhenghao, "正号 · 池塘边的悄悄话", "简单", "在小镇南边的池塘旁摸摸正号，或告诉它你也想它，再收下信封。"),
   letter("rabe", deliveryIds.rabe, "Rabe · 深夜有了去处", "简单", "在勇气花园收下 Rabe 的信，当场或稍后拆开，看到正文即可。"),
-  letter("xiaoyou", deliveryIds.xiaoyou, "一橙橘小佑 · 果篮底的心意", "普通", "尝过小佑给的橘子后，在游戏里的任意一个清晨再找她交谈，向她道谢并收下信封。"),
+  letter("xiaoyou", deliveryIds.xiaoyou, "一橙橘小佑 · 果篮底的心意", "普通", "尝过小佑给的橘子后，在游戏里的任意一个清晨再找小佑交谈，向他道谢并收下信封。"),
   letter("guli", deliveryIds.guli, "故里 · 从鱼尾拆开", "普通", "和故里聊起烘焙跑腿员的话题，任选一个回答，再收下带着蛋糕香味的信。"),
   letter("post", deliveryIds.post, "红笺 · 晚安寄到了", "普通", "在小镇和红笺交谈，问她说的「缘分」是什么。她把信投进晚安信箱时就能获得徽章。"),
   letter("patrick", deliveryIds.patrick, "派大星 · 火边留下的信", "探索", "派大星在花海营火旁放下信封后，走近拾起就能获得徽章。以后回来捡也可以。", "草地上有些心意，要等人走近才看得见。"),
@@ -93,10 +98,13 @@ const explore: Definition[] = [
   { id: "star-bottle", chapter: "explore", name: "瓶里住着一片星空", difficulty: "挑战", description: "拾齐花海草地上的全部署名星。", hint: "草叶之间藏着一片可以捧在手里的夜空。" },
   { id: "camp", chapter: "explore", name: "火边多了一个座位", difficulty: "探索", description: "在花海营火旁连续坐满 30 秒，等到派大星来陪你。", hint: "这里的火，好像够两个人烤。" },
   { id: "garden-tape", chapter: "explore", name: "藏在花海的这一年", difficulty: "探索", description: "在花海篝火左边找到并收下周年录像带。", hint: "小叶子记得，芙芙这一年的影像收在了哪里。" },
+  { id: "flower-map", chapter: "explore", name: "绒爪画的小路", difficulty: "简单", description: "在周年花园向小叶子打听去花海的路，收到它的手绘地图。" },
+  { id: "guardian-notebook", chapter: "explore", name: "守护者的扉页", difficulty: "普通", description: "在回声遗迹答应守护者试试谜题，收下《遗迹手记》。已经点亮星纹砖也可以回去找她领书。" },
+  { id: "camp-encounters", chapter: "explore", name: "火光里的七次相遇", difficulty: "探索", description: "坐在花海营火旁，等七种奇遇自然出现。按 F、点芙芙或点回应按钮，每种分别回应一次。错过可以再等，分几次来也算。" },
   ...seals.map(({ id, name, hint }): Definition => ({
     id: "ruin-" + id, chapter: "explore", name,
     description: hint + "。", difficulty: id === "first" ? "简单" : id === "light" ? "挑战" : id === "radio" ? "探索" : "普通",
-    ...(id === "radio" ? { hint: "三盏石灯都亮起时，去听月泉边听一听。" } : {}),
+    ...(id === "radio" ? { hint: "三盏石灯都亮起时，听月泉的水声里好像还藏着什么。" } : {}),
   })),
   { id: "town-miko", chapter: "explore", name: "绯袴留影", difficulty: "挑战", description: "收齐七件小镇小物后，趁游戏里的白昼或黄昏去周年纪念馆找暖栗。收下绯袴巫女服就能获得徽章。" },
   ...townInteriorKeys.map((key): Definition => ({
@@ -107,10 +115,10 @@ const explore: Definition[] = [
 const days = [
   { days: 1, name: "和芙芙过了一天", difficulty: "简单" },
   { days: 3, name: "三次晨光", difficulty: "普通" },
-  { days: 7, name: "小屋亮了七夜", difficulty: "进阶" },
 ] as const;
 const advanced: Definition[] = [
   { id: "all-games", chapter: "advanced", name: "游园券上盖满啦", difficulty: "挑战", description: "将下方七款小游戏各通关一次，小镇四款，回声遗迹三款。每款的通关记录都会保留，可以分次完成。" },
+  { id: "rabbit-satchel", chapter: "advanced", name: "花环兔斜挎包", difficulty: "进阶", description: "任选一款游园小游戏，通关后选择「继续游玩」，在同一局达到双倍目标，收下花环兔斜挎包。" },
   { id: "flight-16", chapter: "advanced", name: "星门后面还有星门", difficulty: "挑战", description: "在「芙芙晚安飞行」的任意一局中，穿过第 8 道星门时选择「继续游玩」，接着飞过第 16 道星门。" },
   { id: "miner-320", chapter: "advanced", name: "再往井底一点", difficulty: "进阶", description: "在「琥珀深井黄金矿工」的任意一局中，攒够 160 矿光时选择「继续游玩」，在同一局攒到至少 320 矿光。" },
   ...days.map(({ days, name, difficulty }): Definition => ({
@@ -172,11 +180,17 @@ export interface AchievementContext {
   townTalked: Iterable<string>;
   owned: readonly string[];
   wearingWreath: boolean;
+  hasBouquet: boolean;
+  hasFlowerMap: boolean;
   playSeconds: number;
   /** Remaining historical daily receipts: supply the egg IDs, not the day keys. */
   pickedEggs?: readonly string[];
 }
 const eggs = ["dew", "sunset", "firefly"] as const;
+const campNames: Record<CampEncounterId, string> = {
+  bird: "小鸟", butterfly: "火蝴蝶", jelly: "水母", marshmallow: "烤棉花糖",
+  starFawn: "星角幼鹿", moonBoat: "月牙纸舟", cloudWhale: "云鲸",
+};
 
 /** Repair independent screening evidence on every load; other historical facts are imported once. */
 export function migrateAchievementFacts(progress: Progress, context: AchievementContext): boolean {
@@ -265,6 +279,11 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
   meters.set("friends", friends);
 
   const story = progress.residents;
+  meters.set("welcome-pin", yesNo(story.welcomeReceived || context.owned.includes("anniversaryPin")));
+  meters.set("qingya-bouquet", yesNo(context.hasBouquet));
+  meters.set("baker-cake", yesNo(story.cake === "eaten"));
+  meters.set("flower-map", yesNo(context.hasFlowerMap));
+  meters.set("guardian-notebook", yesNo(story.guardianInvited));
   for (const letter of letters) {
     const id = letter.letterId!;
     const got = id === deliveryIds.post ? story.postDelivered
@@ -285,6 +304,11 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
   const allGames = meter(clearedGames, gameRows.length, "款游戏",
     gameRows.map(g => `${ARCADES[g.id].title} · ${(progress.arcadeBests[g.id] ?? 0) >= g.goal ? "已通关" : "待通关"}`));
   meters.set("all-games", allGames);
+  const hasSatchel = context.owned.includes("rabbitSatchel");
+  const doubleGoal = yesNo(hasSatchel || gameRows.some(g => (progress.arcadeBests[g.id] ?? 0) >= g.goal * 2));
+  if (hasSatchel) doubleGoal.progressLabel = "已收下花环兔斜挎包";
+  doubleGoal.details = gameRows.map(g => `${ARCADES[g.id].title} · 单局最好 ${progress.arcadeBests[g.id] ?? 0} / ${g.goal * 2} ${g.unit}`);
+  meters.set("rabbit-satchel", doubleGoal);
   meters.set("flight-16", meter(progress.arcadeBests.flight ?? 0, 16, "道星门（单局最好）"));
   meters.set("miner-320", meter(progress.arcadeBests.miner ?? 0, 320, "矿光（单局最好）"));
 
@@ -300,6 +324,9 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
   meters.set("day-secrets", meter(eggs.filter(id => facts.has(id)).length, eggs.length, "个秘密"));
   meters.set("star-bottle", meter(producers.filter(p => progress.creditStars.includes(p.id)).length, producers.length, "颗落星"));
   meters.set("camp", yesNo(story.patrickArrived));
+  const answered = campEncounterIds.filter(id => facts.has(`camp-response-${id}`));
+  meters.set("camp-encounters", meter(answered.length, campEncounterIds.length, "种奇遇",
+    campEncounterIds.map(id => `${campNames[id]} · ${answered.includes(id) ? "已回应" : "待回应"}`)));
   meters.set("garden-tape", yesNo(progress.gardenTape !== "missing"));
   const earnedInRuins = earnedSeals(progress.astrolabe, progress.echoes.listened);
   for (const seal of seals) meters.set("ruin-" + seal.id, yesNo(earnedInRuins.includes(seal.id)));

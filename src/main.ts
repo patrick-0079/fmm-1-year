@@ -15,17 +15,12 @@ import "./launch/cursors.css";
 import "./fufu-cursors.css";
 import "./page-journal.css";
 import "./scene-transition.css";
-import { achievementBookMarkup, mountAchievementBook } from "./achievement-book";
 import { helpMarkup } from "./help";
+import { gardenScreeningHint } from "./cinema-state";
 import letterCover from "./assets/journal-letter.webp";
 import albumCover from "./assets/journal-album.webp";
 import cinemaCover from "./assets/journal-cinema.webp";
-import { NATURE_KEY, pickedGardenEggs, readGardenBag } from "./nature-save";
 import { mailSummary } from "./resident-story";
-import { migrateAchievementFacts, reconcileAchievements } from "./achievements";
-import { INVENTORY_KEY, readInventory } from "./items";
-import { PLAYTIME_KEY, readClock } from "./playtime";
-import { TOWN_TALKED_KEY, readTownVisits } from "./town-data";
 import meadowCover from "./assets/meadow-postcard.webp";
 import { anniversary, collections } from "./content";
 import { EVENT_IDS, SAVE_KEY, readProgress } from "./core";
@@ -37,7 +32,7 @@ import { prepareMapArt, registerResourceCache } from "./texture-cache";
 import { resourceMeter, showResourceCount } from "./loading-meter";
 import { mountLoadingMonitor } from "./network-debug";
 import { fitGameViewport } from "./game-viewport";
-import { gameControlMenuMarkup, mountGameControlMenu } from "./game-control-menu";
+import { gameControlMenuMarkup } from "./game-control-menu";
 import { mountJournalStarlight } from "./journal-starlight";
 
 function journalCover(src: string, fallback: string) {
@@ -78,7 +73,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
           <div class="game-stage-frame"><div class="game-stage"><div class="scene-wrap">
             <canvas id="world" tabindex="0" aria-label="像素探索场景。使用 WASD 或方向键移动，E、空格或鼠标右键互动；左键点击地面行走、物件或提示签互动。Tab 切换选项，Enter 确认。">浏览器需要支持 Canvas 才能游玩。</canvas>
             <div class="scene-top"><span class="location-pill">${icon("moon")} <span id="location-name">ROOM 01 · 晚安小屋</span></span><span class="time-pill" role="timer" aria-live="off">☀ 08:00 · 白昼</span></div>
-            <section class="cinema-hud" aria-label="花园小电视放映控制" hidden></section><div class="activity-hud" hidden><div class="activity-heading"><span class="activity-status" role="status" aria-live="polite"></span><button class="activity-close" aria-label="结束当前互动，回到地图">收起 ×</button></div><div class="activity-actions"></div></div><div class="rest-tools" hidden><span></span><button class="camp-letter map-action" type="button" aria-label="读派大星的来信" hidden>读来信</button><button class="stand-up map-action">起身 <kbd>E</kbd></button></div><button class="bed-note-pin map-tool" hidden>♡ 床边便签</button><article class="bed-note" aria-label="小叶子的床边便签" hidden></article>
+            <section class="cinema-hud" aria-label="花园大屏放映控制" hidden></section><div class="activity-hud" hidden><div class="activity-heading"><span class="activity-status" role="status" aria-live="polite"></span><button class="activity-close" aria-label="结束当前互动，回到地图">收起 ×</button></div><div class="activity-actions"></div></div><div class="rest-tools" hidden><span role="status"></span><button class="camp-respond map-action" type="button" aria-keyshortcuts="F" hidden><span></span> <kbd>F</kbd></button><button class="camp-letter map-action" type="button" aria-label="读派大星的来信" hidden>读来信</button><button class="bed-sleep map-action" type="button" hidden>睡到下一时段</button><button class="stand-up map-action">起身 <kbd>E</kbd></button></div><button class="bed-note-pin" type="button" hidden aria-label="查看小叶子的床边便签" title="小叶子的床边便签"><span aria-hidden="true">♡</span></button><article class="bed-note" aria-label="小叶子的床边便签" hidden></article>
             <div class="ruin-stamp-flash" role="status" aria-live="polite" aria-atomic="true" hidden></div>
             <div class="intro-screen"><div class="intro-stars">✧ <span>✦</span> ✧</div><span class="intro-pill">芙眠眠 · 直播一周年纪念</span><h2>今晚的快乐，<br>等你来发现。</h2><p>一间温暖小屋，两座缤纷花园，<br>还有东北山洞深处的回声遗迹。<br>和藏在街角的，一点点喜欢。</p>
               <button class="button primary enter-button" disabled>正在准备首页插图…</button>${resourceMeter("entry-progress", "首页插图")}<small>正在展开晚安手账…</small>
@@ -99,7 +94,6 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
           <section class="arcade-hud" hidden aria-label="小镇与遗迹小游戏"></section></div></div>
           <div class="game-controls">
             ${gameControlMenuMarkup}
-            ${achievementBookMarkup}
             <div class="touch-controls"><div class="dpad" aria-label="移动方向键"><button data-direction="0,-1" class="dpad-up" aria-label="向上移动">↑</button><button data-direction="-1,0" class="dpad-left" aria-label="向左移动">←</button><span>${icon("heart")}</span><button data-direction="1,0" class="dpad-right" aria-label="向右移动">→</button><button data-direction="0,1" class="dpad-down" aria-label="向下移动">↓</button></div><button class="touch-interact">${icon("interact")}<span>互动</span></button></div>
             <div class="game-meta">
               <div class="garden-pocket">
@@ -128,7 +122,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
           </button>
           <button class="page-memory-card cinema-shortcut memory-cinema">
             ${journalCover(cinemaCover, "tv")}
-            <span class="memory-card-copy"><span class="memory-card-title">周年放映</span><span class="memory-description">坐下来，一起重温这一年的小瞬间。</span><small>周年海报 · 找小叶子打听录像带</small><span class="memory-card-action">去花园看放映 ${icon("arrow")}</span></span>
+            <span class="memory-card-copy"><span class="memory-card-title">周年放映</span><span class="memory-description">坐下来，一起重温这一年的小瞬间。</span><small>${gardenScreeningHint[initialProgress.gardenTape]}</small><span class="memory-card-action">去花园大屏 ${icon("arrow")}</span></span>
           </button>
         </div>
       </section>
@@ -140,21 +134,6 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
 mountJournalStarlight();
 
 showJourneyStatus(document.querySelector(".save-status")!, readJourney(stored(JOURNEY_KEY), initialProgress.rainbowFlowers));
-const book = mountAchievementBook();
-// While the map downloads, read the current save when the player chooses the tab.
-let showBadges = () => {
-  const saved = readProgress(stored(SAVE_KEY));
-  const legacy = stored(NATURE_KEY);
-  const bag = readInventory(stored(INVENTORY_KEY), legacy);
-  const context = {
-    townTalked: readTownVisits(stored(TOWN_TALKED_KEY)), owned: bag.owned,
-    pickedEggs: pickedGardenEggs(readGardenBag(legacy)), wearingWreath: bag.equipped.wreath === "wreath",
-    playSeconds: Math.floor(readClock(stored(PLAYTIME_KEY)).milliseconds / 1000),
-  };
-  migrateAchievementFacts(saved, context);
-  book.update(reconcileAchievements(saved, context).entries, saved.achievements.earned.at(-1));
-};
-mountGameControlMenu(document.querySelector<HTMLElement>(".game-control-menu")!, () => showBadges());
 const pageArt = [...document.querySelectorAll<HTMLImageElement>(".memory-cover img, .page-meadow-note > img")];
 async function decodePageImage(image: HTMLImageElement) {
   try { await image.decode(); }
@@ -176,8 +155,7 @@ async function decodePageImage(image: HTMLImageElement) {
 const gameWindow = document.querySelector<HTMLElement>(".game-window")!;
 const stage = gameWindow.querySelector<HTMLElement>(".game-stage")!;
 fitGameViewport(gameWindow);
-const startupButtons = [...document.querySelectorAll<HTMLButtonElement>(".game-window button:enabled, .page-memory-cards button, footer button:not([data-pet-restore])")]
-  .filter(button => !button.closest(".control-tabs, .achievement-book"));
+const startupButtons = document.querySelectorAll<HTMLButtonElement>(".game-window button:enabled, .page-memory-cards button, footer button:not([data-pet-restore])");
 for (const button of startupButtons) button.disabled = true;
 const enter = document.querySelector<HTMLButtonElement>(".enter-button")!;
 const meter = document.querySelector<HTMLProgressElement>(".entry-progress")!;
@@ -222,8 +200,7 @@ async function start(): Promise<void> {
     const latestJourney = readJourney(stored(JOURNEY_KEY), latest.rainbowFlowers);
     if ((latestJourney?.scene ?? "room") !== scene) return start();
     for (const button of startupButtons) button.disabled = false;
-    mountGame(latest, latestJourney, book);
-    showBadges = book.show;
+    mountGame(latest, latestJourney);
   } catch {
     for (const button of startupButtons) button.disabled = true;
     enter.disabled = false;

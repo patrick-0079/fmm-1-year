@@ -19,7 +19,9 @@ async function verifyLongLetterStack(reader: HTMLElement) {
   const body = document.createElement("div");
   body.className = "reader-body";
   sample.hidden = false;
-  sample.append(body);
+  const header = document.createElement("header");
+  header.innerHTML = '<h3>测试信箱</h3><div class="reader-tools"><button class="reader-close">收起</button></div>';
+  sample.append(header, body);
   reader.after(sample);
   const cleanups: (() => void)[] = [];
   const items = Array.from({ length: 100 }, (_, i) => ({
@@ -131,7 +133,7 @@ async function verifyLongLetterStack(reader: HTMLElement) {
     deliver?.([extra, ...items], [...unread]);
     if (body.dataset.openLetterId !== "letter-1" || document.activeElement !== active || pageNumber.textContent !== lastPage)
       throw new Error("阅读期间收到新信打断了原信");
-    body.querySelector<HTMLButtonElement>(".mail-fold")!.click();
+    sample.querySelector<HTMLButtonElement>(".mail-fold")!.click();
     await waitForReading(() => body.dataset.mailState === "box", "无法把信放回信摞");
     await select("letter-1");
     if (document.activeElement !== front() || front().dataset.sealed !== "false")
@@ -157,7 +159,7 @@ async function verifyLongLetterStack(reader: HTMLElement) {
       throw new Error("下一封短笺未回到第一页或仍出现翻页控件");
     if (body.querySelector<HTMLElement>(".mail-sheet")!.dataset.stationeryTheme !== kerry)
       throw new Error("信纸展开后使用了其他来信的样式");
-    body.querySelector<HTMLButtonElement>(".mail-fold")!.click();
+    sample.querySelector<HTMLButtonElement>(".mail-fold")!.click();
     await waitForReading(() => body.dataset.mailState === "box", "定制信笺没有放回");
     if (front().dataset.stationeryTheme !== kerry || front().dataset.sealed !== "false")
       throw new Error("放回已拆信时丢失了作者样式或重新出现了蜡封");
@@ -252,7 +254,9 @@ export async function verifyReadingControls(world: World, log: (text: string) =>
     log("相册翻页与单张返回均保留焦点，Esc 可逐层退出。");
   }
   const tape = () => readProgress(localStorage.getItem(SAVE_KEY)).gardenTape;
+  const screeningHint = () => q(".cinema-shortcut small").textContent ?? "";
   if (tape() === "missing") {
+    expect(screeningHint().includes("小叶子"), "领取前首页没有提供录像带线索");
     for (const flower of rainbowFlowers) {
       await world.prepareScene(flower.scene);
       world.switchScene(flower.scene, flower.approach);
@@ -262,6 +266,7 @@ export async function verifyReadingControls(world: World, log: (text: string) =>
     world.switchScene("meadow", campTapeSpot.approach);
     key("e");
     expect(tape() === "carried", "在篝火左边按 E 没有拿到录像带");
+    expect(screeningHint().includes("已拿到录像带"), "拾带操作结束时首页仍然指引玩家寻带");
   }
   await world.prepareScene("garden");
   world.switchScene("garden", {x:710,y:347});
@@ -274,16 +279,23 @@ export async function verifyReadingControls(world: World, log: (text: string) =>
     insert!.click();
   }
   const video = q<HTMLVideoElement>('video[data-garden-video]'), hud = q(".cinema-hud");
+  expect(screeningHint().includes("已放入放映机"), "插带后首页放映提示没有更新");
   expect(!hud.hidden && book().facts.includes("cinema-opened"), "在大屏前按 E 没有进入放映并记下到访");
   expect(book().earned.includes("memories"), "真实打开单张照片与花园大屏后没有盖章");
   for (const shortcut of ["e", " "]) {
     video.pause();
-    video.dispatchEvent(new Event("error"));
-    expect(hud.dataset.stage === "error", "没有模拟出放映失败状态");
-    world.canvas.focus({preventScroll:true});
-    key(shortcut);
-    expect(hud.dataset.stage !== "error" && q(".cinema-hud .cinema-play").textContent?.includes("取消等待"),
-      "视频出错后互动键未重试并恢复播放意图：" + shortcut);
+    // Native media errors set video.error before they send the event.
+    Object.defineProperty(video, "error", { configurable: true, value: { code: MediaError.MEDIA_ERR_NETWORK } });
+    try {
+      video.dispatchEvent(new Event("error"));
+      expect(hud.dataset.stage === "error", "没有模拟出放映失败状态");
+      world.canvas.focus({preventScroll:true});
+      key(shortcut);
+      expect(hud.dataset.stage !== "error" && q(".cinema-hud .cinema-play").textContent?.includes("取消等待"),
+        "视频出错后互动键未重试并恢复播放意图：" + shortcut);
+    } finally {
+      Reflect.deleteProperty(video, "error");
+    }
   }
   q(".cinema-leave").click();
   expect(hud.hidden && !world.paused && !world.suspended && document.activeElement === world.canvas,

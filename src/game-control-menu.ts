@@ -1,6 +1,4 @@
-import { icon } from "./icons";
 import type { BaseSceneId } from "./maps";
-import { revealGame } from "./game-viewport";
 
 // Small signposts remain legible on the narrow landscape rail.
 const destinations: Record<BaseSceneId, [name: string, activity: string, art: string]> = {
@@ -20,52 +18,7 @@ const mapButtons = Object.entries(destinations).map(([scene, [name, activity, ar
 
 export const gameControlMenuMarkup = `
   <div class="game-control-menu">
-    <div class="control-tabs" role="tablist" aria-label="游戏导航" data-page-ui>
-      <button type="button" role="tab" id="maps-tab" aria-controls="maps-panel" aria-selected="true">${icon("foldedMap")} 地图</button>
-      <button type="button" role="tab" id="badges-tab" aria-controls="anniversary-badges" aria-selected="false" tabindex="-1">${icon("journal")} 徽章</button>
-    </div>
-    <div id="maps-panel" role="tabpanel" aria-labelledby="maps-tab">
+    <div id="maps-panel">
       <nav class="scene-nav" aria-label="地图导航">${mapButtons}</nav>
     </div>
   </div>`;
-
-export function mountGameControlMenu(menu: HTMLElement, showBadges: () => void) {
-  const tabs = [...menu.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-  const mapPanel = document.getElementById("maps-panel")!;
-  const badges = document.getElementById("anniversary-badges")!;
-  function select(active: HTMLButtonElement) {
-    for (const tab of tabs) {
-      const selected = tab === active;
-      tab.setAttribute("aria-selected", String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-    }
-    const viewingMaps = active.getAttribute("aria-controls") === mapPanel.id;
-    mapPanel.inert = !viewingMaps;
-    badges.hidden = viewingMaps;
-    if (viewingMaps) revealGame(document.querySelector<HTMLCanvasElement>("#world")!);
-    else {
-      showBadges();
-      if (!document.fullscreenElement && (window.visualViewport?.scale ?? 1) === 1) {
-        badges.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      }
-    }
-  }
-  for (const [index, tab] of tabs.entries()) {
-    tab.addEventListener("click", () => select(tab));
-    tab.addEventListener("keydown", event => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      let next: HTMLButtonElement;
-      switch (event.key) {
-        case "ArrowRight": next = tabs[(index + 1) % tabs.length]; break;
-        case "ArrowLeft": next = tabs[(index + tabs.length - 1) % tabs.length]; break;
-        case "Home": next = tabs[0]; break;
-        case "End": next = tabs[tabs.length - 1]; break;
-        default: return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      select(next);
-      next.focus({ preventScroll: true });
-    });
-  }
-}

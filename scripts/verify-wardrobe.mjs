@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { writeFile } from "node:fs/promises";
 import { createServer } from "vite";
 import { cellWidth, cellHeight, outfits } from "../src/costume-frames.ts";
+import { campEncounterIds } from "../src/camp-encounters.ts";
 import { ITEMS, starterItems, INVENTORY_KEY } from "../src/items.ts";
 import { SAVE_KEY } from "../src/core.ts";
 import { townInteriorKeys } from "../src/town-interior-id.ts";
@@ -33,7 +34,10 @@ try {
   for (const row of shapes) assert.equal(new Set(row).size,15);
   const wornViews=await page.evaluate(async ()=>(await import("/tests/equipment-fixture.ts")).verifyWornViews());
   assert.equal(wornViews,outfits.length*15);
-  console.log(`${wornViews} 个角色姿势核对了各双鞋、胸针、发夹与尖帽，以及花环等比覆盖各款头饰的画面。`);
+  const campFrames = await page.evaluate(async () => (await import("/tests/camp-costume-cases.ts")).verifyCampCostumes());
+  assert.equal(campFrames, outfits.length*campEncounterIds.length*16);
+  console.log(`花海营火 ${campFrames} 格均通过衣装、鞋底及袖手遮挡检查。`);
+  console.log(`${wornViews} 个角色姿势核对了各双鞋、胸针、发夹与尖帽，以及花环搭配发夹时的画面和比例。`);
   const fits = await page.evaluate(async () => (await import("/tests/bag-fitting-cases.ts")).verifyBagFits());
   const bagCount = Object.values(ITEMS).filter(item => item.slot === "backpack").length;
   assert.deepEqual(fits, {frames:bagCount*outfits.length*15, angles:bagCount*outfits.length*4});
@@ -66,6 +70,41 @@ try {
     const page=await browser.newPage(options);
     await page.route(/^https:\/\//,route=>route.abort());
     await page.goto(base+"exploration-fixture.html");
+    await page.waitForFunction(()=>window.contentQA?.ready());
+    if (options.isMobile) {
+      const mobileCamp = await page.evaluate(async () => (await import("/tests/camp-costume-cases.ts")).verifyCampCostumes());
+      assert.equal(mobileCamp, campFrames);
+      console.log(`触屏视口已逐格对照 ${mobileCamp} 个营火角色姿态。`);
+    }
+    await page.getByRole("button",{name:"⚙ 调试"}).click();
+    await page.locator("summary").filter({hasText:"花海营火奇遇"}).click();
+    for (const [id,verb] of [["bird","听它唱歌"],["butterfly","让它停一会儿"],["jelly","等它靠近"],["marshmallow","尝一口"],
+      ["starFawn","向它点头"],["moonBoat","闭眼许愿"],["cloudWhale","请它吹个星泡"],["cloudWhale","请它吹个星泡"]]) {
+      await page.locator('[data-debug="camp:'+id+'"]').click();
+      await page.waitForFunction(verb => {
+        const b=document.querySelector(".camp-respond");
+        return !b.hidden && b.textContent.includes(verb);
+      },verb);
+      await page.locator(".camp-respond").click();
+    }
+    const camp=await page.evaluate(()=>window.contentQA.snapshot());
+    assert.equal(camp.scene,"meadow");
+    assert.equal(camp.rest?.kind,"sitting");
+    assert.deepEqual(camp.progress.rainbowFlowers,[]);
+    await page.locator('[data-debug="camp:cloudWhale"]').click();
+    await page.locator(".debug-close").click();
+    await page.locator(".camp-respond").waitFor({state:"visible"});
+    const actor = await page.evaluate(() => {
+      const {player} = window.contentQA.snapshot();
+      return window.contentQA.pointAt(player.x, player.y - 18);
+    });
+    if (options.isMobile) await page.touchscreen.tap(actor.x, actor.y);
+    else await page.mouse.click(actor.x, actor.y);
+    assert.equal(await page.locator(".camp-respond").isVisible(), false);
+    assert.equal((await page.evaluate(()=>window.contentQA.snapshot())).rest?.kind, "sitting");
+    await page.locator("#world").press("e");
+    assert.equal(await page.evaluate(()=>window.contentQA.snapshot().rest),null);
+    await page.reload();
     await page.waitForFunction(()=>window.contentQA?.ready());
     await page.locator("#check-wardrobe").click();
     await page.waitForFunction(()=>/失败|全部通过/.test(document.querySelector("#report").textContent),undefined,{timeout:90000});
@@ -141,18 +180,18 @@ try {
   assert.deepEqual([gear.head,gear.hair,gear.clothes,gear.backpack],[null,"starWings","mintCape","moonBag"]);
   await equip("blueBeret"); await equip("starClip"); await equip("cloudPajamas");
   await equip("mintSneakers"); await equip("letterPack"); await equip("tulipPin");
+  await actual.locator("#world").press("h");
+  assert.equal((await snapshot()).equipment.head,"blueBeret");
   await equip("wreath");
   await actual.locator("#world").press("h");
-  assert.equal((await snapshot()).equipment.wreath,null);
-  assert.equal((await snapshot()).equipment.head,"blueBeret");
-  await actual.locator("#world").press("h");
+  assert.equal((await snapshot()).equipment.head,"wreath");
   await actual.reload(); await start();
   gear=(await snapshot()).equipment;
-  assert.deepEqual([gear.wreath,gear.head,gear.hair,gear.clothes,gear.shoes,gear.backpack,gear.body],
-    ["wreath","blueBeret","starClip","cloudPajamas","mintSneakers","letterPack","tulipPin"]);
+  assert.deepEqual([gear.head,gear.hair,gear.clothes,gear.shoes,gear.backpack,gear.body],
+    ["wreath","starClip","cloudPajamas","mintSneakers","letterPack","tulipPin"]);
   const bag=await actual.evaluate(key=>JSON.parse(localStorage.getItem(key)),INVENTORY_KEY);
   assert.ok(starterItems.every(id=>bag.owned.includes(id)));
-  console.log("新档、旧发饰与背包迁移、摘下发夹及叠穿后刷新均已验证。");
+  console.log("新档、旧发饰与背包迁移、花环和帽子互换、H 键保留当前头饰及刷新后的穿搭均已验证。");
 
   const setKeepsakes=async(items)=>{
     await actual.evaluate(({key,items})=>{

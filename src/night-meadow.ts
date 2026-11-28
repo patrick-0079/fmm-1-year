@@ -3,6 +3,8 @@ import type { Point, Progress } from "./core";
 import { campfire, campLetterSpot, campSeat, meadowExit, starJar, tentRoof, campTapeSpot } from "./meadow-map";
 import { meadowFlock as flock } from "./meadow-ground";
 import { sfx } from "./sound";
+import { drawLightHalo as glow } from "./lights";
+import { bakeLightField } from "./light-field";
 import { drawWildSprite } from "./wild-art";
 import { drawMapProp } from "./map-prop-frames";
 import type { DepthLayer, World } from "./world";
@@ -13,6 +15,12 @@ import { StarBottleView } from "./star-bottle";
 import { showQuietStarEffect } from "./quiet-star-effect";
 import { creditStarTexture } from "./credit-star-art";
 import { CampGuest } from "./camp-guest";
+import { CampEncounters, type CampEncounterId } from "./camp-encounters";
+import { CampEncounterControls } from "./camp-encounter-controls";
+import { campEncounterExpression, campEncounterHead, campRestExpression } from "./camp-expression-cels";
+import { campEncounterLayers, campEncounterHit } from "./camp-encounter-art";
+import { outfitIndex } from "./costume-frames";
+import type { RestState } from "./rest";
 import { requestSceneImage } from "./texture-cache";
 import { MeadowJellies } from "./meadow-jellies";
 import { drawJelly, drawKettleSteam, prepareJellyBells } from "./meadow-jelly-art";
@@ -33,20 +41,20 @@ const starLights = {
   cross: meadowStarLight,
   gold: { halo: "#ffd36b", glint: "#fff0b0", radius: 24 },
   "pink-fish": { halo: "#ff9dbf", glint: "#ffdeeb", radius: 22 },
+  starfish: { halo: "#ffab91", glint: "#ffe7c0", radius: 22 },
 };
 
-function glow(c: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string) {
-  const light = c.createRadialGradient(x, y, 0, x, y, radius);
-  light.addColorStop(0, color + "83");
-  light.addColorStop(.44, color + "34");
-  light.addColorStop(1, color + "00");
-  c.fillStyle = light;
-  c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-}
 function glint(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
   c.fillStyle = color;
   c.fillRect(Math.round(x - size), Math.round(y), size * 2 + 1, 1);
   c.fillRect(Math.round(x), Math.round(y - size), 1, size * 2 + 1);
+}
+
+function drawCampfire(c: CanvasRenderingContext2D, seconds: number) {
+  const sheet = sceneArt.campfireFrames;
+  if (!sheet.naturalWidth) return;
+  const frame = Math.floor(seconds / .115) % 8;
+  c.drawImage(sheet, frame * 32, 0, 32, 42, campfire.x - 17, campfire.y - 40, 32, 42);
 }
 
 function drawCampTape(c: CanvasRenderingContext2D) {
@@ -81,9 +89,12 @@ export class NightMeadow {
   private reader: MeadowStarReader;
   private bottle: StarBottleView;
   private campGuest: CampGuest;
+  private encounters = new CampEncounters();
+  private campControls: CampEncounterControls;
   private jellies?: MeadowJellies;
   private jellyArtRequested = false;
   private starSprites = new Map<string, HTMLImageElement>();
+  private lightField?: { collection: string; image: HTMLCanvasElement };
 
   private loadedStarSprite(url: string) {
     let image = this.starSprites.get(url);
@@ -100,6 +111,19 @@ export class NightMeadow {
     this.reader = new MeadowStarReader(world);
     this.bottle = new StarBottleView(world, found);
     this.campGuest = new CampGuest(world, campStory, save);
+    this.campControls = new CampEncounterControls(world, this.encounters, (point, event, frame, pointerType) =>
+      campEncounterHit(point, event, frame, this.reduced.matches, outfitIndex(world.equipment.clothes), pointerType));
+    world.getCampPose = () => {
+      const event = this.campControls.visibleEncounter;
+      const reduced = this.reduced.matches;
+      if (event) {
+        const frame = this.encounters.frame(reduced);
+        return {expression:campEncounterExpression(event,frame,reduced),
+          head:campEncounterHead(event.id,frame,event.phase === "waiting" && !reduced ? event.elapsed : undefined)};
+      }
+      const quiet = this.campControls.quietRestElapsed;
+      if (quiet !== undefined) return {expression:campRestExpression(quiet,reduced), head:"neutral"};
+    };
     this.caption.className = "star-whisper";
     this.caption.hidden = true;
     this.caption.setAttribute("role", "status");
@@ -123,6 +147,7 @@ export class NightMeadow {
       tick(dt, t);
       if (world.scene !== "meadow") return;
       this.campGuest.tick(dt, t);
+      this.campControls.tick(dt, this.campGuest.reservesCamp());
       this.time += dt;
       if (!this.jellyArtRequested) {
         prepareJellyBells();
@@ -143,7 +168,17 @@ export class NightMeadow {
       if (world.scene === "meadow") this.drawLights(c);
     };
   }
+  setCampSeat(seat: RestState | null) { this.campControls.setSeat(seat); }
+  previewCampEncounter(id: CampEncounterId) {
+    if (this.world.scene !== "meadow") return;
+    if (!this.world.restState) this.interact("meadow-camp");
+    const seat = this.world.restState;
+    if (seat?.kind !== "sitting") return;
+    this.encounters.preview(id, seat, this.campGuest.reservesCamp());
+    this.campControls.tick(0, this.campGuest.reservesCamp());
+  }
   leave() {
+    this.campControls.reset();
     this.campGuest.reset();
     this.jellies?.interrupt();
     this.jellyArtRequested = false;
@@ -240,7 +275,11 @@ export class NightMeadow {
       {y: starJar.y, draw: c => drawMapProp(c, sceneArt.smallMapProps, "starJar", starJar.x - 8.5, starJar.y - 17, 17, 17)},
       ...this.campGuest.layers(sceneArt.patrickCamp, this.reduced.matches),
       ...visibleMapCovers(this.world, sceneryCovers),
+      {y: 170, draw: c => drawCampfire(c, still ? 0 : sceneryTime)},
     ];
+    const encounter = this.campControls.visibleEncounter;
+    if (encounter) layers.push(...campEncounterLayers(encounter, this.encounters.frame(still), still,
+      outfitIndex(this.world.equipment.clothes)));
     if (this.getTape() === "missing") layers.push({ y: campTapeSpot.y, draw: drawCampTape });
     const view = this.world.visibleArea;
     this.jellies?.animals.forEach((animal, index) => {
@@ -276,7 +315,6 @@ export class NightMeadow {
         c.save();
         // The cross flickers in the grass and is steady once collected.
         if (shape === "cross") c.globalAlpha *= still ? .86 : .58 + .42 * pulse;
-        glow(c, x, y - 8, light.radius + pulse * 3, light.halo);
         const custom = person.sprite && this.loadedStarSprite(person.sprite);
         const sprite = custom || (shape && creditStarTexture(shape));
         if (sprite) {
@@ -292,10 +330,26 @@ export class NightMeadow {
   }
   private drawLights(c: CanvasRenderingContext2D) {
     const t = this.reduced.matches ? 0 : this.time;
+    const found = this.found(), collection = found.join(",");
+    const {width, height} = this.world.config;
+    if (collection !== this.lightField?.collection) {
+      const lights = [
+        {x:162, y:115, radius:55, strength:.66, color:"#ffd497"},
+        {x:campfire.x, y:campfire.y-6, radius:87, strength:.9, color:"#ffb45f"},
+      ];
+      if (found.length) lights.push({x:starJar.x, y:starJar.y-8, radius:43, strength:.65, color:"#ffde9d"});
+      for (const person of producers) {
+        if (found.includes(person.id)) continue;
+        const light = person.shape ? starLights[person.shape] : meadowStarLight;
+        lights.push({x:person.x, y:person.y-8, radius:light.radius*2.1, strength:.7, color:light.halo});
+      }
+      this.lightField = {collection, image:bakeLightField(width,height,lights).glow};
+    }
     c.save();
     c.globalCompositeOperation = "screen";
-    c.globalAlpha = .35;
-    glow(c, campfire.x, campfire.y - 6, 32 + Math.sin(t * 3) * 2, "#ffb45f");
+    c.imageSmoothingEnabled = true;
+    c.globalAlpha = .74;
+    c.drawImage(this.lightField.image,0,0,width,height);
     for (let i = 0; i < 22; i++) {
       const phase = i * 2.41 + 1, drift = fireflyDrift(t, phase, 1.25);
       const x = 64 + i * 167 % 782 + drift.x;

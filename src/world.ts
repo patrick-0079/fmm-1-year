@@ -23,8 +23,9 @@ import trapsUrl from "./assets/courage-path-props-v35.webp";
 import { drawItem } from "./item-art";
 import { emptyInventory, type Equipped } from "./items";
 import { bedRest, benchRest, type RestState } from "./rest";
-import { avatarPose } from "./costume-frames";
+import { artScale, avatarPose } from "./costume-frames";
 import { avatarUrls, drawAvatar } from "./avatar";
+import type { CampAvatarPose } from "./camp-costumes";
 import type { Facing } from "./equipment";
 import { clickedInteraction, nearbyInteraction } from "./interaction";
 import { drawInteractionGlints } from "./interaction-glints";
@@ -213,6 +214,7 @@ export class World {
   onOverlay: (context: CanvasRenderingContext2D) => void = () => {};
   getDepthLayers: () => DepthLayer[] = () => [];
   getActorPresentation: () => ActorPresentation | null = () => null;
+  getCampPose: () => CampAvatarPose | undefined = () => undefined;
   available: (spot: Hotspot) => boolean = () => true;
   canEnter: (scene: SceneId) => boolean = scene => scene !== "meadow";
   equipment: Equipped = emptyInventory().equipped;
@@ -244,6 +246,7 @@ export class World {
       presentation?.facing ?? this.facing,
       this.walking ? avatarWalkCycle[Math.floor(this.stepDistance * 4 / avatarStride)] : 0,
       this.equipment,
+      this.restState?.scene === "meadow" ? this.getCampPose() : undefined,
     );
     c.restore();
   }
@@ -254,15 +257,20 @@ export class World {
     c.restore();
   }
   drawWardrobePreview(canvas: HTMLCanvasElement, equipped: Equipped, facing: Facing) {
+    const pet = equipped.pet;
+    const height = (pet ? 56 : equipped.head === "witchHat" ? 53 : 50) * artScale;
+    const width = Math.round(height * 10 / 9);
+    // Composite clothes and their separate shoe strips on the native pixel
+    // grid. The mirror then scales the completed portrait as a single image.
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     const c = canvas.getContext("2d");
     if (!c) return;
-    const pet = equipped.pet;
-    const scale = Math.min(canvas.height / (equipped.head === "witchHat" ? 53 : 50), canvas.width / (pet ? 62 : 40));
     c.clearRect(0, 0, canvas.width, canvas.height);
     c.save();
     c.imageSmoothingEnabled = false;
     c.translate(Math.round(canvas.width * (pet ? 0.40 : 0.50)), Math.round(canvas.height * 0.93));
-    c.scale(scale, scale);
+    c.scale(artScale, artScale);
     c.fillStyle = "#856a5940";
     c.beginPath();
     c.ellipse(0, 0, 11, 2, 0, 0, Math.PI * 2);

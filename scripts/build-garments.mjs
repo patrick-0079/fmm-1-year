@@ -1,42 +1,40 @@
 import sharp from "sharp";
-import { readFile, writeFile } from "node:fs/promises";
-import { artScale, cellWidth, cellHeight, footStripHeight, footwearIds, outfits } from "../src/costume-frames.ts";
+import { writeFile } from "node:fs/promises";
+import { artScale, cellWidth, cellHeight, footStripHeight, footwearIds, jewelryCell, jewelryFrame, jewelryStride, outfits } from "../src/costume-frames.ts";
 import { spriteFrames } from "../src/sprite-frames.ts";
 import { filename, figures, master, output, raster, readSheet, transparent } from "./wardrobe-sheets.mjs";
 import { shoeLayers } from "./build-shoes.mjs";
 
-const heartMaster = filename(new URL("../doc/artwork/wardrobe/heart-clip.svg", import.meta.url));
+const clipMasters = {
+  heartClip: { source:"heart-clip.svg", width:99, height:136, cell:9 },
+  starClip: { source:"star-clip.svg", width:96, height:74, cell:7 },
+};
 const iconIndex = new URL("../src/wardrobe-icons.json", import.meta.url);
-const catalogueHeartSize = {width:99, height:136};
 
-function heartArt(width, height) {
-  return sharp(heartMaster, {density:384})
+function clipArt(clip, width, height) {
+  const source = filename(new URL("../doc/artwork/wardrobe/" + clip.source, import.meta.url));
+  return sharp(source, {density:384})
     .resize(width, height, {fit:"contain", background:"#0000"}).ensureAlpha();
 }
 
-// Replace the whole rectangle, including the transparent hole, without
-// subjecting any of the neighbouring sprites to a second lossy conversion.
-async function updateWornHeart() {
-  const file = output("worn-jewelry.webp");
-  const left = 160, top = 40, width = 40, height = 40;
-  const {data, info} = await sharp(await readFile(file)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-  const tile = await heartArt(width, height).raw().toBuffer();
-  let changed = false;
-  for (let y = 0; y < height; y++) {
-    const row = tile.subarray(y*width*4, (y+1)*width*4);
-    const offset = ((top+y)*info.width + left)*4;
-    if (!row.equals(data.subarray(offset, offset+row.length))) {
-      row.copy(data, offset);
-      changed = true;
-    }
+// Transparent gutters prevent the browser's smoothing filter from sampling a
+// neighbouring pin at map and fitting-mirror scales.
+async function buildJewelry() {
+  const tiles = [];
+  for (let cell = 0; cell < 10; cell++) {
+    const clip = Object.values(clipMasters).find(entry => entry.cell === cell);
+    const source = clip ? clipArt(clip, jewelryCell, jewelryCell)
+      : sharp(filename(master("worn-jewelry"))).extract({
+          left:cell % 5 * jewelryCell, top:Math.floor(cell / 5) * jewelryCell, width:jewelryCell, height:jewelryCell,
+        });
+    const {left, top} = jewelryFrame(cell);
+    tiles.push({input:await source.png().toBuffer(), left, top});
   }
-  if (changed) {
-    const result = await sharp(data, {raw:info}).webp({lossless:true, effort:6}).toBuffer();
-    await writeFile(file, result);
-  }
+  await transparent(5*jewelryStride,2*jewelryStride).composite(tiles)
+    .webp({lossless:true, effort:6}).toFile(filename(output("worn-jewelry.webp")));
 }
 
-await updateWornHeart();
+await buildJewelry();
 
 const designs = ["base", "rose", "mint", "cloud", "apricot", "sailor", "honey", "witch", "miko"];
 if (designs.length !== outfits.length) throw new Error("Missing outfit artwork");
@@ -83,11 +81,12 @@ for (const {sheet, columns, rows, names} of catalogueRows) {
   const isolated = figures(await readSheet(master(sheet)),columns,rows);
   for (const [index, id] of names.entries()) {
     if (!id) continue;
-    const f = id === "heartClip" ? catalogueHeartSize : isolated[index];
+    const clip = clipMasters[id];
+    const f = clip ?? isolated[index];
     const factor=(cell-8)/Math.max(f.width,f.height);
     const w=Math.round(f.width*factor), h=Math.round(f.height*factor);
     const left=(icons.length%cols)*cell+4, top=Math.floor(icons.length/cols)*cell+4;
-    const input = id === "heartClip" ? await heartArt(w,h).png().toBuffer()
+    const input = clip ? await clipArt(clip,w,h).png().toBuffer()
       : await raster(f).resize(w,h,{fit:"fill"}).png().toBuffer();
     icons.push({input,left,top}); bounds[id]=[left,top,w,h];
   }

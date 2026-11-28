@@ -22,7 +22,6 @@ export type ItemId =
   | "leafPin" | "tulipPin" | "shellPin"
   | "blueBeret" | "ginghamBand" | "strawHat";
 export const EQUIP_SLOTS = [
-  "wreath",
   "head",
   "hair",
   "clothes",
@@ -34,7 +33,6 @@ export const EQUIP_SLOTS = [
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 export type Equipped = Partial<Record<EquipSlot, ItemId | null>>;
 export const slotNames: Record<EquipSlot, string> = {
-  wreath: "花环",
   head: "头饰",
   hair: "发夹",
   clothes: "衣服",
@@ -54,9 +52,9 @@ export const ITEMS: Record<
 > = {
   wreath: {
     name: "花园花环",
-    slot: "wreath",
+    slot: "head",
     description: "把花园里的小小喜欢，编在粉色发梢。",
-    source: "在花园拾取或采花获得",
+    source: "在花园拾起花环，或在花丛采一朵普通小花",
   },
   candyClip: {
     name: "一周年星糖发夹",
@@ -128,19 +126,19 @@ export const ITEMS: Record<
     name: "棉棉 · 垂耳兔",
     slot: "pet",
     description: "会跟着你散步的小兔，休息时也会乖乖停下。",
-    source: "再找周年花园布置员霉霉聊聊",
+    source: "初遇后再找周年花园的霉霉聊天，邀请棉棉同行",
   },
   petCat: {
     name: "桃桃 · 奶油猫",
     slot: "pet",
     description: "带来呼噜声和一点小小的好运。",
-    source: "在周年花园和星星一起摸摸奶油猫",
+    source: "在周年花园和星星一起摸摸奶油猫，再选「带上奶油猫」",
   },
   rabbitSatchel: {
     name: "花环兔斜挎包",
     slot: "backpack",
     description: "给继续挑战的小冒险家，一份额外的小惊喜。",
-    source: "任意小游戏领奖后达到双倍目标",
+    source: "在小镇或遗迹的任一游园小游戏中，单局得分达到奖励目标的两倍",
   },
   witchDress: { name: "月灯女巫裙", slot: "clothes", description: "墨蓝钟形裙上搭着梅紫短斗篷，领口扣住一弯小月亮。", source: "初始衣橱" },
   witchHat: { name: "月灯尖帽", slot: "head", description: "帽尖轻轻折向一侧，丁香紫缎带上别着月牙。", source: "初始衣橱" },
@@ -150,7 +148,7 @@ export const ITEMS: Record<
   honeyOveralls: { name: "麦芽背带裤", slot: "clothes", description: "麦芽色背带裤罩着鼠尾草绿短袖，胸前口袋留给路上捡的小物。", source: "初始衣橱" },
   heartClip: { name: "爱心发夹", slot: "hair", description: "玫红色的心形细框里透出一缕粉发，下面别着两根淡紫发卡。", source: "初始衣橱" },
   fishClip: { name: "小鱼发夹", slot: "hair", description: "一尾薄荷蓝的小鱼游进了发梢。", source: "初始衣橱" },
-  starClip: { name: "星星发夹", slot: "hair", description: "一颗蜂蜜金的小星，轻轻别在刘海旁。", source: "初始衣橱" },
+  starClip: { name: "星星发夹", slot: "hair", description: "蜜金主星牵着一颗丁香紫的小星，夹尾还藏了一粒粉色珠光。", source: "初始衣橱" },
   mintSneakers: { name: "薄荷帆布鞋", slot: "shoes", description: "系紧奶白鞋带，沿着石板路散步去。", source: "初始衣橱" },
   honeyRainboots: { name: "蜂蜜小雨靴", slot: "shoes", description: "提起青绿色的小鞋耳，就能踩进雨后的小水洼。", source: "初始衣橱" },
   pennyLoafers: { name: "栗棕便士鞋", slot: "shoes", description: "焦糖色鞋面上，金色小便士刚好露出一角。", source: "初始衣橱" },
@@ -188,7 +186,6 @@ export const emptyInventory = (): InventoryState => ({
   bouquet: false,
   flowerMap: false,
   equipped: {
-    wreath: null,
     head: null,
     hair: "heartClip",
     clothes: null,
@@ -216,12 +213,15 @@ export function readInventory(
       if (p.equipped && Object.hasOwn(p.equipped, "hair")) state.equipped.hair = null;
       else if (["candyClip", "starWings"].includes(p.equipped?.head) && state.owned.includes(p.equipped.head))
         state.equipped.hair = p.equipped.head;
-      if (p.equipped?.head === "wreath" && !Object.hasOwn(p.equipped, "wreath") && state.owned.includes("wreath"))
-        state.equipped.wreath = "wreath";
       for (const slot of EQUIP_SLOTS) {
         const id = p.equipped?.[slot];
         if (state.owned.includes(id) && ITEMS[id as ItemId].slot === slot)
           state.equipped[slot] = id;
+      }
+      // In saves with a separate wreath slot, that slot recorded whether the wreath was worn.
+      if (p.equipped && Object.hasOwn(p.equipped, "wreath")) {
+        if (p.equipped.wreath === "wreath" && state.owned.includes("wreath")) state.equipped.head = "wreath";
+        else if (state.equipped.head === "wreath") state.equipped.head = null;
       }
       // Older versions stored the moon backpack together with chest pins.
       const oldBag = p.equipped?.body;
@@ -238,7 +238,7 @@ export function readInventory(
     const p = JSON.parse(legacy || "null");
     if (p && (p.wreath === true || p.wearing === true || p.flower > 0)) {
       state.owned.push("wreath");
-      if (p.wearing === true) state.equipped.wreath = "wreath";
+      if (p.wearing === true) state.equipped.head = "wreath";
     }
   } catch {}
   return state;

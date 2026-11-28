@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { placeMeadowStars } from "./place-meadow-stars.mjs";
 
 const fields = new Set(["id", "name", "message", "shape", "sprite", "order", "position"]);
-const shapes = new Set(["plain", "cross", "gold", "pink-fish"]);
+const shapes = new Set(["plain", "cross", "gold", "pink-fish", "starfish"]);
 
 async function starFiles(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

@@ -78,7 +78,8 @@ test("each NPC letter is added once, remains unread until opened, and survives a
   const originalIds = mailboxLetters(state).map(({id}) => id);
   for (const id of originalIds) markLetterRead(state, id);
   const npcIds = [handedLetters.xiaoye, handedLetters["radio-host"], handedLetters.suyan,
-    handedLetters.xiaoyou, handedLetters.guli, handedLetters.rabe, handedLetters.dianziyang, handedLetters.pigeon];
+    handedLetters.xiaoyou, handedLetters.guli, handedLetters.rabe, handedLetters.dianziyang,
+    handedLetters.pigeon, handedLetters.zhenghao];
   for (const id of [...npcIds].reverse()) {
     assert.equal(markLetterRead(state, id), false);
     assert.equal(collectHandedLetter(state, id)?.id, id);
@@ -184,7 +185,7 @@ test("the camp letter is gated, saved once and read independently of the postman
 test("visiting residents, earning a keepsake and equipping items have separate records", () => {
   const bag = readInventory('{"owned":["wreath"],"equipped":{"head":"wreath"},"bouquet":true}');
   assert.ok(bag.bouquet);
-  assert.equal(bag.equipped.wreath, "wreath");
+  assert.equal(bag.equipped.head, "wreath");
   assert.deepEqual(bag.owned, [...starterItems, "wreath"]);
   assert.deepEqual(readInventory(JSON.stringify(bag)), bag);
   assert.equal(readInventory('{"bouquet":"yes"}').bouquet, false);

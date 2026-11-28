@@ -1,53 +1,29 @@
 use std::time::Instant;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Aim(pub f32, pub f32);
 
-impl Aim {
-    fn follow(&mut self, target: Aim, weight: f32) {
-        self.0 += (target.0 - self.0) * weight;
-        self.1 += (target.1 - self.1) * weight;
-    }
-}
-
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Pose {
-    pub body: Aim,
-    pub face: Aim,
-    pub eyes: Aim,
-    pub breath: f32,
+    pub aim: Aim,
+    breath: f32,
 }
 
 impl Pose {
-    fn advance(&mut self, target: Aim, elapsed: f32, age: f32) {
-        for (joint, response) in [
-            (&mut self.body, 9.),
-            (&mut self.face, 19.),
-            (&mut self.eyes, 38.),
-        ] {
-            joint.follow(target, 1. - (-response * elapsed).exp());
+    fn at(aim: Aim, age: f32) -> Self {
+        let breath = 0.5 + 0.5 * (age * std::f32::consts::TAU / 7.6).cos();
+        Self {
+            aim,
+            // Advance the breathing pose at its original visual resolution when the cursor rests.
+            breath: (breath * 48.).round() / 48.,
         }
-        self.breath = 0.5 + 0.5 * (age * std::f32::consts::TAU / 7.6).cos();
-    }
-
-    pub fn key(self) -> [i16; 7] {
-        [
-            self.body.0,
-            self.body.1,
-            self.face.0,
-            self.face.1,
-            self.eyes.0,
-            self.eyes.1,
-            self.breath,
-        ]
-        .map(|value| (value * 48.).round() as i16)
     }
 
     pub fn stance(self) -> Stance {
-        let tilt = 4. * self.body.0 - 1.1 * self.breath;
+        let tilt = 4. * self.aim.0 - 1.1 * self.breath;
         let (sin, cos) = tilt.to_radians().sin_cos();
         let width = 1. + 0.01 * self.breath;
-        let height = (1. - 0.013 * self.body.1) * (1. - 0.02 * self.breath);
+        let height = (1. - 0.013 * self.aim.1) * (1. - 0.02 * self.breath);
         Stance {
             xx: cos / width,
             xy: sin / width,
@@ -75,37 +51,21 @@ impl Stance {
     }
 }
 
-pub struct Motion {
-    start: Instant,
-    previous: Instant,
-    pose: Pose,
-}
+pub struct Motion(Instant);
 
 impl Default for Motion {
     fn default() -> Self {
-        let now = Instant::now();
-        Self {
-            start: now,
-            previous: now,
-            pose: Pose::default(),
-        }
+        Self(Instant::now())
     }
 }
 
 impl Motion {
-    pub fn update(&mut self, target: Aim, animate: bool) -> Pose {
-        let now = Instant::now();
+    pub fn pose(&self, aim: Aim, animate: bool) -> Pose {
         if animate {
-            self.pose.advance(
-                target,
-                (now - self.previous).as_secs_f32(),
-                (now - self.start).as_secs_f32(),
-            );
+            Pose::at(aim, self.0.elapsed().as_secs_f32())
         } else {
-            self.pose = Pose::default();
+            Pose::default()
         }
-        self.previous = now;
-        self.pose
     }
 }
 
@@ -113,19 +73,17 @@ impl Motion {
 mod tests {
     use super::*;
     #[test]
-    fn eyes_lead_the_head_and_body() {
-        let mut pose = Pose::default();
-        pose.advance(Aim(1., -1.), 0.032, 0.);
-        assert!(0. < pose.body.0 && pose.body.0 < pose.face.0 && pose.face.0 < pose.eyes.0);
-        assert!(pose.eyes.0 < 1. && pose.body.1 < 0.);
+    fn pose_uses_the_latest_aim_even_when_it_reverses_between_frames() {
+        let motion = Motion::default();
+        for aim in [Aim(-1., 0.), Aim(1., 0.), Aim(0.01, -0.02)] {
+            assert_eq!(motion.pose(aim, true).aim, aim);
+        }
+        assert_eq!(motion.pose(Aim(1., 0.), false).aim, Aim::default());
     }
     #[test]
     fn shoulders_breathe_while_the_feet_stay_planted() {
-        let mut pose = Pose::default();
-        pose.advance(Aim(0., 0.), 0.032, 0.);
-        let exhale = pose.stance();
-        pose.advance(Aim(0., 0.), 0.032, 3.8);
-        let inhale = pose.stance();
+        let exhale = Pose::at(Aim::default(), 0.).stance();
+        let inhale = Pose::at(Aim::default(), 3.8).stance();
         assert_eq!(exhale.local(60., 144.), inhale.local(60., 144.));
         assert!((exhale.local(60., 92.).1 - inhale.local(60., 92.).1).abs() > 0.9);
     }

@@ -342,10 +342,15 @@ export const scenes: Record<SceneId, Scene> = {
       },
       {
         id: "danmaku",
-        title: "花园小电视 · 周年放映",
+        title: "花园大屏 · 周年放映",
         x: 713,
         y: 235,
-        hitAreas: [{ x: 641, y: 187, w: 145, h: 86 }],
+        hitAreas: [
+          { x: 669, y: 163, w: 62, h: 24 },
+          { x: 731, y: 166, w: 42, h: 21 },
+          { x: 773, y: 170, w: 5, h: 17 },
+          { x: 641, y: 187, w: 145, h: 86 },
+        ],
         approach: { x: 710, y: 331 },
         radius: 130,
         color: "#66bfd8",

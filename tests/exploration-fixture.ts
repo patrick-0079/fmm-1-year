@@ -5,6 +5,7 @@ import { SAVE_KEY, canStand, readProgress, type Point } from "../src/core";
 import { rainbowFlowers, meadowGate } from "../src/rainbow-flowers";
 import { producers } from "../src/content";
 import { JOURNEY_KEY, readJourney } from "../src/journey";
+import { NATURE_KEY } from "../src/nature-save";
 import { townGates, gateSignFoot } from "../src/gate-layout";
 import { bassStand } from "../src/room-props";
 import { bassScore } from "../src/bass-score";
@@ -12,7 +13,8 @@ import { townEchoGate, ruinsExit, echoAltar, echoPool } from "../src/ruins-map";
 import { southNotebook, ringSpots, moonPlate, mirrorSpots } from "../src/ruins-map";
 import { INVENTORY_KEY, readInventory } from "../src/items";
 import { elderPlaces } from "../src/elders-data";
-import { ARCADES } from "../src/town-data";
+import { ARCADES, TOWN_NPCS } from "../src/town-data";
+import { residentTownScene } from "../src/town-routines";
 import { townInteriors } from "../src/town-interiors";
 import { verifyGuests, verifyGardenDiscovery } from "./guest-cases";
 import { verifyAchievementBook } from "./achievement-book-cases";
@@ -195,7 +197,16 @@ async function checkHarvest() {
     world.interact();
     await wait(() => q(".bag-count").textContent!.includes("苹果 "+i));
     expect(q(".activity-status").textContent?.includes("还剩 "+(3-i)+" 颗"),"剩余的树果数量不正确");
-    q(".activity-close").click();
+    if (i === 1) {
+      const repeat = q<HTMLButtonElement>(".activity-actions button");
+      world.player = { ...scenes.garden.spawn };
+      repeat.click();
+      expect(q(".activity-hud").hidden, "离开果篮后仍能从旧按钮取苹果");
+      world.switchScene("garden", apple.approach);
+      repeat.click();
+      await navigator.locks?.request(NATURE_KEY, () => {});
+      expect(q(".bag-count").textContent?.includes("苹果 1"), "返回果篮时旧按钮还能重复采集");
+    } else q(".activity-close").click();
   }
   expect(!world.available(apple),"拿空的果篮仍显示为可采集目标");
   world.onInteract("apple");
@@ -409,10 +420,14 @@ q("#check-fox").addEventListener("click",()=>void run(async()=>{
   world.switchScene("challenge",scenes.challenge.hazards[0]);
   await wait(()=>world.scene==="room" && !q(".bed-note").hidden);
   expect(state().achievements.earned.includes("bed-note"),"陷阱复活便签展开后没有盖章");
+  expect(q(".bed-note small").textContent?.includes("起身"),"床上的便签没有提示如何起身");
   expect(bubble.hidden && state().roomFox.waitingForNote,"小狐狸抢在便签之前问候");
   q(".note-close").click();
   await wait(()=>words("嗷呜！") && !state().roomFox.waitingForNote);
-  q(".bed-note-pin").click();q(".note-close").click();
+  world.standUp();
+  q(".bed-note-pin").click();
+  expect(!q(".bed-note").hidden && q(".bed-note small").textContent?.includes("收起便签"),"站着重读便签仍然提示起身");
+  q(".note-close").click();
   await go("garden");expect(state().roomFox.missed===3,"复活重复计数");
   await go("room");expect(bubble.hidden,"第四次仍主动欢迎");
   world.visit(foxNook.id);await wait(()=>words("嗷呜！！呜呜！！") && state().roomFox.rebuffed);
@@ -565,6 +580,9 @@ q("#check-ruins").addEventListener("click",()=>void run(async()=>{
   expect(state().astrolabe.found.length===0,"进入试炼不应自动取得星盘环");
   log("三间石室均能沿石地走到，原地启动与退出游戏，未通关也能抄录三条线索");
   world.visit(echoAltar.id); await wait(()=>q(".activity-actions").textContent?.includes("轻敲")===true);
+  key("ArrowDown"); await wait(()=>q(".activity-hud").hidden); key("ArrowDown",false);
+  expect(state().echoes.played===0, "走出祭坛时意外奏响了符号");
+  world.visit(echoAltar.id); await wait(()=>q(".activity-actions").textContent?.includes("轻敲")===true);
   action("轻敲「叶」"); action("轻敲「星」"); expect(state().echoes.played===1,"错音丢失已奏的音");
   action("轻敲「铃」"); action("轻敲「星」");
   expect(world.available(echoPool) && state().echoes.played===3,"正确旋律没有唤醒听月泉");
@@ -684,11 +702,13 @@ q("#check-bass").addEventListener("click",()=>void run(async()=>{
   dbg("map:town").click(); await wait(()=>world.scene==="town" && !world.suspended);
   const photos=q("#town-samples");photos.replaceChildren();
   const rosters=new Set<string>();
-  for(const [phase,label,count] of [["dawn","清晨",8],["day","白昼",8],["dusk","黄昏",10],["night","星夜",7]] as const) {
+  for(const [phase,label] of [["dawn","清晨"],["day","白昼"],["dusk","黄昏"],["night","星夜"]] as const) {
     openDebug();dbg("time:"+phase).click();
-    const residents=world.config.spots.map(s=>s.id).filter(id=>id.startsWith("npc-"));
-    expect(!world.suspended && !q("#game-debug-panel").hidden && residents.length===count,"打开调试面板时小镇班次未同步");
-    rosters.add(residents.sort().join(","));
+    const residents=world.config.spots.map(s=>s.id).filter(id=>id.startsWith("npc-")).sort();
+    const expected=TOWN_NPCS.filter(npc=>residentTownScene(npc.id,phase)==="town").map(npc=>"npc-"+npc.id).sort();
+    expect(!world.suspended && !q("#game-debug-panel").hidden && residents.join(",")===expected.join(","),
+      label+"小镇街面名单有误，应为 "+expected.join("、")+"，实为 "+residents.join("、"));
+    rosters.add(residents.join(","));
     q(".debug-close").click();
     await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));
     const cell=document.createElement("figure"), picture=document.createElement("canvas"), cap=document.createElement("figcaption");
@@ -721,6 +741,18 @@ q("#check-bass").addEventListener("click",()=>void run(async()=>{
     b.left>=map.left-1 && b.right<=map.right+1 && Math.abs(scrollY-sy2)<3,"背包没有完整显示在游戏画面中或打开时页面滚动了");
   key("Escape"); expect(!q(".arcade-hud").hidden && !world.suspended,"背包关闭后小游戏未恢复");
   expect(Math.abs(scrollY-sy2)<3,"收起背包后没有回到打开前的视口");
+  // Leave room below the fixture to scroll the open backpack almost entirely offscreen.
+  const spacer=document.createElement("div");spacer.style.height="100vh";document.body.append(spacer);
+  try {
+    q(".bag-toggle").click();
+    window.scrollBy({top:world.canvas.getBoundingClientRect().bottom-4,behavior:"instant"});
+    const edge=world.canvas.getBoundingClientRect();
+    expect(edge.bottom>0 && edge.bottom<8,"没有将棋盘滚到只剩几像素可见");
+    key("Escape");
+    const restored=world.canvas.getBoundingClientRect();
+    const visible=Math.min(restored.bottom,innerHeight)-Math.max(restored.top,0);
+    expect(visible>=Math.min(restored.height,innerHeight)*.8,"收起背包后仍只看得到棋盘的边缘");
+  } finally {spacer.remove();}
   key("Escape");
   log("调试试穿、传送阵预览与真实存档相互独立；小镇四时段、跳台开局不滚动、小游戏内打开背包均通过");
 }));

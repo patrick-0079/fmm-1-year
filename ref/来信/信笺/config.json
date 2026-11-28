@@ -6,6 +6,7 @@
     "lining": "_shared/stationery-rose-lining.webp",
     "paper": "_shared/stationery-fox-letter.webp",
     "seal": "_shared/stationery-berry-wax.webp",
+    "paperSlices": [154, 236, 241, 272],
     "flapTint": "#FFFFFF", "pocketTint": "#FFFFFF", "liningTint": "#FFFFFF",
     "paperTint": "#FFFFFF", "ink": "#513B38", "accent": "#784553"
   },
@@ -13,6 +14,7 @@
     "xiaoye-anniversary-letter": {
       "title": "一片叶子与一颗心", "motif": "xiaoye/motif.webp", "seal": "xiaoye/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "xiaoye/paper.webp",
+      "paperSlices": [40, 82, 45, 82],
       "neutralStock": true, "flapTint": "#E2EBCF", "pocketTint": "#E2EBCF", "liningTint": "#A4B992",
       "paperTint": "#E2EBCF", "ink": "#354435", "accent": "#53693F"
     },
@@ -26,12 +28,14 @@
     "kerry-anniversary-letter": {
       "title": "实验台上的好消息", "motif": "kerry/motif.webp", "seal": "kerry/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "kerry/paper.webp",
+      "paperSlices": [76, 124, 154, 167],
       "neutralStock": true, "flapTint": "#D6EBF2", "pocketTint": "#C2DEE6", "liningTint": "#69959D",
       "paperTint": "#EFF8F6", "ink": "#30474A", "accent": "#38696D"
     },
     "suyan-anniversary-letter": {
       "title": "很多很多颗心", "motif": "suyan/motif.webp", "seal": "suyan/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "suyan/paper.webp",
+      "paperSlices": [105, 136, 170, 239],
       "flapTint": "#FBE1E8", "pocketTint": "#F4C9D5", "liningTint": "#C47790",
       "paperTint": "#FFF1F4", "ink": "#543A41", "accent": "#88485E"
     },
@@ -46,18 +50,21 @@
     "xiaoyou-anniversary-letter": {
       "title": "留给姐姐的甜橘", "motif": "xiaoyou/motif.webp", "seal": "xiaoyou/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "xiaoyou/paper.webp",
+      "paperSlices": [102, 137, 154, 192],
       "flapTint": "#FFE6B9", "pocketTint": "#F8D196", "liningTint": "#D09B5A",
       "paperTint": "#FFF7E8", "ink": "#59432F", "accent": "#875229"
     },
     "guli-anniversary-letter": {
       "title": "粉色小鱼游过的水纹", "motif": "guli/motif.webp", "seal": "guli/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "guli/paper.webp",
+      "paperSlices": [94, 151, 192, 222],
       "neutralStock": true, "flapTint": "#D4F0EE", "pocketTint": "#BDE4E0", "liningTint": "#95BEBA",
       "paperTint": "#F5FBF5", "ink": "#3A4A44", "accent": "#8A5454"
     },
     "post-anniversary-letter": {
       "title": "小镇邮局的晚安邮戳", "motif": "post/motif.webp", "seal": "post/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "post/paper.webp",
+      "paperSlices": [100, 125, 221, 201],
       "flapTint": "#F3E0D0", "pocketTint": "#E5CBBA", "liningTint": "#AA7576",
       "paperTint": "#FCF4E8", "ink": "#4F3B37", "accent": "#7F404D"
     },
@@ -78,6 +85,7 @@
     "patrick-anniversary-letter": {
       "title": "花海营火边的星光", "motif": "patrick/motif.webp", "seal": "patrick/seal.webp",
       "pocket": "_shared/stationery-plain-pocket.webp", "lining": "_shared/stationery-silver-lining.webp", "paper": "patrick/paper.webp",
+      "paperSlices": [71, 106, 194, 230],
       "flapTint": "#F8E5BA", "pocketTint": "#E8C5AA", "liningTint": "#B88666",
       "paperTint": "#FFF6E4", "ink": "#4B4037", "accent": "#82583E"
     }

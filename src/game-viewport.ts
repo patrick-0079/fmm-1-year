@@ -1,9 +1,23 @@
 /** Keep the map and its normal controls in view when the player enters or returns to it. */
-export function revealGame(canvas: HTMLCanvasElement) {
+export function revealGame(canvas: HTMLCanvasElement, previousScrollY?: number) {
   const viewport = canvas.closest<HTMLElement>(".game-viewport");
   if (!viewport || document.fullscreenElement) return;
   const visible = window.visualViewport;
   if (visible && visible.scale !== 1) return;
+  if (previousScrollY !== undefined) {
+    const viewTop = visible?.offsetTop ?? 0;
+    const viewBottom = viewTop + (visible?.height ?? document.documentElement.clientHeight);
+    const controls = viewport.querySelectorAll<HTMLElement>(".window-bar, .scene-nav, .touch-controls");
+    const boxes = [canvas.getBoundingClientRect(), ...Array.from(controls).flatMap(control => Array.from(control.getClientRects()))];
+    const fits = (shift: number) => boxes.every(box => box.top - shift >= viewTop - 1 && box.bottom - shift <= viewBottom + 1);
+    const shift = previousScrollY - window.scrollY;
+    // Restore the player's position if it still fits after a resize or rotation.
+    if (fits(shift)) {
+      if (Math.abs(shift) >= 1) window.scrollBy({ top: shift, behavior: "instant" });
+      return;
+    }
+    if (fits(0)) return;
+  }
   const style = getComputedStyle(viewport);
   const insetTop = parseFloat(style.scrollMarginTop);
   const top = (visible?.offsetTop ?? 0) + insetTop;
@@ -23,8 +37,7 @@ export function fitGameViewport(game: HTMLElement) {
   function measure() {
     game.style.setProperty("--bar-height", bar.offsetHeight + "px");
     if (getComputedStyle(game).getPropertyValue("--side-controls").trim() === "1") return;
-    // The badge tab can grow independently of the map. Reserve the normal map controls
-    // even when the destination list is collapsed or wraps differently after rotation.
+    // Reserve the map controls even when destinations wrap differently after rotation.
     const mapMenuHeight = nav.getBoundingClientRect().bottom - menu.getBoundingClientRect().top + menu.offsetHeight - menu.clientHeight;
     game.style.setProperty("--nav-height", Math.ceil(mapMenuHeight) + "px");
     // The arcade and cinema temporarily hide the D-pad. Keep the map scale stable.
@@ -46,7 +59,7 @@ export function fitGameViewport(game: HTMLElement) {
   function alignToolbar() {
     const visible = window.visualViewport;
     if ((visible && visible.scale !== 1) || document.fullscreenElement || document.querySelector("dialog[open]")) return;
-    if (document.activeElement?.closest("#badges-tab, .achievement-book")) return;
+    if (document.activeElement?.closest(".achievement-book")) return;
     const map = canvas.getBoundingClientRect();
     const overlap = Math.min(map.bottom, innerHeight) - Math.max(map.top, 0);
     if (overlap < Math.min(map.height, innerHeight) / 3) return;

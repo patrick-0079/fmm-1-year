@@ -11,9 +11,12 @@ function landmarks(name:string,outline:Point[],solid:number[][],clear:number[][]
   for(const [x,y]of clear)assert.ok(!polygonContains({x,y},outline),`${name}: background retained at ${x},${y}`);
 }
 
-test("both television props retain round antenna tips and leave the gap between aerials clear",()=>{
+test("the garden path sign retains its round antenna tips and the gap between aerials",()=>{
   landmarks("sign",gardenSign,[[191,415],[208,415],[182,433],[198,470]],[[197,420],[201,420],[205,471],[189,478]]);
-  landmarks("cinema",televisionSilhouette,[[708,163],[721,164],[679.5,180],[750.5,184]],[[711,162],[716,169],[680,175],[729,169]]);
+});
+
+test("the raised cinema outline follows the bezel and leaves the surrounding lawn visible",()=>{
+  landmarks("cinema",televisionSilhouette,[[677,164],[759,170],[711,148],[719,148],[715,157],[715,230]],[[677,142],[715,148],[759,145],[790,174]]);
 });
 
 test("street bunting follows the flag tips rather than slicing them off or covering paving between flags",()=>{

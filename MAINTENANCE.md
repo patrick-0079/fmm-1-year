@@ -37,7 +37,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 | 小镇室内 | [七张室内原画](doc/artwork/town-interiors/daylight-concepts/README.md) 使用 1200 × 800 像素。[设计稿](doc/artwork/ARTWORK-town-interiors.md) 和相邻 SVG 记录对白、门槛与占地。[遮挡蒙版](doc/artwork/town-interiors/masks) 按原画像素保存。每家店的灰度 PNG 按 `props.json` 的顺序自上而下排放，每项记录名称、原画左上角和宽高。玻璃单独收在 `windows.png`，`windows.json` 的最后一项是该店在蒙版中的起始行。运行 `node scripts/build-town-interiors.mjs` 重建地图图集和坐标。工作台画具在 `src/assets/town-interiors/workbench.webp`，取图范围在 `src/town-workbench-frames.json`。成品、领取回执、背包和展柜共用 `keepsakes.webp` 与 `src/town-keepsake-frames.json`，后者保存三倍图的取图范围及相对工作台中心的逻辑偏移。用 `node scripts/verify-town-interiors.mjs 390` 实跑触屏手作、碰撞与领取流程，传入 1366 可跑桌面鼠标，第二个参数可指定截图目录。 |
 | 庭院来宾与动物 | `src/garden-guests.ts`；对话与跟随逻辑在 `src/garden-life.ts` |
 | 小叶子大猫玩偶 | `src/xiaoye-data.ts` 维护站位和取消规则；`src/xiaoye-embrace.ts` 管理 4.8 秒动作节奏，`src/xiaoye.ts` 绘制分层拥抱、临时人物朝向与提灯；见 [v55 拥抱动画](doc/artwork/ARTWORK-v55.md) |
-| 宠物安全足迹 | `src/companion-motion.ts`；启用与换图先找侧旁可达落点，跟随保持 30px 间距，太近时沿当前侧退让；暂停、睡觉与小游戏期间停止更新 |
+| 宠物安全足迹 | `src/companion-motion.ts`；启用与换图按芙芙朝向寻找身后的可达落点，行走时沿她的足迹保持约 30px 间距，掉头相遇时从可通行的一侧绕开；暂停、睡觉与小游戏期间停止更新 |
 | 游乐设施、星屑、花环和窗景 | `src/scene-art.ts` 按地图加载图集，`src/town-attraction-art.ts` 绘制小镇设施与示意动作 |
 | 装备定义、部位、获取说明 | `src/items.ts`；图标在 `src/item-art.ts`，佩戴定位在 `src/equipment.ts`，人物绘制在 `src/avatar.ts` |
 | 地图互动提示 | `src/interaction-cues.ts` 配置动作、类别、本体锚点与避让范围；`interaction-glints.ts` 绘制细微反光；`interaction-prompt.ts` 与对应样式/布局模块负责物件旁的清晰按钮 |
@@ -71,7 +71,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 背包的挂点在 `src/equipment.ts`，肩带和遮挡由 `src/worn-bags.ts` 绘制。`src/bag-fittings.json` 按衣服与帧存储手袖轮廓和衣料可见轮廓。坐标以 `fufu-garments.webp` 对应图格左上角为原点，轮廓沿逆时针记录。更换服装原画时同步校对这两条轮廓。开发页 `/tests/equipment-fixture.html#bag-fits` 可逐格对照六款包、九套造型、四个朝向及坐卧姿势。
 
-同页 `#headwear` 可对照每款头饰单戴和叠戴花环的效果。花环使用独立装备位与四向佩戴图，按原画比例绘制在发夹、帽子和耳机上方。发夹位于左鬓，正面和左侧可见。帽檐遮住发顶的卷发。床上保留衣服和发夹。试衣镜、活动和地图共用 `drawAvatar`。
+同页 `#headwear` 可对照各款头饰和发夹的佩戴效果。花环与帽子、发带、耳机共用头饰位，可与发夹搭配。花环的四向佩戴图按原画比例绘制。发夹位于左鬓，正面和左侧可见。帽檐遮住发顶的卷发。床上保留衣服和发夹。试衣镜、活动和地图共用 `drawAvatar`。
 
 修改道路、物件或出口后，运行 `npm test` 的全地图可达性检查，并在开发 URL 后加 `?debug=collision` 查看轮廓和脚底坐标。测试会从出生点、床边和勇气花园的长椅出口走到全部交互点，逐段验证不穿墙、不跨水面和不误入陷阱；它不能替代对地图插画的目视对齐检查。
 
@@ -83,7 +83,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 邮局路线的回归在 `tests/post-streets.test.ts`。从主街转入麦田边的下路，上阶与红笺交谈，再从原路走回。另走一次花盆北侧的上路，并尝试从两条路之间穿过花坛，核对石柱、花盆、栏杆和路灯的位置。修改镇民动作时同步核对 `src/town-resident-map.ts` 的实时脚底与互动点。勇气花园的花藤与苔石在 `src/trap-art.ts` 定义接地轮廓，`src/garden-hazards.ts` 绘制贴地道具、薄雾与卷叶。素材重建和辨识度要求见 [v35 美术说明](doc/artwork/ARTWORK-v35.md)。
 
-两花园的萤火彩蛋和花海共用 `src/firefly-art.ts` 的细翅、腹光与漂浮函数，各只萤火虫独立明灭。`Nature` 与 `NightMeadow` 在减少动态效果时传入固定时间，仍绘制可见的静态虫群。不要恢复旧版在所有地图（包括白天和室内）漂浮的方块粒子。
+两座花园的萤火彩蛋、花海和小镇夜景共用 `src/firefly-art.ts` 的淡黄色渐变光点。每个光点有独立的大小、亮度和漂浮轨迹，开启「减少动态效果」时使用静止光点。
 
 周年花园南门西侧的路灯与石柱在 `src/garden-gate-lamp.ts` 描边，从现有 1536×1024 底图取样后映射到 900×600 地图。灯身、两侧提环和石柱分别取轮廓，提环空隙保留后面的树；深度以石柱底部为准，与树和人物一起排序。特别检查灯柄两侧和石帽右侧，不要带入底图草地。更换底图时同步核对轮廓，不要用矩形补片覆盖树，也不要把整座门放到人物上层。
 
@@ -149,7 +149,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 开发页 `/tests/exploration-fixture.html` 使用独立的临时存档。「验收游戏内衣橱、装备预览与分页」可以在电脑和手机宽度运行，覆盖 15 格与 8 格分页、四向预览、装备与伙伴、洋桔梗、画幅和页面位置。「测量实际琴声与示范」连接真实媒体输出，测量四根弦及示范轨的播放位置和峰值。「验收月兔台、金盏菊与清档」从南侧主街走进摊位，再检查清档取消、确认、声音偏好及开始页。「验收周年演奏、调试与背包」检查错音、示范、鼠标与键盘各自弹完整首曲、调试隔离、游戏内背包的位置、贝斯开合前后的画布尺寸与镜头、打开小游戏不滚动，并生成小镇四个时段的对照图。自然时钟在四个时段边界前后各约十秒过渡。
 
-`src/daylight-mix.ts` 为四张地图计算光照过渡，灯的位置在 `src/lights.ts`。小镇使用 `src/town-light.ts`，小屋和两座花园使用 `src/scene-daylight.ts` 中各自的光色。窗景、地板投光和溪流反光跟随同一个时段过渡值。花海和遗迹使用自己的照明。「运行完整验收」检查开包移动、床边安全存档、采集、七色传送阵往返、营火小坐、拾星与重读，以及移动后的自动保存。「刷新并验证存档」从开始页继续到上次在花海站立的位置，再收齐剩余落星并核对星光瓶。「预览夜间营地」使用同一套七色花互动进入花海。
+`src/daylight-mix.ts` 为四张地图计算光照过渡，灯的位置在 `src/lights.ts`。小镇使用 `src/town-light.ts`，小屋和两座花园使用 `src/scene-daylight.ts` 中各自的光色。窗景、地板投光和溪流反光跟随同一个时段过渡值。花海和遗迹按拾星及机关进度更新灯光。地图固定灯使用 `src/light-field.ts` 合并光照，再调节底图的亮度和颜色。七间店铺在烘焙夜间贴图时沿用 `src/light-falloff.ts` 的距离衰减与重叠规则。「运行完整验收」检查开包移动、床边安全存档、采集、七色传送阵往返、营火小坐、拾星与重读，以及移动后的自动保存。「刷新并验证存档」从开始页继续到上次在花海站立的位置，再收齐剩余落星并核对星光瓶。「预览夜间营地」使用同一套七色花互动进入花海。
 
 周年花园的实机底图为 `src/assets/anniversary-garden-tree-free.webp`。外围树木改为低花境，灯串系在木柱上，图中主路、花拱和放映区继续使用原坐标。勇气花园的高花丛通过 `src/courage-flowerbeds.ts` 定位，以根部阻挡脚步。透明图集由 `src/courage-flower-art.ts` 按根部深度绘制。
 
@@ -163,11 +163,11 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 ## 网页纪念手账与阅读
 
-`src/main.ts`、`src/page-journal.css` 与 `src/game-viewport.ts` 管理游戏外布局。地图以 3:2 适配可用宽高，导航和触控键随视口排列在下方或右侧。`src/game-control-menu.ts` 管理地图图标及「地图」「徽章」两个页签。徽章册直接在导航区内展开，首张地图加载期间也可翻阅。自动保存的地图和时间显示在游戏状态栏中。右栏按可用高度排列目的地卡片。卡面的六张风景图取自对应的地图原画，合在 `src/assets/map-postcards.webp` 中随样式表加载。更新时按 `--print-y` 核对六个位置，花海在第五格。
+`src/main.ts`、`src/page-journal.css` 与 `src/game-viewport.ts` 管理游戏外布局。地图以 3:2 适配可用宽高，导航和触控键随视口排列在下方或右侧。`src/game-control-menu.ts` 管理地图导航图标。徽章纪念册是背包里初始就有的纪念物，在游戏画幅内打开，翻阅期间暂停地图。旧档的分类、进度和徽章数据继续由成就系统提供。自动保存的地图和时间显示在游戏状态栏中。右栏按可用高度排列目的地卡片。卡面的六张风景图取自对应的地图原画，合在 `src/assets/map-postcards.webp` 中随样式表加载。更新时按 `--print-y` 核对六个位置，花海在第五格。
 
-`src/achievements.ts` 定义五章与 57 枚徽章，由实际收信、互动、收集和单局成绩判定。新徽章在页面右上角排队展示。新徽章的提示音由 `src/sound.ts` 使用 Web Audio 实时合成，通过游戏的音效通道播放，沿用交互音效开关和总音量，不加载外部音频。小镇手作徽章依据 `townKeepsakes.items` 盖章。修改目录时同时核对徽章、隐藏线索及章节数测试。独立的活动时长计时从开局手势开始，读档时只补登有游戏记录佐证的徽章。
+`src/achievements.ts` 定义五章与 64 枚徽章，由实际收信、互动、收集和单局成绩判定。新徽章在页面右上角排队展示。新徽章的提示音由 `src/sound.ts` 使用 Web Audio 实时合成，通过游戏的音效通道播放，沿用交互音效开关和总音量，不加载外部音频。小镇手作徽章依据 `townKeepsakes.items` 盖章。花环兔斜挎包徽章读取任一游园小游戏的单局双倍纪录，或正式背包中的 `rabbitSatchel`。修改目录时同时核对徽章、隐藏线索及章节数测试。独立的活动时长计时从开局手势开始，读档时只补登有游戏记录佐证的徽章。
 
-画面角落只保留当前位置、时间等标签，不再放快捷切图、花环穿脱或复活点条幅。地图切换使用地图导航和实际出口；花环穿脱使用背包或 H 键。添加界面或事件时不要重新绑定已移除的角落按钮，复活仍回到小屋床上。
+画面角落只保留当前位置、时间等标签，不再放快捷切图、花环穿脱或复活点条幅。地图切换使用地图导航和实际出口。花环在背包的「头饰」里穿脱。添加界面或事件时不要重新绑定已移除的角落按钮，复活仍回到小屋床上。
 
 时间与当前位置共用 `.scene-top` 顶部行，时间固定靠右，窄屏优先省略位置名尾部。矿场也沿用同一位置，不保留旧的下移或左下角覆盖规则。
 
@@ -187,7 +187,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 | `fufu-journey-v1` | 上次的地图、脚下位置及保存时间；在休息姿势下记录可安全起身的位置 |
 | `fufu-garden-bag-v1` | 苹果、花朵、星屑、每日采集记录与旧花环数据 |
 | `fufu-world-clock-v2` | 昼夜起始时间和推进量。首次从 `fufu-world-clock-v1` 读取时，按旧周期换算游戏时间，包含离线和长椅跳时 |
-| `fufu-souvenirs-v1` | 初始衣橱、获得的纪念品和八个装备位。旧档佩戴的花环自动转入花环位 |
+| `fufu-souvenirs-v1` | 初始衣橱、获得的纪念品和七个装备位。旧档若同时戴了花环和其他头饰，花环转入头饰位，另一件收在衣橱里 |
 | `fufu-town-talked-v1` | 已交谈的小镇居民 |
 
 只在同一浏览器、同一网站来源下保存。更换域名、端口、浏览器或使用隐私窗口可能看到不同进度；没有跨设备同步。存储被禁用时仍可游玩，但不能保证刷新后保留。
@@ -200,13 +200,13 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 ## 资源缓存和故障排查
 
-花园周年视频（约 67.1 MiB）的 GET 和版本检查 HEAD 都等站内非视频资源全部下载后才以低优先级发送。影片不阻塞任何地图。优先比较 ETag，否则要求修改时间和长度都一致；只有长度相同不足以复用。完整下载才会替换旧片；没有存储配额或 CDN 指定 `no-store` 时仍可播放本次下载。影片保存在 `fufu-complete-films-v1`，与存档独立。
+花园周年正片（约 204.3 MiB）的 GET 和版本检查 HEAD 都等站内非视频资源全部下载后才以低优先级发送。影片不阻塞任何地图。优先比较 ETag，否则要求修改时间和长度都一致；只有长度相同不足以复用。完整下载才会替换旧片；没有存储配额或 CDN 指定 `no-store` 时仍可播放本次下载。影片保存在 `fufu-complete-films-v1`，与存档独立。
 
 完整构建生成 `game-assets-<version>.json` 和 `game-packs-<version>.json`。在 `scripts/scene-assets.mjs` 维护地图归属。开发清单从 Vite 的游戏入口追踪实际引用，保留媒体 URL 的查询参数。新增入包媒体缺少归属时，构建会指出源路径。
 
-首页三张卡片与页底插图先解码，再准备公共资源（`*`）和存档所在地图。同一组地图使用的素材按清单顺序拼入一个包，包的调度顺序取决于首个成员在清单中的位置。玩家先读已校验的本机文件，再从 R2 流式读取连续缺失的区间。每个文件收齐、通过 SHA-256 校验后就以原 URL 写入游戏缓存，WAV 支持 Range。切图优先于后台预载。相册原图按需读取。
+完整版倒计时页先加载邀请函，等插画、可见桌宠和字体就绪，并给浏览器留出绘制首屏的时间，再在后台预载游戏资源。倒计时归零时直接开门。游戏首页先解码三张卡片和页底插图，再通过同一队列优先准备公共资源（`*`）和存档所在地图。精简版仅加载邀请函。同一组地图使用的素材按清单顺序拼入一个包，包的调度顺序取决于首个成员在清单中的位置。玩家先读已校验的本机文件，再从 R2 流式读取连续缺失的区间。每个文件收齐、通过 SHA-256 校验后就以原 URL 写入游戏缓存，WAV 支持 Range。切图优先于后台预载。相册原图按需读取。
 
-入口和切图的百分比保留一位小数。使用 pack 时按所需包的字节进度计算，含已验证的缓存。前台最多同时读取两个包，后台每次一个。遇到缺包、校验失败、首字节等待 8 秒或连续 15 秒无数据时显示「站内补载」，按就绪文件数计算。进入地图所需的图片解码完成后才显示 100.0%。用 `node scripts/verify-game-packs.mjs` 验证冷启动与中途断流。
+入口和切图的百分比保留一位小数。使用 pack 时按所需包的字节进度计算，含已验证的缓存。加载器一次读取一个包，切图时优先读取当前地图需要的包，避免同一连接上的大包挤占小包带宽。资源清单和包索引每次最多等待 1 分钟。资源包最多等待 1 分钟接收首字节，后续每收到一块数据就重新计时，本地校验和写缓存的时间单独计算。持续有进展的下载可以超过 1 分钟。索引或资源包下载失败后最多重试两次，重试只请求仍缺少的素材区间。三次尝试都失败时，加载器切换到「站内补载」，按就绪文件数计算。进入地图所需的图片解码完成后才显示 100.0%。用 `node scripts/verify-game-packs.mjs` 验证冷启动、断流重试与站内补载。
 
 Cloudflare 完整构建根据 `WORKERS_CI_BRANCH` 生成 `artifacts/game-packs/<分支>/` 下的包，再上传到 R2 的 `1-year/game-packs/<分支>/<分支>-<组>-<SHA-256>.pack`。Git 忽略 `.pack`；站点仅发布索引和散文件。部署命令在 Wrangler 成功后执行 `npm run --if-present packs:published`，补传缺项并验证线上 release、CDN 的 Range 与 CORS。分支的 `published-sets.json` 用 R2 条件写入协调发布，保留最近两套不同的已上线素材和在途构建引用的包。发布日志以 `[pack]` 标识同步、复用和清理结果。若补传耗尽，在 Cloudflare 重试该分支最新构建即可。精简构建跳过上传和清理。
 
@@ -231,7 +231,7 @@ Cloudflare 完整构建根据 `WORKERS_CI_BRANCH` 生成 `artifacts/game-packs/<
 | 修改后正式站没变化 | 确认已 push 到连接的生产分支、Cloudflare 最新构建成功、提交号一致，再刷新正式站 |
 | 新增图标为空 | 确认 WebP 路径和图集尺寸；图集晚到会自动重绘，网络 404 则需修复路径 |
 
-R2 CORS 完整示例在 [README](README.md#花园小电视cdn-周年放映)。`Content-Encoding` 如需供前端读取，应列入 `ExposeHeaders`。依据：[Cloudflare R2 CORS 与缓存说明](https://developers.cloudflare.com/r2/buckets/cors/)。部署命令/预览命令依据：[Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)。
+R2 CORS 完整示例在 [README](README.md#花园大屏cdn-周年放映)。`Content-Encoding` 如需供前端读取，应列入 `ExposeHeaders`。依据：[Cloudflare R2 CORS 与缓存说明](https://developers.cloudflare.com/r2/buckets/cors/)。部署命令/预览命令依据：[Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)。
 
 ## 发布前验收
 
@@ -285,7 +285,7 @@ R2 CORS 完整示例在 [README](README.md#花园小电视cdn-周年放映)。`C
 - 小游戏和蛋糕、气球、烟花等活动从面板按钮退出时，恢复画布焦点；外部页面控件已有焦点时不抢回，不改变滚动位置。回归在 `/tests/interaction-fixture.html`。
 - 在书页、单张照片、信摞和信纸中打开说明，再收起时焦点应回到原控件，信纸保留当前页。
 - 视频出错后 E、空格和场景点击共用的互动入口会真正重新加载并等待播放，不再与屏幕上的「互动重试」提示不一致。
-- 采花与拾花环的提示改为 H 或背包穿戴，移除指向已删除的右侧花环按钮的文字。
+- 采花与拾花环的提示指向背包里的「头饰」。
 - 页面外壳先显示、游戏模块尚未接线时，入口暂时禁用，避免首次点击来信或导航没有反应。接线完成便恢复，读信仍不必等待开局；模块失败时保留明确的重试入口。
 
 `/tests/exploration-fixture.html` 新增「验收阅读返回、焦点与视频重试」，实现位于 `tests/reading-cases.ts`。采空物件的旧断言也已更新：当天三次采集后不可再选作互动目标，重复调用不能增加数量，而不是要求弹出已退役的提示。
@@ -381,14 +381,14 @@ R2 CORS 完整示例在 [README](README.md#花园小电视cdn-周年放映)。`C
 
 ### 剧情来信与已读记录
 
-四位彩蛋来宾的落点、靠近点和脚宽在 `src/anniversary-visitor-spots.ts`，`src/maps.ts` 据此注册脚底碰撞。地图精灵图集为 `src/assets/anniversary-visitors.webp`，每格 96×96，脚底中心为 (48,90)，从上到下是正号、Rabe、电子羊、鸽子。角色和随身物件按脚底排序，Rabe 的地面符文单独绘制，沿南门灯尖和花坛轮廓做裁切。三位递信来宾沿用实际领取与首次拆读的独立记录。彩蛋来宾与原常驻居民徽章分开计算。
+四位彩蛋来宾的落点、靠近点和脚宽在 `src/anniversary-visitor-spots.ts`，`src/maps.ts` 据此注册脚底碰撞。地图精灵图集为 `src/assets/anniversary-visitors.webp`，每格 96×96，脚底中心为 (48,90)，从上到下是正号、Rabe、电子羊、鸽子。角色和随身物件按脚底排序，Rabe 的地面符文单独绘制，沿南门灯尖和花坛轮廓做裁切。四位递信来宾沿用实际领取与首次拆读的独立记录。彩蛋来宾与原常驻居民徽章分开计算。
 
-[ref/来信/letters.json](ref/来信/letters.json) 收录十二封现有来信。同目录的其他 JSON 文件可以是一条记录或一个数组。扫描先读 `letters.json`，再按文件名排序读取其他文件，组内按数组顺序展示。维护者编辑 `id`、`title`、`author` 和 `text`。ID 一经发布应保持稳定；展示名和标题可以使用文件名不支持的标点。扫描器会报告重复 ID、重复的剧情投递环节、缺少的必填字段及未识别的字段，校验后生成静态导入清单 `src/letters.generated.ts`。
+[ref/来信/letters.json](ref/来信/letters.json) 收录十三封现有来信。同目录的其他 JSON 文件可以是一条记录或一个数组。扫描先读 `letters.json`，再按文件名排序读取其他文件，组内按数组顺序展示。维护者编辑 `id`、`title`、`author` 和 `text`。ID 一经发布应保持稳定；展示名和标题可以使用文件名不支持的标点。扫描器会报告重复 ID、重复的剧情投递环节、缺少的必填字段及未识别的字段，校验后生成静态导入清单 `src/letters.generated.ts`。
 
 | JSON 的 `delivery` | 游戏中的获取与记录 |
 | --- | --- |
 | 省略或 `public` | 进入信箱即可阅读，在 `publicLettersRead` 中记录拆封。新存档的 Kerry 和小艾门均从未读开始 |
-| `xiaoye`、`suyan`、`radio-host`、`xiaoyou`、`guli` | 分别对应小叶子、苏颜、夜神华、一橙橘小佑、故里。Rabe、电子羊和鸽子用 `rabe`、`dianziyang` 和 `pigeon`。在对白中亲手收信后写入 `residents.npcLetters` |
+| `xiaoye`、`suyan`、`radio-host`、`xiaoyou`、`guli` | 分别对应小叶子、苏颜、夜神华、一橙橘小佑、故里。正号、Rabe、电子羊和鸽子用 `zhenghao`、`rabe`、`dianziyang` 和 `pigeon`。在对白中亲手收信后写入 `residents.npcLetters` |
 | `post` | 红笺完成邮局投递后开放。用正整数 `revision` 标记正文版本，换文后提高版本即可让旧读者再收到一次未读提醒 |
 | `patrick` | 营火旁拾起派大星放下的信后进入信箱 |
 

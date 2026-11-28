@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "vite";
 
@@ -121,8 +124,60 @@ async function verifyForeground(context, first, second) {
   console.log(`前台计时通过后台、断网、开始页和刷新检查。两页接力实过 ${Math.round(elapsed)} ms，计入 ${credited} ms`);
 }
 
+async function verifyActiveTime(browser, url, epoch) {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  try {
+    await page.route(/^https:\/\//, route => route.abort());
+    await page.clock.install({ time: epoch });
+    await page.goto(url);
+    await page.waitForFunction(() => window.contentQA?.ready());
+    await page.clock.pauseAt(epoch + 90_000);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", { configurable: true, value: () => true });
+      document.querySelector(".enter-button").click();
+      document.querySelector(".debug-trigger").click();
+    });
+    const key = "fufu-active-play-v1";
+    const total = () => page.evaluate(k => JSON.parse(localStorage.getItem(k))?.milliseconds ?? 0, key);
+    const status = page.locator(".debug-active-time span");
+    async function settle() { await page.evaluate(() => navigator.locks.query()); }
+    await settle();
+    await page.clock.fastForward(30_000);
+    assert.equal(await total(), 30_000, "无操作时只计入最初 30 秒");
+    assert.match(await status.textContent(), /30 秒无操作/);
+    await page.clock.fastForward(60_000);
+    assert.equal(await total(), 30_000);
+    await page.keyboard.press("Shift");
+    await settle();
+    await page.clock.fastForward(8_000);
+    const focus = value => page.evaluate(focused => {
+      Object.defineProperty(document, "hasFocus", { configurable: true, value: () => focused });
+      window.dispatchEvent(new Event(focused ? "focus" : "blur"));
+    }, value);
+    await focus(false);
+    assert.equal(await total(), 38_000);
+    assert.equal(await status.textContent(), "窗口未聚焦");
+    await page.clock.fastForward(60_000);
+    await focus(true);
+    assert.equal(await total(), 38_000, "失焦期间没有累加");
+    assert.match(await status.textContent(), /30 秒无操作/);
+    await page.mouse.click(1,1);
+    await settle();
+    await page.clock.fastForward(6_000);
+    await focus(false);
+    assert.equal(await total(), 44_000, "焦点恢复后，鼠标操作恢复计时");
+    await page.reload();
+    await page.waitForFunction(() => window.contentQA?.ready());
+    assert.equal(await total(), 44_000, "刷新后保留实际游玩时间");
+    console.log("有效游戏时间在 30 秒无操作后停于 30 秒，键盘恢复 8 秒、鼠标恢复 6 秒，两段 60 秒的闲置和失焦均未计入。刷新保留 44 秒。");
+  } finally { await page.close(); }
+}
+
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || "playwright-core");
-const server = await createServer({ server: { host: "127.0.0.1", port: 0, hmr: false, watch: null }, logLevel: "error" });
+process.env.VITE_WARDROBE_DEBUG = "true";
+const tempRoot = resolve(tmpdir());
+const cache = await mkdtemp(join(tempRoot, "fufu-game-time-"));
+const server = await createServer({ cacheDir: cache, server: { host: "127.0.0.1", port: 0, hmr: false, watch: null }, logLevel: "error" });
 let browser;
 try {
   await server.listen();
@@ -137,6 +192,7 @@ try {
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(server.resolvedUrls.local[0] + "tests/exploration-fixture.html");
+    await page.waitForFunction(() => window.contentQA?.ready());
     await page.locator(".enter-button").click();
     return page;
   }
@@ -146,7 +202,7 @@ try {
     await page.evaluate(([scene, id]) => window.contentQA.visit(scene, id), [scene, id]);
   }
   const use = page => page.locator("#world").press("e");
-  const clock = (page, phase, label) => page.locator('.time-pill[data-phase="' + phase + '"]').filter({ hasText: label }).waitFor();
+  const clock = (page, phase, label) => page.locator('.time-pill[data-phase="' + phase + '"]').filter({ hasText: label }).waitFor({state:"attached"});
   const bag = page => page.evaluate(() => JSON.parse(localStorage.getItem("fufu-garden-bag-v1")));
   const apples = (page, count) => page.locator(".bag-count").filter({ hasText: "苹果 " + count + " ·" }).waitFor({ state: "attached" });
 
@@ -214,11 +270,23 @@ try {
   await Promise.all([apples(first, 7), apples(second, 7)]);
   assert.equal((await bag(first)).picked["2:garden:apple"], 3);
   console.log("两页同时拿最后一颗苹果，仅一页收获，另一页看到果篮已空");
+  await approach(first, "room", "bed");
+  await use(first);
+  await first.getByRole("button", { name: "⌈睡到黄昏⌋" }).click();
+  await Promise.all([clock(first, "dusk", "17:00"), clock(second, "dusk", "17:00")]);
+  assert.equal(await first.evaluate(() => window.contentQA.snapshot().rest.kind), "lying");
+  await first.locator(".activity-close").click();
+  await first.locator(".bed-sleep").click();
+  await Promise.all([clock(first, "night", "20:00"), clock(second, "night", "20:00")]);
+  assert.equal(await first.evaluate(() => window.contentQA.snapshot().rest.kind), "lying");
+  console.log("小屋卧床从 08:00 睡到 17:00，收起互动后继续睡到 20:00，两页时钟同步且芙芙仍在床上");
   await verifyForeground(context, first, second);
   assert.deepEqual(errors, []);
   await context.close();
+  await verifyActiveTime(browser, server.resolvedUrls.local[0] + "tests/exploration-fixture.html", epoch);
   await verifyFlowerReminder(browser, server.resolvedUrls.local[0] + "tests/exploration-fixture.html", epoch);
 } finally {
   await browser?.close();
   await server.close();
+  if (dirname(cache) === tempRoot) await rm(cache, { recursive: true, force: true });
 }

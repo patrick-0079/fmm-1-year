@@ -3,7 +3,7 @@ import { SAVE_KEY, readProgress } from "../src/core";
 import { INVENTORY_KEY, readInventory } from "../src/items";
 import { rainbowFlowers, meadowGate } from "../src/rainbow-flowers";
 import { campLetterSpot } from "../src/meadow-ground";
-import { mailboxLetters } from "../src/resident-story";
+import { handedLetters, mailboxLetters } from "../src/resident-story";
 import { scenes, type SceneId, type World } from "../src/world";
 
 /** Real deliveries, first reading and seven normal flower pickups on a new save.
@@ -35,7 +35,7 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
     choose(flowerClue);
     clueIsAbsent();
     const clue = q(".activity-status").textContent ?? "";
-    for (const place of ["手绘地图", "周年花园两朵", "勇气花园两朵", "周年小镇三朵", "在我的旁边会有一个传送阵", "在篝火的旁边", "大屏幕"])
+    for (const place of ["手绘地图", "周年花园两朵", "勇气花园两朵", "周年小镇三朵", "我左下方的草坪上会出现一个传送阵", "篝火左边", "大屏幕前的放映机"])
       assert(clue.includes(place), "小叶子的录像带线索缺少" + place);
     assert(readInventory(localStorage.getItem(INVENTORY_KEY)).flowerMap, "绒爪递来的地图没有收进背包");
     choose("我们接着聊吧！");
@@ -98,6 +98,7 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
     ["town","npc-xiaoyou","xiaoyou",["⌈收下橘子⌋","⌈尝一瓣⌋"]],
     ["town","npc-guli","guli",["因为故里喜欢吃甜品？"]],
     ["town","npc-post","post",["不是哦"]],
+    ["town","visitor-zhenghao","zhenghao",[]],
     ["challenge","visitor-rabe","rabe",["没事哦"]],
     ["town","visitor-dianziyang","dianziyang",[]],
     ["garden","visitor-pigeon","pigeon",["咕？","咕？你说什么？"]],
@@ -105,6 +106,20 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
   for (const [scene,id,author,steps] of routes) {
     const count = letterCount();
     await visit(scene,id);
+    if (author === "zhenghao") {
+      const promise = "对了老大，我还给你写了一封信。平时说不出口的话，都放在里面啦。";
+      choose("⌈摸摸正号猫⌋");
+      assert(q(".activity-status").textContent === "呜～舒服…（手松开后）（正号猫赶紧又继续贴上去）\n" + promise, "摸猫后没有接上递信台词");
+      const oldOffer = actions().find(button => button.textContent === "⌈收下信封⌋");
+      if (!oldOffer) throw Error("摸猫后没有收信入口");
+      world.player = { x: world.player.x - 90, y: world.player.y };
+      await wait(() => q(".activity-hud").hidden, "离开正号后递信对白没有收起");
+      oldOffer.click();
+      assert(letterCount() === count && !has("letter-zhenghao"), "走开后的旧选项仍可领取正号的信");
+      await visit(scene, id);
+      choose("我也想你了哦小正号");
+      assert(q(".activity-status").textContent === "（蹭蹭芙芙的脚边）想我了记得多来看看我，好么老大qwq。\n" + promise, "回应想念后没有接上递信台词");
+    }
     if (author === "dianziyang") {
       const first = followSheepIntroduction(0);
       const stale = actions().find(b => b.textContent === "⌈收下信⌋")!;
@@ -163,7 +178,23 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
       actions().find(b => /^⌈收下信(?:封)?⌋$/.test(b.textContent ?? ""))?.textContent;
     if (!final) throw Error(author + " 没有收信入口");
     assert(letterCount()===count && !has("letter-"+author),author+" 在实际领取前提前盖章");
+    const takeAgain = author === "zhenghao" && actions().find(button => button.textContent === final);
     choose(final);
+    if (["yeshenhua", "guli", "xiaoyou"].includes(author)) {
+      assert(q(".activity-status").textContent === "（芙芙收好信封。）" &&
+        actions().some(button => button.textContent === "⌈现在读信⌋"), "小镇收信后的提示或当场读信入口错误：" + author);
+    }
+    if (takeAgain) {
+      takeAgain.click();
+      assert(letterCount() === count + 1 && has("letter-zhenghao"), "正号的递信重复入箱或尚未盖章");
+      assert(q(".activity-status").textContent === "（芙芙收好信封，正号又贴过来蹭了蹭。）" &&
+        actions().some(button => button.textContent === "⌈现在读信⌋"), "正号收信后没有当场读信入口");
+      await visit(scene, id);
+      assert(actions().some(button => button.textContent === "⌈摸摸正号猫⌋") &&
+        !actions().some(button => button.textContent === "我也想你了哦小正号"), "正号的信还未拆开，重逢却再次进入初遇");
+      choose("⌈摸摸正号猫⌋");
+      assert(!actions().length && letterCount() === count + 1, "日常摸猫又触发了递信");
+    }
     if (author === "xiaoye") {
       assert(world.getActorPresentation(), "即时收信时拥抱应继续播放");
       assert(actions().some(button => button.textContent === "⌈现在读信⌋"), "收信后读信入口消失");
@@ -190,7 +221,18 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
     await visit(flower.scene,flower.id);
     assert(state().rainbowFlowers.length===i+1 && has("rainbow")===(i===6),"七色花计数或徽章时机错误 "+flower.name);
   }
-  log("七种特殊花按三张地图亲手采集，前六朵没有提前解锁，第七朵盖章");
+  q(".bag-toggle").click(); q('[data-tab="keepsakes"]').click();
+  assert(document.querySelectorAll(".bag-keepsakes [data-flower-book]").length === 1, "七色花谱应占一个纪念物格");
+  q("[data-flower-book]").click();
+  for (const flower of rainbowFlowers) {
+    q(`[data-specimen="${flower.id}"]`).click();
+    assert(q(".specimen-name").textContent === flower.name && q(".specimen-verse").textContent === flower.verse,
+      "花谱没有展示已采花朵的花名与花语 " + flower.name);
+  }
+  q("[data-keepsakes]").click();
+  assert(document.activeElement === q("[data-flower-book]"), "返回后没有回到花谱封面");
+  q(".bag-close").click();
+  log("七种特殊花按三张地图亲手采集，第七朵盖章，背包的花谱单格可翻开核对七朵");
   await visit("garden",meadowGate.id);
   await wait(()=>world.scene==="meadow" && !world.paused,"传送阵未通往花海");
   await visit("meadow","meadow-camp");
@@ -203,10 +245,20 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
   world.onTick(.016,t+30.05);
   assert(has("camp") && !has("letter-patrick") && !world.available(campLetterSpot),"到访、落信与拾信应为三个独立时刻");
   for (let i=1;i<=23;i++) world.onTick(.1,t+30.05+i*.1);
-  assert(world.available(campLetterSpot) && !has("letter-patrick") && letterCount()===11,"放下信时已有拾信章或信件消失");
+  assert(world.available(campLetterSpot) && !has("letter-patrick") && letterCount()===12,"放下信时已有拾信章或信件消失");
   world.standUp();
   await visit("meadow",campLetterSpot.id);
-  assert(has("letter-patrick") && letterCount()===12 && !world.available(campLetterSpot),"拾起派大星的信没有收录");
-  assert(state().achievements.earned.filter(id=>id.startsWith("letter-")).length===12,"十二封信与十二枚来信章没有对应");
-  log("营火满 30 秒只盖到访章，落在草地时仍有 11 封，亲手拾起后 12 封来信、12 枚印章");
+  assert(has("letter-patrick") && letterCount()===13 && !world.available(campLetterSpot),"拾起派大星的信没有收录");
+  assert(state().achievements.earned.filter(id=>id.startsWith("letter-")).length===13,"十三封信与十三枚来信章没有对应");
+  log("营火满 30 秒只盖到访章，落在草地时仍有 12 封，亲手拾起后 13 封来信、13 枚印章");
+  await visit("meadow","meadow-camp");
+  q(".camp-letter").click();
+  const bag = q(".inventory-panel");
+  await wait(() => !!bag.querySelector(`[data-open-letter-id="${handedLetters.patrick}"]`), "火边的信没有从背包打开");
+  assert(!bag.hidden && world.suspended && !getComputedStyle(bag).backgroundImage.includes("stationery-desk"), "火边读信时未保留地图背景");
+  q("[data-mail-back]").click();
+  assert(!!bag.querySelector("[data-mail]"), "读信后未返回纪念物");
+  q(".bag-close").click();
+  assert(world.restState?.kind === "sitting" && !world.suspended, "收好背包后未回到营火座位");
+  world.standUp();
 }

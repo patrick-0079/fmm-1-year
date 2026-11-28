@@ -11,9 +11,9 @@ export function drawGardenTree(
   c.save();
   c.fillStyle = "#4e715333";
   c.beginPath();
-  c.ellipse(x, y + 24 * scale, 28 * scale, 8 * scale, 0, 0, Math.PI * 2);
+  const shadowWidth = tree.species === "birch" ? 17 : 28;
+  c.ellipse(x, y + 24 * scale, shadowWidth * scale, 8 * scale, 0, 0, Math.PI * 2);
   c.fill();
-  c.filter = `hue-rotate(${tree.tone}deg)`;
   if (image.complete && image.naturalWidth) {
     c.translate(x - 36 * scale,y - 53 * scale);
     c.scale(scale,scale);

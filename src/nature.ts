@@ -6,7 +6,6 @@ import { isTownInterior } from "./town-interior-id";
 import { daylightMix } from "./daylight-mix";
 import { drawGardenSurfaceLight, drawSceneDaylight, drawWindowLightOnFloor } from "./scene-daylight";
 import { sfx } from "./sound";
-import { reservedShortcut, readingTarget } from "./input";
 import type { Activities } from "./activities";
 import type { Inventory } from "./inventory";
 import type { World } from "./world";
@@ -17,6 +16,9 @@ import { drawGardenTree } from "./landscape-renderer";
 import { creekDepthLayers, drawCreek } from "./creek-art";
 import benchUrl from "./assets/garden-bench.webp";
 import treeUrl from "./assets/apple-tree.webp";
+import oakUrl from "./assets/courage-tree-oak.webp";
+import birchUrl from "./assets/courage-tree-birch.webp";
+import crabappleUrl from "./assets/courage-tree-crabapple.webp";
 import dewUrl from "./assets/morning-dew-flower.webp";
 import roomArtUrl from "./assets/room-interactive.webp";
 import { sceneImage } from "./texture-cache";
@@ -41,7 +43,9 @@ const roomFloralCovers = prepareMapCovers(roomFlowers);
 
 export { NATURE_KEY } from "./nature-save";
 export class Nature {
-  private treeImage = sceneImage(treeUrl);
+  private treeImages = {
+    apple: sceneImage(treeUrl), oak: sceneImage(oakUrl), birch: sceneImage(birchUrl), crabapple: sceneImage(crabappleUrl),
+  };
   private benchImage = sceneImage(benchUrl);
   private dewImage = sceneImage(dewUrl);
   private windowImage = sceneImage(roomArtUrl);
@@ -78,19 +82,6 @@ export class Nature {
       tick(dt, t);
       this.tick();
     };
-    window.addEventListener("keydown", (e) => {
-      if (reservedShortcut(e) || this.world.suspended || readingTarget(e.target)) return;
-      if (
-        e.key.toLowerCase() === "h" &&
-        !e.repeat &&
-        !this.world.paused &&
-        !this.world.busy &&
-        !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)
-      ) {
-        e.preventDefault();
-        this.toggleCrown();
-      }
-    });
     this.tick();
   }
   get elapsed() {
@@ -208,7 +199,7 @@ export class Nature {
       this.changeGarden(() => { this.state.wreath = true; this.save(); });
       sfx("match");
       this.activities.note(
-        "捡到一顶花环 · 按 H 戴上，或打开背包为芙芙搭配",
+        "捡到一顶花环 · 打开背包，在「头饰」里为芙芙戴上它",
       );
       return true;
     }
@@ -216,9 +207,6 @@ export class Nature {
       const bench = this.world.config.spots.find((s) => s.id === "rest");
       if (!bench) return false;
       this.world.sit(bench, bench.approach);
-      let seat = this.world.restState;
-      const elapsed = this.elapsed;
-      const target = Math.round(elapsed + untilNextPhase(elapsed, this.previewPhase ?? undefined));
       this.activities.menu(
         `在长椅上坐下了 · 现在是${phaseNames[this.clock.phase]}，歇一会再走吧`,
         [
@@ -229,13 +217,7 @@ export class Nature {
               this.activities.close();
             },
           },
-          { title: "坐在长椅上等到" + phaseNames[worldTime(target).phase], run: () => {
-            this.changeGarden(() => {
-              if (!seat || this.world.restState !== seat) return;
-              seat = null;
-              this.rest(target);
-            });
-          } },
+          this.waitForNextPhase("坐在长椅上等到"),
           {
             title: "回想晨露花、小纸船和萤火出现的时间",
             run: () =>
@@ -247,16 +229,20 @@ export class Nature {
       );
       return true;
     }
-    this.changeGarden(() => this.harvest(id));
+    const spot = this.world.config.spots.find(s => s.id === id);
+    if (spot) this.changeGarden(() => {
+      if (this.world.inInteractionRange(spot)) this.harvest(spot);
+    });
     return true;
   }
-  private harvest(id: string) {
+  private harvest(spot: Hotspot) {
+    const { id } = spot;
     if (id === "apple") {
-      this.pickApple();
+      this.pickApple(spot);
       return;
     }
     if (id === "flowers") {
-      this.pickFlower();
+      this.pickFlower(spot);
       return;
     }
     if (!this.claim(id, 1)) {
@@ -275,7 +261,7 @@ export class Nature {
     };
     this.activities.note(words[id]);
   }
-  private pickApple() {
+  private pickApple(spot: Hotspot) {
     const remaining = this.claim("apple", 3);
     const basket = this.world.scene === "garden";
     if (remaining > 0) {
@@ -283,7 +269,7 @@ export class Nature {
       sfx("flip");
       this.save();
     }
-    this.activities.menu(
+    this.activities.localMenu(spot,
       remaining > 0
         ? `${basket ? "拿到" : "摘到"}一颗甜苹果！${basket ? "果篮里" : "树上"}还剩 ${remaining - 1} 颗`
         : basket ? "果篮里的苹果拿完啦 · 明天还会补上"
@@ -291,7 +277,7 @@ export class Nature {
       remaining > 1 ? [{ title: basket ? "再拿一颗" : "再摘一颗", run: () => this.interact("apple") }] : [],
     );
   }
-  private pickFlower() {
+  private pickFlower(spot: Hotspot) {
     const remaining = this.claim("flowers", 3);
     if (remaining > 0) {
       this.state.flower++;
@@ -300,9 +286,9 @@ export class Nature {
       sfx("match");
       this.save();
     }
-    this.activities.menu(
+    this.activities.localMenu(spot,
       remaining > 0
-        ? "采到小花，编进花环里 · 按 H 戴上，或打开背包搭配花环"
+        ? "采到小花，编进花环里 · 可以在背包的「头饰」里戴上花环"
         : "这片花今天采完啦，明天再来看看。",
       [
         ...(remaining > 1
@@ -311,10 +297,17 @@ export class Nature {
       ],
     );
   }
-  private toggleCrown() {
-    if (!this.inventory.has("wreath") && this.inventory.state.equipped.wreath !== "wreath") return;
-    this.inventory.toggle("wreath");
-    this.changeGarden(() => { this.state.wearing = this.inventory.wearingWreath; this.save(); });
+  waitForNextPhase(label: string) {
+    let seat = this.world.restState;
+    const elapsed = this.elapsed;
+    const target = Math.round(elapsed + untilNextPhase(elapsed, this.previewPhase ?? undefined));
+    return { title: label + phaseNames[worldTime(target).phase], run: () => {
+      this.changeGarden(() => {
+        if (!seat || this.world.restState !== seat) return;
+        seat = null;
+        this.rest(target);
+      });
+    } };
   }
   private rest(target: number) {
     // A second window may already have reached the boundary chosen on this bench.
@@ -408,16 +401,6 @@ export class Nature {
       if (spot.id === "sunset") {
         drawWildSprite(c, atlas, 3, spot.x, spot.y + 7, 31);
       }
-      if (spot.id === "firefly") {
-        const time = this.reduce.matches ? 0 : t;
-        const patch = [[-24,-8],[-12,-14],[2,-20],[19,-11],[-17,3],[5,1],[24,6],[-2,14],[12,-4]];
-        for (const [i, [dx, dy]] of patch.entries()) {
-          const phase = i * 1.73 + 2;
-          const drift = fireflyDrift(time, phase, .85);
-          drawFirefly(c, spot.x + dx + drift.x, spot.y + dy + drift.y,
-            time, phase, .85 + i % 3 * .13, .85);
-        }
-      }
     }
   }
   private depthLayers() {
@@ -470,17 +453,17 @@ export class Nature {
       ...challengeTrees.map((tree) => ({
         y: tree.y + 23 * tree.scale,
         draw: (c: CanvasRenderingContext2D) =>
-          drawGardenTree(c, this.treeImage, tree, this.treeBreeze(tree.x,tree.y)),
+          drawGardenTree(c, this.treeImages[tree.species], tree, this.treeBreeze(tree.x,tree.y)),
       })),
       {
         y: apple.y + 23,
         draw: (c: CanvasRenderingContext2D) => {
           const breeze=this.reduce.matches ? 0 : windLevel(this.world,.95);
-          drawGardenTree(c, this.treeImage, {
+          drawGardenTree(c, this.treeImages.apple, {
             x: apple.x,
             y: apple.y,
             scale: 1,
-            tone: 0,
+            species: "apple",
           },breeze);
           for (let i = this.picked("apple"); i < 3; i++) {
             const x = apple.x + [-19, 17, -1][i], y = apple.y + [-3, -8, -23][i];
@@ -509,5 +492,15 @@ export class Nature {
     const hours = this.clock.hours;
     if (scene === "town") drawTownLight(c, hours, this.world.ambientTime, this.reduce.matches);
     else drawSceneDaylight(c, scene, daylightMix(hours));
+    if ((scene === "garden" || scene === "challenge") && this.clock.phase === "night") {
+      const spot = this.world.config.spots.find(s => s.id === "firefly")!;
+      if (!this.available(spot)) return;
+      const t = this.reduce.matches ? 0 : this.world.ambientTime;
+      const patch = [[-24,-11],[-6,-16],[14,-21],[22,-5],[-16,3],[5,5]];
+      for (const [i,[dx,dy]] of patch.entries()) {
+        const phase = i * 1.73 + 2, drift = fireflyDrift(t, phase);
+        drawFirefly(c, spot.x + dx + drift.x, spot.y + dy + drift.y, t, phase, .92 + (i % 3) * .13);
+      }
+    }
   }
 }

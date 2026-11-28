@@ -39,7 +39,7 @@ const objects: Record<string, InteractionCue> = {
   letters: cue("read", "阅读晚安来信", 7, 14, [-15, 7, 35, 31]),
   album: cue("read", "翻开回忆相册", -13, -7, [-26, -20, 41, 29], false, "翻阅"),
   balloons: cue("celebrate", "放飞心愿气球", 14, 8, [-65, -63, 130, 110], false, "放飞"),
-  danmaku: cue("celebrate", "观看周年放映", 59, 10, [-72, -49, 147, 86], true, "观看"),
+  danmaku: cue("celebrate", "观看周年放映", 59, 10, [-72, -89, 147, 126], true, "观看"),
   fireworks: cue("celebrate", "绽放周年烟花", 6, 9, [-42, -20, 82, 54], false, "放烟花"),
   bili: cue("celebrate", "到小电视前打卡", 10, -5, [-36, -37, 72, 72], false, "打卡"),
   courage: cue("collect", "摘一朵勇气之花", 7, -1, [-15, -20, 30, 33], false, "采下"),

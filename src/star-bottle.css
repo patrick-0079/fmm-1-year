@@ -26,6 +26,7 @@
 .star-bottle-star-art img { display:block; width:100%; height:100%; object-fit:contain; }
 .star-bottle-star-art[data-shape="gold"] { --star-halo:#ffd36b9e; --star-focus:#ffe290; }
 .star-bottle-star-art[data-shape="pink-fish"] { --star-halo:#ff9dbf82; --star-focus:#ffc2da; }
+.star-bottle-star-art[data-shape="starfish"] { --star-halo:#ffab9182; --star-focus:#ffe7c0; }
 .star-bottle-star:hover .star-bottle-star-art,.star-bottle-star[aria-pressed="true"] .star-bottle-star-art { filter:drop-shadow(0 0 5px var(--star-focus,#fff1b7)); }
 .star-bottle-star[aria-pressed="true"]::after { content:""; position:absolute; inset:-3px; border:1px solid #f7e9b3b3; border-radius:50%; box-shadow:0 0 5px #f7e9b340; pointer-events:none; }
 .star-bottle-page button:focus-visible,.star-bottle-message:focus-visible { outline:2px solid #f5e2a3; outline-offset:-2px; }
@@ -43,7 +44,9 @@
 .star-bottle-detail[data-selected="true"][data-has-message="false"] { justify-content:center; text-align:center; background:transparent; border-color:transparent; box-shadow:none; }
 .star-bottle-detail[data-selected="true"][data-has-message="false"] .star-bottle-name { margin:0; }
 .star-bottle-fireflies { position:absolute; inset:0; z-index:-1; pointer-events:none; }
-.star-bottle-fireflies i { position:absolute; width:2px; height:2px; background:#f7eab2; box-shadow:0 0 5px 2px #d9efab40; animation:bottle-firefly 7s ease-in-out infinite; animation-delay:var(--fly-delay); }
+.star-bottle-fireflies i { position:absolute; width:9px; aspect-ratio:1; background:radial-gradient(circle, #fff9c8 0%, #fff2b4b8 24%, #ffeba144 52%, #ffeba100 72%); animation:bottle-firefly 7s ease-in-out infinite; animation-delay:var(--fly-delay); }
+.star-bottle-fireflies i:nth-child(3n+1) { width:6px; }
+.star-bottle-fireflies i:nth-child(3n+2) { width:13px; }
 .star-bottle-page[data-compact="true"] { padding:4px; font-size:14px; line-height:1.65; }
 .star-bottle-page[data-compact="true"]>header { position:absolute; inset:4px 4px auto; height:44px; pointer-events:none; }
 .star-bottle-page[data-compact="true"]>header button { pointer-events:auto; }

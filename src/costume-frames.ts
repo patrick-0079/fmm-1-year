@@ -9,6 +9,12 @@ export const artScale = 4;
 export const cellWidth = 144;
 export const cellHeight = 184;
 export const footStripHeight = 52;
+export const jewelryCell = 40, jewelryStride = 48;
+export function jewelryFrame(index: number) {
+  const padding = (jewelryStride - jewelryCell) / 2;
+  return {left: index % 5 * jewelryStride + padding, top: Math.floor(index / 5) * jewelryStride + padding,
+    width: jewelryCell, height: jewelryCell};
+}
 export const footwearIds = ["ribbonShoes", "starShoes", "mintSneakers", "honeyRainboots", "pennyLoafers"] as const satisfies readonly ItemId[];
 export function avatarPose(rest: Pick<RestState, "kind" | "scene"> | null): AvatarPose {
   if (!rest) return "standing";

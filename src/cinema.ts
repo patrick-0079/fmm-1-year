@@ -1,14 +1,15 @@
 import type { World } from "./world";
 import type { GardenTape } from "./core";
-import { gardenFilm, gardenScreen, televisionSilhouette } from "./cinema-config";
+import { gardenCinemaDepth, gardenCinemaFocus, gardenFilm, gardenScreen, televisionBounds, televisionFragments } from "./cinema-config";
 import { anniversaryPoster } from "./cinema-poster";
 import { drawGardenScreen } from "./cinema-screen";
-import { CinemaSession, mediaTime, containVideo } from "./cinema-state";
-import { duckMusic } from "./sound";
+import { CinemaSession, mediaTime, containVideo, gardenScreeningHint } from "./cinema-state";
+import { setCinemaMuted } from "./sound";
 import { FilmPreloader, downloadLabel, filmDownloadAmount } from "./film-preloader";
 import { traffic } from "./network-debug";
 import { reservedShortcut, readingTarget } from "./input";
 import { revealGame } from "./game-viewport";
+import { mapFragment } from "./map-fragment";
 
 export class GardenCinema {
   private session = new CinemaSession();
@@ -36,23 +37,26 @@ export class GardenCinema {
       action = world.onAction,
       pointer = world.onPointer;
     const cancel = world.onInputCancel;
+    const outline = new Path2D();
+    for (const fragment of televisionFragments) outline.addPath(mapFragment(fragment).mask);
+    const { left, right, top, bottom } = televisionBounds;
+    const cover = { x: left, y: top, w: right - left, h: bottom - top };
     world.onInputCancel = () => {
       cancel();
       if (world.suspended && this.active) {
         this.video?.pause();
         this.session.pause();
-        duckMusic(false);
         this.render();
       }
     };
     world.getDepthLayers = () => world.scene !== "garden" ? layers() : [
       ...layers(),
-      { y: 273, draw: (c) => {
+      { y: gardenCinemaDepth, outline, draw: (c) => {
         c.save();
         const feet = world.player;
-        if (!this.active && feet.x > 635 && feet.x < 792 && feet.y > 169 && feet.y < 273)
+        if (!this.active && feet.x > left && feet.x < right && feet.y > top && feet.y < gardenCinemaDepth)
           c.globalAlpha *= 0.64;
-        world.drawMapFragment(c, televisionSilhouette);
+        world.drawMapCover(c, cover, outline);
         this.draw(c);
         c.restore();
       } },
@@ -103,7 +107,6 @@ export class GardenCinema {
       if (document.hidden && this.active) {
         this.video?.pause();
         this.session.pause();
-        duckMusic(false);
         this.render();
       }
     });
@@ -169,6 +172,9 @@ export class GardenCinema {
     const filmRate = traffic?.film;
     if (filmRate) this.download.onBytes = bytes => filmRate.add(bytes, performance.now());
     window.addEventListener("online", () => this.prepare());
+    const resize = new ResizeObserver(() => this.focusScreen());
+    resize.observe(this.world.canvas);
+    resize.observe(this.hud);
     this.render();
   }
   prepare() {
@@ -188,6 +194,15 @@ export class GardenCinema {
   get active() {
     return this.session.active;
   }
+  private focusScreen() {
+    if (!this.active || this.expanded) return;
+    const canvas = this.world.canvas.getBoundingClientRect();
+    const clearHeight = Math.min(canvas.height, this.hud.getBoundingClientRect().top - canvas.top);
+    if (!canvas.width || clearHeight <= 0) return;
+    const maxZoom = window.matchMedia("(max-width: 540px)").matches ? 4 : 2.7;
+    const { point, zoom } = gardenCinemaFocus(canvas.width, canvas.height, clearHeight, maxZoom);
+    this.world.setFocus(point, zoom);
+  }
   open() {
     if (this.world.scene !== "garden" || !this.session.open(this.getTape())) return;
     this.ensureVideo();
@@ -198,11 +213,10 @@ export class GardenCinema {
     this.lastStage = "";
     this.world.standUp();
     this.world.clearInput();
-    const phone = window.matchMedia("(max-width: 540px)").matches;
-    this.world.setFocus({ x: 711, y: phone ? 231 : 250 }, phone ? 4 : 2.7);
     this.world.paused = true;
     this.world.canvas.parentElement!.classList.add("cinema-active");
     this.render();
+    this.focusScreen();
     this.world.canvas.focus({ preventScroll: true });
     revealGame(this.world.canvas);
   }
@@ -211,7 +225,7 @@ export class GardenCinema {
     this.shrink();
     this.session.leave();
     this.video?.pause();
-    duckMusic(false);
+    this.render();
     this.hud.hidden = true;
     this.world.canvas.parentElement!.classList.remove("cinema-active");
     this.world.setFocus(null);
@@ -222,6 +236,7 @@ export class GardenCinema {
   }
   reset() {
     this.close();
+    this.refreshTapeHint();
     this.notified = false;
     if (this.video?.readyState) {
       this.video.currentTime = 0;
@@ -246,7 +261,7 @@ export class GardenCinema {
       this.session.ready();
       this.slow = false;
       if (!this.active && !this.notified && this.getTape() === "inserted") {
-        this.toast("花园小电视准备好啦，随时回来按播放继续看 ♡");
+        this.toast("花园大屏准备好啦，随时回来按播放继续看 ♡");
         this.notified = true;
       }
       update();
@@ -264,17 +279,15 @@ export class GardenCinema {
       }
       this.world.onAchievementEvent("cinema-opened");
       this.slow = false;
-      duckMusic(true);
       update();
     });
     v.addEventListener("pause", () => {
       this.session.pause();
-      duckMusic(false);
       update();
     });
     v.addEventListener("waiting", () => {
+      if (v.paused || v.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
       this.session.waiting();
-      duckMusic(false);
       update();
     });
     v.addEventListener("stalled", () => {
@@ -283,12 +296,12 @@ export class GardenCinema {
     });
     v.addEventListener("ended", () => {
       this.session.end();
-      duckMusic(false);
       update();
     });
     v.addEventListener("error", () => {
+      if (!v.error) return;
+      if (v.error.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED && this.useStreamFallback(v)) return;
       this.session.fail();
-      duckMusic(false);
       update();
     });
     for (const event of [
@@ -300,6 +313,13 @@ export class GardenCinema {
     ])
       v.addEventListener(event, update);
     this.player.prepend(v);
+  }
+  private useStreamFallback(video: HTMLVideoElement) {
+    if (!video.src.startsWith("blob:")) return false;
+    URL.revokeObjectURL(video.src);
+    video.crossOrigin = "anonymous";
+    video.src = gardenFilm.src;
+    return true;
   }
   private preload(replaceUnplayable = false) {
     void this.download
@@ -338,6 +358,8 @@ export class GardenCinema {
       void document.exitFullscreen().catch(() => {});
     this.player.hidden = true;
     this.video!.controls = false;
+    this.render();
+    this.focusScreen();
     this.world.canvas.focus({ preventScroll: true });
   }
   private toggle() {
@@ -349,7 +371,6 @@ export class GardenCinema {
     if (this.session.wanted || this.session.stage === "playing") {
       this.video?.pause();
       this.session.pause();
-      duckMusic(false);
       this.render();
     } else this.play();
   }
@@ -362,12 +383,13 @@ export class GardenCinema {
     }
     if (v.ended) v.currentTime = 0;
     this.render();
+    const source = v.src;
     void v.play().catch((error: unknown) => {
-      if (!this.active || !this.session.wanted) return;
-      if (error instanceof DOMException && error.name === "NotSupportedError")
+      if (v.src !== source || !this.active || !this.session.wanted) return;
+      if (error instanceof DOMException && error.name === "NotSupportedError") {
+        if (this.useStreamFallback(v)) return;
         this.session.fail();
-      else this.session.pause();
-      duckMusic(false);
+      } else this.session.pause();
       this.render();
     });
   }
@@ -388,24 +410,30 @@ export class GardenCinema {
     else this.video.load();
     this.render();
   }
+  private get downloadStatus() {
+    return this.resourcesFailed ? "游戏资源未载齐，进入放映可重试" : downloadLabel(this.download.progress);
+  }
+  refreshTapeHint() {
+    const shortcut = document.querySelector(".cinema-shortcut small");
+    if (!shortcut) return;
+    const tape = this.getTape();
+    shortcut.textContent = gardenScreeningHint[tape] + (tape === "inserted" ? " · " + this.downloadStatus : "");
+  }
   private render() {
-    const progress = this.resourcesFailed ? "游戏资源未载齐，进入放映可重试" : downloadLabel(this.download.progress);
+    setCinemaMuted(this.active && (this.expanded || this.session.wanted));
     if (traffic) traffic.filmStatus = this.download.progress.source ? "使用本机缓存" : this.resourcesFailed ? "等待资源重试" :
       ({ queued: "等待游戏资源", checking: "核对本机版本", loading: "下载中", ready: "已完成", error: "下载失败" })[this.download.progress.state];
-    const shortcut = document.querySelector(".cinema-shortcut small");
-    if (shortcut) {
-      const tape = this.getTape();
-      shortcut.textContent = tape === "missing" ? "周年海报 · 找小叶子打听录像带" :
-        tape === "carried" ? "已拿到录像带 · 去花园放入放映机" : progress;
-    }
+    this.refreshTapeHint();
     if (!this.active) return;
+    const progress = this.downloadStatus;
     const v = this.video,
-      s = this.session.stage;
+      s = this.session.displayStage();
     const messages: Record<typeof s, string> = {
-      idle: "正在准备花园小电视…",
+      idle: "正在准备花园大屏…",
       loading: "放映机正在加载周年录像，可以先去花园逛逛，稍后回来再看。",
       ready:
         "画面准备好了 · 按播放开始观看。离开后再回来，缓冲和观看位置都会保留。",
+      starting: "即将播放…",
       playing: "正在播放 · 离开时会暂停，回来继续看。",
       paused: "已暂停 · 已保留观看位置，按播放继续。",
       buffering: "LOADING… 正在缓冲下一段画面，也可以先去花园逛逛。",
@@ -439,13 +467,12 @@ export class GardenCinema {
       else meter.removeAttribute("value");
     }
     const button = this.hud.querySelector<HTMLButtonElement>(".cinema-play")!;
-    button.textContent = this.session.wanted
-      ? "暂停 / 取消等待"
-      : s === "ended"
-        ? "再看一遍"
-        : s === "loading"
-          ? "加载并播放"
-          : "播放 / 继续";
+    const playLabels: Record<typeof s, string> = {
+      idle: "播放", loading: this.session.wanted ? "取消等待" : "加载并播放",
+      ready: "播放", starting: "取消等待", playing: "暂停", paused: "继续播放",
+      buffering: "取消等待", ended: "再看一遍", error: "播放",
+    };
+    button.textContent = playLabels[s];
     button.disabled = s === "error";
     for (const selector of [
       ".cinema-back",
@@ -470,7 +497,7 @@ export class GardenCinema {
     }
     const box = gardenScreen,
       v = this.video,
-      s = this.session.stage;
+      s = this.session.displayStage();
     drawGardenScreen(c, (c) => {
       c.fillStyle = "#25263d";
       c.fillRect(box.x, box.y, box.w, box.h);
@@ -487,6 +514,7 @@ export class GardenCinema {
       const download = this.download.progress;
       const downloading = download.state === "loading";
       if (!v || loading || downloading || s === "error") {
+        const statusY = box.y + box.h / 2 - 7;
         if (v && this.session.hasFrame) c.fillStyle = "#25263ddd";
         else c.fillStyle = "#25263d";
         c.fillRect(box.x, box.y, box.w, box.h);
@@ -494,9 +522,9 @@ export class GardenCinema {
         c.fillStyle = "#f8dfb0";
         c.font = '7px "Microsoft YaHei","PingFang SC",sans-serif';
         c.fillText(
-          s === "error" ? "画面还在路上" : "正在加载周年录像…",
+          s === "error" ? "画面还在路上" : s === "buffering" ? "正在缓冲播放画面…" : "正在加载周年录像…",
           box.x + box.w / 2,
-          box.y + 21,
+          statusY,
         );
         c.font = '5px "Microsoft YaHei","PingFang SC",sans-serif';
         c.fillStyle = "#d6c4df";
@@ -505,19 +533,19 @@ export class GardenCinema {
             ? "按互动重试 · 或稍后回来"
             : downloading ? filmDownloadAmount(download) : download.state === "queued" ? "资源就绪后开始下载" : v
               ? "可以先去逛逛，回来再看"
-              : "走近小电视，按 E / 右键",
+              : "走近大屏，按 E / 右键",
           box.x + box.w / 2,
-          box.y + 34,
+          statusY + 13,
         );
         if (downloading && download.total) {
           const left = box.x + 13, width = box.w - 26;
-          c.fillStyle = "#756482"; c.fillRect(left, box.y + 39, width, 3);
-          c.fillStyle = "#efbed2"; c.fillRect(left, box.y + 39, Math.min(1, download.received / download.total) * width, 3);
+          c.fillStyle = "#756482"; c.fillRect(left, statusY + 18, width, 3);
+          c.fillStyle = "#efbed2"; c.fillRect(left, statusY + 18, Math.min(1, download.received / download.total) * width, 3);
         } else if (loading)
           for (let i = 0; i < 5; i++) {
             c.fillStyle =
               i === Math.floor(this.time * 4) % 5 ? "#ffd489" : "#8e7eae";
-            c.fillRect(box.x + box.w / 2 - 11 + i * 5, box.y + 40, 3, 2);
+            c.fillRect(box.x + box.w / 2 - 11 + i * 5, statusY + 19, 3, 2);
           }
       }
     });

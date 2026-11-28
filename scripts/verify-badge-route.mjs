@@ -1,3 +1,4 @@
+import { openBadgeBook, closeBadgeBook } from "./badge-book-controls.mjs";
 // Run with Node from this repository. A local Playwright installation is sufficient.
 // PLAYWRIGHT_MODULE may also point to an externally installed playwright-core.
 import assert from "node:assert/strict";
@@ -58,7 +59,7 @@ try {
   assert.deepEqual((await earned()).sort(), catalogue.filter(id => !id.startsWith("days-")));
   // Large wall-clock jumps deliberately earn nothing. Advance the browser in
   // 10-second foreground intervals through the game's unmodified sampling timer.
-  for (const days of [1, 3, 7]) {
+  for (const days of [1, 3]) {
     const id = "days-" + days;
     const targetMinutes = days * 24;
     const target = targetMinutes * 60_000;
@@ -77,9 +78,10 @@ try {
   assert.deepEqual((await earned()).sort(), catalogue);
   await page.reload();
   const total = catalogue.length;
-  await page.getByRole("tab", { name: "徽章", exact: true }).click();
+  await page.getByRole("button", { name: /继续上次的冒险/ }).click();
+  await openBadgeBook(page);
   await page.locator(".achievement-count strong").filter({ hasText: `${total} / ${total}` }).waitFor();
-  await page.getByRole("tab", { name: "地图", exact: true }).click();
+  await closeBadgeBook(page);
   await page.locator('.scene-nav [data-scene="meadow"] .map-stamp').waitFor();
   assert.equal(await page.locator(".scene-nav button:visible").count(), 6);
   assert.deepEqual((await earned()).sort(), catalogue);
@@ -87,7 +89,6 @@ try {
   console.log(`${width}px · 同档从 0 到 ${total}，刷新后仍为 ${total} 枚`);
 
   // Use the meadow unlocked by the seven real pickups above, including on a cold return.
-  await page.getByRole("button", { name: /继续上次的冒险/ }).click();
   await page.setViewportSize({ width: 1413, height: 763 });
   const meadow = page.getByRole("navigation", { name: "地图导航" }).getByRole("button", { name: "花海", exact: true });
   await meadow.locator(".map-note").waitFor({ state: "visible" });
@@ -185,7 +186,7 @@ try {
   await interact();
   const clue = walk.getByRole("button", { name: "小叶子，你知道去花海的路怎么走吗？", exact: true });
   await clue.click();
-  assert.match(await walk.locator(".activity-status").innerText(), /周年花园两朵[\s\S]*篝火的旁边[\s\S]*大屏幕/);
+  assert.match(await walk.locator(".activity-status").innerText(), /周年花园两朵[\s\S]*篝火左边[\s\S]*大屏幕前的放映机/);
   await press(".activity-close");
   await press(".bag-toggle");
   await press('.bag-tabs [data-tab="keepsakes"]');

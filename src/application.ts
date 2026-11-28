@@ -2,7 +2,6 @@ import { anniversary, collections, encouragements, type Memory } from "./content
 import { EVENT_IDS, GAME_IDS, SAVE_KEY, readProgress } from "./core";
 import { mergeCollections } from "./shared-collections";
 import { mergeAchievementProgress, migrateAchievementFacts, reconcileAchievements, recordAchievementFact } from "./achievements";
-import type { mountAchievementBook } from "./achievement-book";
 import { revealGame } from "./game-viewport";
 import { mountAchievementNotices } from "./achievement-notice";
 import { ForegroundPlayClock } from "./playtime";
@@ -58,11 +57,13 @@ import {
   sfx,
 } from "./sound";
 
-export function mountGame(progress: ReturnType<typeof readProgress>, journey: Journey | null, achievementBook: ReturnType<typeof mountAchievementBook>) {
+export function mountGame(progress: ReturnType<typeof readProgress>, journey: Journey | null) {
   let started = false, transitioning = false;
   let worldReady = false, resetInProgress = false, lastPositionCheck = 0;
   let sharedResetPending = false;
   let refreshAchievements: ((announce?: boolean) => boolean) | undefined;
+  let updateActiveTime: (() => void) | undefined;
+  const activeClock = new ForegroundPlayClock(() => updateActiveTime?.(), undefined, "active");
   const playClock = new ForegroundPlayClock(() => {
     if (!resetInProgress && refreshAchievements?.()) persistSharedCollections();
   }, reloadAfterSharedReset);
@@ -163,7 +164,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       3800,
     );
   };
-  function persist(announce = true) {
+  function persist(announce = true, editLatest?: () => void) {
     if (sharedResetPending) return;
     if (!resetInProgress) {
       try {
@@ -176,6 +177,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
           mergeAchievementProgress(progress, other);
         }
       } catch { /* Evaluate the local actions even if storage is unavailable. */ }
+      editLatest?.();
       refreshAchievements?.(announce);
     }
     try {
@@ -204,15 +206,28 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     updateMailCount();
     persist();
   }
+  function refreshGardenTapeViews() {
+    inventory.refreshGardenTape();
+    cinema.refreshTapeHint();
+  }
   function mergeLiveCollections(other: ReturnType<typeof readProgress>) {
     const flowers = progress.rainbowFlowers.length, visited = progress.visited.length;
     const tape = progress.gardenTape;
     const { items, radioTrack } = progress.townKeepsakes;
     const flower = townKeepsakeChoice(progress.townKeepsakes, "florist"), postcard = townKeepsakeChoice(progress.townKeepsakes, "post");
     const souvenirs = items.length;
-    mergeCollections(progress, other);
-    if (progress.gardenTape !== tape) inventory.refreshGardenTape();
-    if (flowers !== progress.rainbowFlowers.length) flowerTrail.refresh();
+    mergeCollections(progress, other, true);
+    if (progress.muted !== other.muted || progress.sound !== other.sound || progress.bgm !== other.bgm ||
+        progress.bassSound !== other.bassSound || progress.volume !== other.volume) {
+      const { muted, sound, bgm, bassSound, volume } = other;
+      Object.assign(progress, { muted, sound, bgm, bassSound, volume });
+      update();
+    }
+    if (progress.gardenTape !== tape) refreshGardenTapeViews();
+    if (flowers !== progress.rainbowFlowers.length) {
+      flowerTrail.refresh();
+      inventory.refreshStoryKeepsakes();
+    }
     if (visited !== progress.visited.length) document.querySelector("#explored")!.textContent = String(progress.visited.length);
     if (souvenirs !== items.length || radioTrack !== progress.townKeepsakes.radioTrack
       || flower !== townKeepsakeChoice(progress.townKeepsakes, "florist") || postcard !== townKeepsakeChoice(progress.townKeepsakes, "post")) {
@@ -268,9 +283,11 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   const getGardenTape = () => progress.gardenTape;
   const inventory = new Inventory(world, toast);
+  inventory.onKeepsakeCollected = save;
   inventory.gardenTape = getGardenTape;
   inventory.canSave = canSaveReceipts;
   inventory.townKeepsakes = () => progress.townKeepsakes;
+  inventory.collectedFlowers = () => progress.rainbowFlowers;
   inventory.mailbox = mailbox;
   inventory.notebookState = () => progress.residents.guardianInvited
     ? { astrolabe: progress.astrolabe, listened: progress.echoes.listened }
@@ -398,20 +415,27 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       if (progress.gardenTape !== "missing" || !canSaveReceipts()) return;
       progress.gardenTape = "carried";
       save();
+      refreshGardenTapeViews();
       sfx("match");
       toast("拾得周年录像带 · 带回周年花园，放进大屏前的放映机吧。");
     });
   const starQuest = new AstrolabeQuest(world, activities, inventory, () => progress.astrolabe,
-    () => progress.echoes.listened, save);
+    () => progress.echoes.listened, move => {
+      let changed = false;
+      persist(true, () => { changed = move(progress.astrolabe); });
+      return changed;
+    });
   const ruins = new EchoRuins(world, activities, () => progress.echoes, () => { save(); starQuest.refresh(); });
   const elders = new Elders(world, activities, () => progress, save, () => starQuest.openNotebook());
   const anniversaryVisitors = new AnniversaryVisitors(world, activities, mail);
   const bass = new RoomBass(world, () => progress.bassSongPlayed, () => {
     if (!progress.bassSongPlayed) { progress.bassSongPlayed = true; save(); }
   }, () => ({ enabled: progress.bassSound, volume: progress.volume, muted: progress.muted }), () => {
-    if(progress.volume===0) { progress.volume=.45; progress.bassSound=true; }
-    else progress.bassSound=!progress.bassSound;
-    update(); save();
+    persist(true, () => {
+      if(progress.volume===0) { progress.volume=.45; progress.bassSound=true; }
+      else progress.bassSound=!progress.bassSound;
+    });
+    update();
   });
   const cinema = new GardenCinema(world, toast, () => prepareGameResources(), getGardenTape);
   const bedNote = new BedNote(world);
@@ -574,9 +598,11 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     dismissRevive();
   };
   world.onRestChange = (state) => {
+    meadow.setCampSeat(state);
     if (state) saveLocation();
     const tools = document.querySelector<HTMLElement>(".rest-tools")!;
     tools.hidden = !state;
+    tools.querySelector<HTMLButtonElement>(".bed-sleep")!.hidden = state?.kind !== "lying";
     tools.classList.toggle("camp-rest-tools", state?.scene === "meadow");
     refreshCampLetter();
     if (state)
@@ -592,7 +618,10 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     .querySelector(".stand-up")!
     .addEventListener("click", () => world.standUp());
   campLetterButton.addEventListener("click", () => {
-    if (!campLetterButton.hidden && mail.received(handedLetters.patrick)) readLetters(handedLetters.patrick);
+    if (!campLetterButton.hidden && mail.received(handedLetters.patrick)) inventory.openMail(handedLetters.patrick);
+  });
+  document.querySelector(".bed-sleep")!.addEventListener("click", () => {
+    if (world.restState?.kind === "lying") nature.waitForNextPhase("睡到").run();
   });
   let encouragementIndex = 0;
   world.onRespawn = ({ trap }) => {
@@ -681,17 +710,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       world.lieDown();
       activities.menu("在自己的小床上躺好啦 · 休息好了再出发", [
         { title: "起床继续冒险", run: () => world.standUp() },
-        ...(progress.bedNoteUnlocked
-          ? [
-              {
-                title: "看看小叶子的便签",
-                run: () => {
-                  activities.close();
-                  bedNote.open();
-                },
-              },
-            ]
-          : []),
+        nature.waitForNextPhase("睡到"),
       ]);
       return;
     }
@@ -714,6 +733,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
               if (!canSaveReceipts() || progress.gardenTape === "missing" || world.scene !== "garden") return;
               progress.gardenTape = "inserted";
               save();
+              refreshGardenTapeViews();
               openScreening();
             } },
             leave,
@@ -727,8 +747,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     sfx("interact");
     if (id === "cake") activities.cake();
     else if (id === "gifts") activities.gifts();
-    else if (id === "balloons") activities.balloons();
-    else if (id === "fireworks") activities.fireworks();
+    else if (id === "balloons") activities.balloons(spot);
+    else if (id === "fireworks") activities.fireworks(spot);
     else if (id === "courage") {
       complete("courage");
       activities.note(
@@ -762,6 +782,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (!worldReady || enter.disabled || started) return;
     started = true;
     playClock.start();
+    activeClock.start();
     saveLocation();
     document.querySelector(".intro-screen")!.classList.add("dismissed");
     world.paused = false;
@@ -793,7 +814,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       albumCard.disabled = false;
       enter.innerHTML = `${journey ? "继续上次的冒险" : "开始小冒险"} ${icon("arrow")}`;
       document.querySelector(".intro-screen small")!.textContent = journey ?
-        `本机存档 · ${scenes[world.scene].title} · 点击继续` : "点击开始会播放轻柔音乐 · 可随时关闭 ♡";
+        `本机存档 · ${scenes[world.scene].title} · 点击继续` : "可随时开关背景音乐、调节游戏音量 ♡";
       cinema.prepare();
     })
     .catch(() => {
@@ -809,9 +830,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     [".music-toggle", "bgm"],
   ] as const)
     document.querySelector(selector)!.addEventListener("click", () => {
-      progress[key] = !progress[key];
+      persist(true, () => { progress[key] = !progress[key]; });
       update();
-      save();
       if (progress.muted) return;
       try {
         unlockAudio();
@@ -825,12 +845,10 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     [".volume-up", 0.1],
   ] as const)
     document.querySelector(selector)!.addEventListener("click", () => {
-      progress.volume = Math.max(
-        0,
-        Math.min(1, Math.round((progress.volume + delta) * 100) / 100),
-      );
+      persist(true, () => {
+        progress.volume = Math.max(0, Math.min(1, Math.round((progress.volume + delta) * 100) / 100));
+      });
       update();
-      save();
     });
   document
     .querySelectorAll<HTMLButtonElement>(".scene-nav button[data-scene]")
@@ -871,12 +889,14 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     townTalked: town.talkedIds,
     owned: inventory.collectedItems,
     wearingWreath: inventory.wearingWreath,
+    hasBouquet: inventory.hasBouquet(),
+    hasFlowerMap: inventory.hasFlowerMap(),
     pickedEggs: nature.pickedEggs,
     playSeconds: playClock.seconds,
   });
   refreshAchievements = (announce = true) => {
     const {entries, fresh} = reconcileAchievements(progress, achievementContext());
-    achievementBook.update(entries, progress.achievements.earned.at(-1));
+    inventory.achievementBook.update(entries, progress.achievements.earned.at(-1));
     if (announce && fresh.length) notices.show(entries.filter(entry => fresh.includes(entry.id)));
     return fresh.length > 0;
   };
@@ -973,7 +993,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     journey = null;
     try { localStorage.removeItem(JOURNEY_KEY); } catch { /* optional storage */ }
     const { muted, sound, bgm, bassSound, volume } = progress;
-    achievementBook.reset();
+    inventory.achievementBook.reset();
     notices.clear();
     progress = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
     elders.reset();
@@ -999,6 +1019,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     }
     save();
     playClock.reset(started);
+    activeClock.reset(started);
     update();
     world.switchScene("room");
     resetInProgress = false;
@@ -1007,7 +1028,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     else {
       showJourney();
       enter.innerHTML = `开始小冒险 ${icon("arrow")}`;
-      document.querySelector(".intro-screen small")!.textContent = "点击开始会播放轻柔音乐 · 可随时关闭 ♡";
+      document.querySelector(".intro-screen small")!.textContent = "可随时开关背景音乐、调节游戏音量 ♡";
     }
     world.paused = !started;
     document.querySelector<HTMLElement>(".reset-confirmation")!.hidden = true;
@@ -1018,10 +1039,18 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   document.querySelector(".reset-confirm")!.addEventListener("click", () => resetAdventure());
   update();
   updateMailCount();
-  mountDebugPanel(world,inventory,nature,flowerTrail,async(scene,id,mode)=>{
-    if(!worldReady || world.busy || transitioning || !world.canEnter(scene)) return false;
+  updateActiveTime = mountDebugPanel(world,inventory,nature,flowerTrail,activeClock,async(scene,id,mode,encounter)=>{
+    if(!worldReady || world.busy || transitioning) return false;
+    if (encounter && !world.canEnter("meadow")) flowerTrail.setPreviewOpen(true);
+    if (!world.canEnter(scene)) return false;
     begin();
     closePanels(); cinema.close(); arcade.close(); activities.close(); reader.close(); dismissRevive();
+    if (encounter && world.scene === "meadow") {
+      meadow.previewCampEncounter(encounter);
+      world.canvas.focus({preventScroll:true});
+      revealMapIfOffscreen();
+      return true;
+    }
     // Debug travel shares the normal crossing lock: a slow image must not move
     // the player after a reset or overwrite a newer navigation request.
     transitioning = true;
@@ -1047,7 +1076,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       if (next) next();
       else if (arrived) {
         world.canvas.focus({preventScroll:true});
-        if(mode === "open" && spot) world.onInteract(spot.id);
+        if (encounter) meadow.previewCampEncounter(encounter);
+        else if(mode === "open" && spot) world.onInteract(spot.id);
         revealMapIfOffscreen();
       }
     }

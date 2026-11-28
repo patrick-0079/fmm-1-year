@@ -6,7 +6,25 @@ const debug = import.meta.env.VITE_WARDROBE_DEBUG === "true";
 const gameTitle = "芙眠眠一周年 · 晚安小屋";
 const retryInterval = 30_000;
 
-export async function startLaunch(loadGame?: () => Promise<unknown>) {
+async function waitForCountdownPaint(root: HTMLElement) {
+  const pet = document.querySelector("fufu-pet:not([hidden])")?.shadowRoot;
+  const images = [...root.querySelectorAll("img"), ...(pet?.querySelectorAll("img") ?? [])];
+  const pageLoad = document.readyState === "complete" ? undefined :
+    new Promise<void>(resolve => window.addEventListener("load", () => resolve(), { once: true }));
+  await Promise.allSettled([pageLoad, document.fonts.ready, ...images.map(image => image.decode())]);
+
+  if (!document.hidden) await new Promise<void>(resolve => {
+    const ready = () => {
+      document.removeEventListener("visibilitychange", ready);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", ready, { once: true });
+    // The second frame leaves a paint opportunity for the decoded invitation.
+    requestAnimationFrame(() => requestAnimationFrame(ready));
+  });
+}
+
+export async function startLaunch(game?: { open: () => Promise<unknown>; preload: () => Promise<void> }) {
   const root = document.querySelector<HTMLElement>("#app")!;
   let deadline = getDeadline(debug);
   let view: ReturnType<typeof createCountdownView> | undefined;
@@ -40,7 +58,7 @@ export async function startLaunch(loadGame?: () => Promise<unknown>) {
     document.title = gameTitle;
     document.dispatchEvent(new Event("fufu:journal-open"));
     try {
-      await loadGame!();
+      await game!.open();
     } catch {
       showRetry("小屋未能载入，点击重试");
     }
@@ -93,7 +111,7 @@ export async function startLaunch(loadGame?: () => Promise<unknown>) {
     if (stopped) return;
     const now = Date.now();
     const remaining = deadline - now;
-    if (remaining <= 0 && loadGame) {
+    if (remaining <= 0 && game) {
       void enterGame();
       return;
     }
@@ -112,7 +130,7 @@ export async function startLaunch(loadGame?: () => Promise<unknown>) {
     }
   }
 
-  if (loadGame && Date.now() >= deadline) {
+  if (game && Date.now() >= deadline) {
     await enterGame();
     return;
   }
@@ -129,9 +147,9 @@ export async function startLaunch(loadGame?: () => Promise<unknown>) {
   document.addEventListener("visibilitychange", wake);
   tick();
   if (debug && !stopped) {
-    const { mountCountdownDebug } = await import("./debug");
+    const panel = await import("./debug").catch(() => undefined);
     if (stopped) return;
-    disposeDebug = mountCountdownDebug(view.debugHost, {
+    disposeDebug = panel?.mountCountdownDebug(view.debugHost, {
       mode: "countdown",
       getDeadline: () => deadline,
       changeDeadline: value => {
@@ -143,5 +161,11 @@ export async function startLaunch(loadGame?: () => Promise<unknown>) {
         tick();
       },
     });
+  }
+  if (game && !stopped) {
+    await waitForCountdownPaint(root);
+    if (!stopped && Date.now() < deadline) {
+      void game.preload().catch(() => { /* The opening map retries through the same resource queue. */ });
+    }
   }
 }

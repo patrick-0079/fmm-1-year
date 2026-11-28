@@ -1,4 +1,4 @@
-export type CreditStarShape = "cross" | "gold" | "pink-fish";
+export type CreditStarShape = "cross" | "gold" | "pink-fish" | "starfish";
 
 type Pixel = { x: number; y: number; color: string };
 const width = 19;
@@ -70,7 +70,29 @@ const fishPixels = pixelRows([
   "...................",
 ], ["#743854", "#c85887", "#ed7ea7", "#ffaac7", "#ffd8e7", "#65314f", "#fff3f7"]);
 
-const pixelsByShape = { cross: crossPixels, gold: goldPixels, "pink-fish": fishPixels };
+const starfishPixels = pixelRows([
+  "..........00.......",
+  ".........0340......",
+  "........03320......",
+  "........34220......",
+  ".......033220......",
+  ".000...032320...00.",
+  "0433000333222000310",
+  ".034333433222232210",
+  "..0323322222232210.",
+  "...01225222252210..",
+  "....012672276210...",
+  ".....02225522210...",
+  ".....03222222210...",
+  "....032324321220...",
+  "....032210012320...",
+  "...032210..012210..",
+  "...04210....01210..",
+  "...0110......0110..",
+  "....00........00...",
+], ["#87495d", "#cd686d", "#fa998c", "#ffb7a3", "#ffe1b8", "#512e48", "#ef7784", "#ffac98"]);
+
+const pixelsByShape = { cross: crossPixels, gold: goldPixels, "pink-fish": fishPixels, starfish: starfishPixels };
 const textures: Partial<Record<CreditStarShape, HTMLCanvasElement>> = {};
 
 /** Paint each texture once for both the meadow and the bottle. */

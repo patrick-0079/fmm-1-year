@@ -1,12 +1,14 @@
+import { applyFixtureLighting, drawLightTransition } from "./light-field.ts";
 import type { Phase } from "./day.ts";
 import { sceneLights } from "./lights.ts";
 import { daylightMix } from "./daylight-mix.ts";
+import { drawFirefly, fireflyDrift } from "./firefly-art.ts";
 export { daylightMix as townLightMix } from "./daylight-mix.ts";
 const palettes: Record<Phase, [string, string, string, number]> = {
   dawn: ["#ffe3a286", "#ffd6b032", "#a1c8c039", 0.14],
   day: ["#fff8da0b", "#fff4c208", "#e6f6ff08", 0],
-  dusk: ["#e88a62a3", "#eb9a8055", "#a383bc70", 0.64],
-  night: ["#3a699d91", "#48568d89", "#67569092", 1],
+  dusk: ["#db99aa63", "#bd9bbe48", "#7e82b477", 0.38],
+  night: ["#4372a691", "#515f9689", "#705f9992", 1],
 };
 const skies = new Map<Phase, HTMLCanvasElement>();
 function sky(phase: Phase) {
@@ -29,26 +31,7 @@ function sky(phase: Phase) {
   field.addColorStop(1, east);
   c.fillStyle = field;
   c.fillRect(0, 0, 1536, 1024);
-  // Keep the cobbles around real lamps and shop doors bright as the street turns blue.
-  for (const l of sceneLights.town) {
-    if (!power) break;
-    const r = l.radius * (phase === "night" ? 1.06 : 0.86);
-    const pool = (inner: string, middle: string, outer: string) => {
-      const g = c.createRadialGradient(l.x, l.y, 1, l.x, l.y, r);
-      g.addColorStop(0, inner);
-      g.addColorStop(0.42, middle);
-      g.addColorStop(1, outer);
-      c.fillStyle = g;
-      c.fillRect(l.x - r, l.y - r, 2 * r, 2 * r);
-    };
-    c.globalCompositeOperation = "destination-out";
-    c.globalAlpha = power;
-    pool("#000000ea", "#00000080", "#00000000");
-    c.globalCompositeOperation = "source-over";
-    c.globalAlpha = power;
-    pool("#ffe6a9b5", "#ffc5754f", "#ffce8300");
-  }
-  c.globalAlpha = 1;
+  applyFixtureLighting(c, 1536, 1024, sceneLights.town, power);
   skies.set(phase, image);
   return image;
 }
@@ -60,12 +43,9 @@ export function drawTownLight(
 ) {
   const { from, to, mix } = daylightMix(hour);
   c.save();
-  if (from !== to && mix > 0) c.globalAlpha = 1 - mix;
-  c.drawImage(sky(from), 0, 0, 1536, 1024);
-  if (from !== to) {
-    c.globalAlpha = mix;
-    c.drawImage(sky(to), 0, 0, 1536, 1024);
-  }
+  c.imageSmoothingEnabled = true;
+  const first = sky(from);
+  drawLightTransition(c, first, mix > 0 ? sky(to) : first, mix, 1536, 1024);
   const night = (from === "night" ? 1 - mix : 0) + (to === "night" ? mix : 0);
   if (night > 0.05) {
     // Quiet fireflies over the water and hedges, not across the whole street.
@@ -77,12 +57,11 @@ export function drawTownLight(
       [1056, 693],
       [1321, 814],
     ])
-      for (let i = 0; i < 4; i++) {
-        const x = bx + Math.sin(i * 2.5 + t * 0.21) * 22,
-          y = by + Math.cos(i * 1.6 + t * 0.29) * 8;
-        c.globalAlpha = night * (0.5 + 0.28 * Math.sin(i * 1.9 + t));
-        c.fillStyle = "#f8eda1";
-        c.fillRect(x, y, 2.5, 2);
+      for (let i = 0; i < 3; i++) {
+        const phase = bx / 35 + i * 2.7;
+        const drift = fireflyDrift(t, phase, 1.3);
+        c.globalAlpha = night;
+        drawFirefly(c, bx + (i - 1) * 16 + drift.x, by + Math.cos(phase) * 7 + drift.y, t, phase, .64, .86);
       }
   }
   c.restore();

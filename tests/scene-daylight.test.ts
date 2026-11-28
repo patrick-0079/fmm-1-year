@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { lightEnergyAt, lightExposure } from "../src/light-falloff.ts";
 import { daylightMix } from "../src/daylight-mix.ts";
 import { worldTime } from "../src/day.ts";
 import { drawSceneDaylight, drawWindowLightOnFloor } from "../src/scene-daylight.ts";
+
+test("lamps feather to zero and intersect without doubling brightness", () => {
+  const levels = Array.from({length: 101}, (_, i) => lightExposure(lightEnergyAt((i / 100) ** 2)));
+  assert.ok(levels[0] > .8 && levels[50] > .4 && levels[50] < levels[0]);
+  for (let i = 1; i < levels.length; i++) assert.ok(levels[i] < levels[i - 1]);
+  assert.equal(levels.at(-1), 0);
+  assert.ok(levels[0] - levels[1] < 1 / 255 && levels[99] < 1 / 255);
+  assert.equal(lightEnergyAt(1.01), 0);
+  const single = lightEnergyAt(.25), overlapping = lightExposure(single * 2);
+  assert.ok(overlapping > lightExposure(single) && overlapping < 1.4 * lightExposure(single));
+  assert.ok(lightExposure(single * 20) < 1);
+});
 
 test("all four surfaces share continuous, monotonic clock transitions at the boundaries", () => {
   const phases = ["night", "dawn", "day", "dusk", "night"];
@@ -33,41 +46,62 @@ test("each daylight fade takes twenty real seconds on the running world clock", 
 });
 
 test("room and garden lighting reuses its raster, keeps real lamps warm and changes light direction", () => {
-  const maps: { width: number; height: number; fills: string[]; directions: number[][]; pools: number[][] }[] = [];
+  type Raster = { width: number; height: number; stops: string[]; directions: number[][]; data?: Uint8ClampedArray;
+    draws: { source: Raster; alpha: number; mode: string }[] };
+  const maps: Raster[] = [];
   const mockDocument = {
     createElement() {
-      const map = { width: 0, height: 0, fills: [] as string[], directions: [] as number[][], pools: [] as number[][] };
+      const map: Raster = { width: 0, height: 0, stops: [], directions: [], draws: [] };
       maps.push(map);
-      const color = { addColorStop(_offset: number, rgba: string) { map.fills.push(rgba); } };
-      return Object.assign(map, { getContext() { return {
-        scale() {}, fillRect() {},
-        createLinearGradient(...coords: number[]) { map.directions.push(coords); return color; },
-        createRadialGradient(...coords: number[]) { map.pools.push(coords); return color; },
-      }; } });
+      const context = {
+        globalAlpha: 1, globalCompositeOperation: "source-over",
+        scale() {}, save() {}, restore() {}, fillRect() {}, clearRect() { map.draws.length = 0; },
+        createLinearGradient(...coords: number[]) {
+          map.directions.push(coords);
+          return { addColorStop(_offset: number, rgba: string) { map.stops.push(rgba); } };
+        },
+        createImageData(w: number, h: number) { return { data: new Uint8ClampedArray(w * h * 4) }; },
+        putImageData(pixels: {data: Uint8ClampedArray}) { map.data = pixels.data; },
+        drawImage(source: Raster) { map.draws.push({ source, alpha: this.globalAlpha, mode: this.globalCompositeOperation }); },
+      };
+      return Object.assign(map, { getContext: () => context });
     },
   };
-  const images: unknown[] = [], ctx = { globalAlpha: 1, drawImage(image: unknown) { images.push(image); }, save() {}, restore() {} };
+  const images: Raster[] = [], ctx = { globalAlpha: 1, drawImage(image: Raster) { images.push(image); }, save() {}, restore() {} };
   const draw = (scene: "room" | "garden" | "challenge", hour: number) =>
     drawSceneDaylight(ctx as unknown as CanvasRenderingContext2D, scene, daylightMix(hour));
   const original = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "document", { configurable: true, value: mockDocument });
   try {
+    const nights: Raster[] = [];
     for (const scene of ["room", "garden", "challenge"] as const) {
       const n = maps.length;
       draw(scene, 6); draw(scene, 12); draw(scene, 18); draw(scene, 22);
-      const [dawn, day, dusk, night] = maps.slice(n, n + 4);
+      const [dawn, day, dusk, night] = images.slice(-4);
+      nights.push(night);
       assert.ok(dawn.directions[0][0] > dusk.directions[0][0]);
       assert.ok(dawn.directions[0][2] < dusk.directions[0][2]);
-      assert.equal(day.pools.length, 0);
-      assert.ok(night.pools.length > 0);
-      assert.notDeepEqual(dawn.fills, dusk.fills);
+      assert.equal(day.draws.length, 0);
+      assert.deepEqual(night.draws.map(d => d.mode), ["destination-out", "source-over"]);
+      const [shade, glow] = night.draws.map(d => d.source);
+      assert.equal(shade, dawn.draws[0].source);
+      assert.equal(glow, dusk.draws[1].source);
+      assert.ok(glow.data?.some((v, i, data) => i % 4 === 0 && v > data[i + 2] && data[i + 3] > 128));
+      assert.notDeepEqual(dawn.stops, dusk.stops);
       const w = scene === "room" ? 300 : 450;
       assert.equal(night.width, w); assert.equal(night.height, w * 2 / 3);
+      assert.equal(maps.length - n, 6);
       draw(scene, 17);
-      assert.deepEqual(images.slice(-2), [day, dusk]);
-      assert.equal(maps.length, n + 4);
+      const blended = images.at(-1)!;
+      const [first, second] = blended.draws;
+      assert.equal(first.source, day); assert.equal(second.source, dusk);
+      assert.equal(first.alpha, .5); assert.equal(second.alpha, .5);
+      const cacheSize = maps.length;
+      draw(scene, 17.1); draw(scene, 22);
+      assert.equal(images.at(-2), blended); assert.equal(images.at(-1), night);
+      assert.equal(maps.length, cacheSize);
     }
-    assert.notDeepEqual(maps[7].fills, maps[11].fills);
+    assert.notDeepEqual(nights[1].stops, nights[2].stops);
   } finally {
     if (original) Object.defineProperty(globalThis, "document", original);
     else Reflect.deleteProperty(globalThis, "document");

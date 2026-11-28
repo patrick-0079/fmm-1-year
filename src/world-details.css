@@ -40,13 +40,42 @@
   min-height: 30px;
   padding: 5px 9px;
 }
-.scene-wrap .bed-note-pin {
-  top: 130px;
-  font-size: 10px;
-  min-height: 32px;
-  border-color: #e3ceaa;
-  color: #a28662;
+.bed-note-pin {
+  position: absolute;
+  z-index: 4;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
+.bed-note-pin span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(17px, 2.9cqw, 29px);
+  aspect-ratio: 1.06;
+  transform: rotate(-8deg);
+  border: 1px solid #b99563;
+  border-radius: 1px 1px 4px 1px;
+  color: #a65267;
+  background: linear-gradient(160deg, #fff9d3 55%, #efd99a);
+  box-shadow: 1px 2px 2px #62482770;
+  font: bold clamp(12px, 1.7cqw, 18px)/1 Georgia, serif;
+}
+.bed-note-pin span::before {
+  content: "";
+  position: absolute;
+  inset: -12% 24% auto;
+  height: 24%;
+  background: repeating-linear-gradient(45deg, #e3a4aa 0 2px, #f5c4bf 2px 4px);
+  transform: rotate(4deg);
+}
+.bed-note-pin:hover span, .bed-note-pin:focus-visible span { outline: 2px solid #a56d48; }
+.scene-wrap:has(.activity-hud:not([hidden])) .bed-sleep, .scene-wrap.note-open .bed-sleep { display: none; }
 .bed-note {
   position: absolute;
   z-index: 5;
@@ -172,11 +201,6 @@
     min-height: 44px;
     font-size: 11px;
     padding-inline: 9px;
-  }
-  .scene-wrap .bed-note-pin {
-    top: 102px;
-    font-size: 8px;
-    min-height: 28px;
   }
   .bed-note {
     position: relative;

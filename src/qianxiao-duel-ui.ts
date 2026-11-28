@@ -1,15 +1,15 @@
-import { cards, duelistName, legalMoves, playDuelMove, qianxiaoMove, startDuel,
-  type Duel, type DuelCard, type DuelMove, type DuelSide, type DuelTarget, type CardKind } from "./qianxiao-duel";
+import { boardLimit, cardKinds, cards, duelistName, friendlySpell, legalMoves, opening,
+  playDuelMove, qianxiaoMove, startDuel, suggestedMove, type CardKind, type Duel, type DuelCard,
+  type DuelMove, type DuelSide, type DuelTarget } from "./qianxiao-duel";
 import { sfx } from "./sound";
 import "./qianxiao-duel.css";
 
 const rules = [
-  "双方各有 8 点生命，使用相同的 12 张牌，分别洗牌后各拿 3 张。芙芙先手，第一回合跳过摸牌，之后每回合开始摸 1 张。牌组为空时，摸牌会让自己失去 1 点生命。",
-  "每回合最多召唤 1 只怪兽、打出 1 张法术。场上最多放 2 只怪兽。新召唤的怪兽从自己的下个回合起可以攻击，每只每回合攻击 1 次。",
-  "对面有怪兽时，自己的怪兽必须先攻击怪兽。交战双方同时按攻击力造成伤害。对面没有怪兽时，可以直接攻击浅笑。生命降到 0 就输。",
-  "每副牌都有 3 张巡夜星猫（2 攻 / 2 血）、3 张守月兔（1 攻 / 3 血）、2 张追光彗星（3 攻 / 1 血）。另有 2 张星火，对任一敌方目标造成 1 点伤害，和 2 张晚安祈愿，为任一己方目标恢复最多 2 点生命，最多回到初始生命。",
+  ["起手", "两副牌各有 20 张，分别洗牌，双方起手至少有一张伙伴牌。芙芙 12 血、4 张手牌，浅笑 8 血、3 张手牌。芙芙先手，第一回合不摸牌。浅笑的第一回合只摸牌，随后就轮到芙芙。"],
+  ["出牌", "此后每回合开始摸一张牌。每回合最多召唤一位伙伴、施放一道法术，也可以让已就绪的伙伴攻击。这些行动都可跳过，先后顺序由你决定。每方场上最多有两位伙伴。"],
+  ["交锋", "伙伴通常在登场后的下个己方回合就绪，逐星燕可以立即出击。每位伙伴每回合最多攻击一次。对手场上有伙伴时，只能攻击对方伙伴，交锋双方同时按攻击力造成伤害。对手场上没有伙伴时，可以直接攻击对方牌手。"],
+  ["胜负", "生命降到零的伙伴退场，牌手生命降到零则输掉本局。星火可以越过伙伴击中牌手。空牌组每次摸牌扣自己的牌手 1 血，提灯萤的额外摸牌也适用。"],
 ];
-
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "") {
   const el = document.createElement(tag);
   el.className = cls; el.textContent = text;
@@ -19,190 +19,216 @@ function button(cls: string, text: string, action: () => void) {
   const el = element("button", cls, text);
   el.type = "button"; el.addEventListener("click", action); return el;
 }
-function drawCard(c: CanvasRenderingContext2D, kind: CardKind) {
-  const colors = {star:"#5d617e", moon:"#737d94", comet:"#926581", spark:"#a15e63", wish:"#678678"};
-  c.fillStyle = colors[kind]; c.fillRect(0,0,96,56);
-  c.strokeStyle = "#f4deb1"; c.lineWidth = 1.1;
-  c.beginPath(); c.moveTo(0,12); c.lineTo(12,1); c.lineTo(84,1); c.lineTo(95,12);
-  c.moveTo(0,46); c.lineTo(12,55); c.lineTo(84,55); c.lineTo(95,46); c.stroke();
-  c.fillStyle = "#e3c994";
-  for (const [x,y] of [[12,18],[20,39],[77,10],[84,31],[69,44],[12,44],[65,10]]) {
-    c.fillRect(x-2,y,5,1); c.fillRect(x,y-2,1,5);
-  }
-  c.lineWidth = 2; c.strokeStyle = "#fff0c8"; c.fillStyle = "#f3d4ae";
-  c.beginPath();
-  if (kind === "star") {
-    c.moveTo(32,21); c.lineTo(33,9); c.lineTo(42,17); c.quadraticCurveTo(48,14,55,17);
-    c.lineTo(64,8); c.lineTo(65,25); c.bezierCurveTo(70,47,28,49,32,21); c.closePath(); c.fill();
-    c.strokeStyle="#675366"; c.beginPath(); c.moveTo(37,29); c.lineTo(41,30); c.lineTo(44,27);
-    c.moveTo(52,27); c.lineTo(55,30); c.lineTo(60,28); c.stroke();
-  } else if (kind === "moon") {
-    c.ellipse(41,19,4,12,-.24,0,2*Math.PI); c.ellipse(52,17,4,13,.17,0,2*Math.PI); c.fill();
-    c.beginPath(); c.ellipse(47,32,13,10,0,0,2*Math.PI); c.fill();
-    c.fillStyle="#624f64"; c.fillRect(41,30,2,3); c.fillRect(51,30,2,3);
-    c.beginPath(); c.moveTo(57,43); c.quadraticCurveTo(67,42,70,31); c.quadraticCurveTo(72,48,57,46); c.fillStyle="#e8ca90"; c.fill();
-  } else if (kind === "comet" || kind === "spark") {
-    const x=kind==="comet"?37:48, y=30, spikes=kind==="comet"?5:8;
-    for (let i=0;i<spikes*2;i++) {
-      const angle=i*Math.PI/spikes - Math.PI/2, r=i%2?6:16;
-      const a=x+r*Math.cos(angle), b=y+r*Math.sin(angle);
-      if(i)c.lineTo(a,b); else c.moveTo(a,b);
-    }
-    c.closePath(); c.fill();
-    if(kind==="comet"){c.beginPath(); c.moveTo(48,21); c.lineTo(74,10); c.moveTo(50,29); c.lineTo(80,17); c.moveTo(51,34); c.lineTo(68,28); c.stroke();}
-  } else {
-    c.moveTo(48,42); c.bezierCurveTo(17,24,42,11,48,23); c.bezierCurveTo(58,7,81,24,48,42); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(30,24); c.quadraticCurveTo(22,22,21,16); c.moveTo(66,24); c.quadraticCurveTo(74,22,76,16); c.stroke();
-  }
-}
 function art(kind: CardKind) {
-  const el = element("canvas", "duel-illustration");
-  el.width=96; el.height=56; el.setAttribute("aria-hidden","true");
-  const ctx = el.getContext("2d"); if (ctx) drawCard(ctx, kind);
+  const el = element("span", "duel-art");
+  const index = cardKinds.indexOf(kind);
+  el.style.backgroundPosition = (index % 3 * 50) + "% " + (Math.floor(index / 3) * 50) + "%";
+  el.setAttribute("aria-hidden", "true");
   return el;
 }
-const detail = (card: DuelCard, hp?: number) => {
-  const design = cards[card.kind];
-  if (design.attack) return design.attack + " 攻 · " + (hp ?? design.health) + " 血";
-  return card.kind === "spark" ? "敌方 −1 血" : "己方 +2 血";
-};
+function face(card: DuelCard, action: () => void, board?: { hp: number; shield?: boolean; state: string }) {
+  const design = cards[card.kind], el = button("duel-card", "", action);
+  el.dataset.kind = card.kind;
+  const stats = design.attack ? design.attack + " 攻 · " + (board?.hp ?? design.health) + " 血" : design.tag;
+  const caption = board ? (board.shield ? "月盾 · " : "") + board.state : design.attack ? design.tag : "法术";
+  const label = element("span", "duel-card-label");
+  label.append(element("strong", "", design.name), element("span", "duel-card-stats", stats), element("small", "", caption));
+  el.append(art(card.kind), label);
+  el.title = design.text;
+  el.setAttribute("aria-label", [design.name, stats, caption, design.text].join("，"));
+  return el;
+}
 type Selection = { kind: "attack" | "spell"; id: number };
-
+type Page = "table" | "catalogue" | "rules" | "history";
 export function mountQianxiaoDuel(root: HTMLElement, status: HTMLElement, options: {
   guide: boolean; started: () => void; win: () => void; close: () => void; suspended: () => boolean;
 }) {
   let game: Duel, guide = options.guide, selection: Selection | undefined;
-  let timer: number | undefined, disposed = false, checkpoint = false;
-  const panel = element("section","duel-panel"); panel.dataset.pageUi="";
-  const area = element("div","duel-table");
-  const guideBox = element("details","duel-rules");
-  guideBox.append(element("summary","","玩法与牌组"));
-  for(const paragraph of rules) guideBox.append(element("p","",paragraph));
-  const history = element("details","duel-history"), log = element("ol","");
-  history.append(element("summary","","出牌记录"),log);
-  panel.append(area,guideBox,history); root.append(panel);
-  panel.addEventListener("keydown",ev=>{
-    if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();options.close();}
+  let timer: number | undefined, disposed = false, checkpoint = false, page: Page = "table", hint = "";
+  const panel = element("section","duel-panel"), area = element("div","duel-table"), nav = element("nav","duel-nav");
+  panel.dataset.pageUi = ""; nav.setAttribute("aria-label","牌桌工具");
+  panel.append(nav, area); root.append(panel);
+  panel.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    event.preventDefault(); event.stopPropagation();
+    if (page !== "table") switchPage("table");
+    else if (selection) { selection = undefined; render(); focusFirst(); }
+    else options.close();
   });
   function focusFirst() {
-    const pick = selection ? area.querySelector<HTMLButtonElement>(".duel-target:enabled") :
-      area.querySelector<HTMLButtonElement>("button[data-target]:enabled,button[data-card]:enabled,button.duel-primary:enabled");
-    (pick ?? guideBox.querySelector("summary"))?.focus({preventScroll:true});
+    const selector = selection ? ".duel-target:enabled" : "[data-card]:enabled,[data-monster]:enabled,.duel-primary:enabled";
+    (area.querySelector<HTMLButtonElement>(selector) ?? nav.querySelector<HTMLButtonElement>("button"))?.focus({preventScroll:true});
   }
-  function choose(s: Selection) {
-    selection = selection?.id===s.id && selection.kind===s.kind ? undefined : s;
-    render(); focusFirst();
+  function choose(pick: Selection) {
+    selection = selection?.id === pick.id && selection.kind === pick.kind ? undefined : pick;
+    hint = ""; render(); focusFirst();
   }
-  function submit(move: DuelMove) {
-    if (disposed || options.suspended() || !playDuelMove(game, move)) return;
-    selection=undefined;
-    if (game.winner==="player" && !checkpoint) { checkpoint=true; options.win(); }
-    if(game.winner)sfx(game.winner==="player"?"complete":"stumble");
-    else sfx(move.kind==="attack"?"interact":"flip");
-    const readingRules = guideBox.contains(document.activeElement) || history.contains(document.activeElement);
+  function submit(move: DuelMove, side: DuelSide) {
+    if (disposed || page !== "table" || options.suspended() || game.turn !== side || !playDuelMove(game, move)) return;
+    selection = undefined; hint = "";
+    if (game.winner === "player" && !checkpoint) { checkpoint = true; options.win(); }
+    if (game.winner) sfx(game.winner === "player" ? "complete" : "stumble");
+    else sfx(move.kind === "attack" ? "interact" : "flip");
     render();
-    if(!game.winner && game.turn==="qianxiao")schedule();
-    else if(!readingRules)focusFirst();
+    if (!game.winner && game.turn === "qianxiao") schedule();
+    else focusFirst();
   }
   function schedule() {
     window.clearTimeout(timer);
-    timer=window.setTimeout(()=>{
-      if(disposed || game.winner || game.turn!=="qianxiao")return;
-      if(document.hidden || options.suspended()){schedule();return;}
-      const move=qianxiaoMove(game); if(move)submit(move);
-    },420);
+    timer = window.setTimeout(() => {
+      if (disposed || game.winner || game.turn !== "qianxiao" || page !== "table") return;
+      if (document.hidden || options.suspended()) { schedule(); return; }
+      const move = qianxiaoMove(game); if (move) submit(move, "qianxiao");
+    }, 480);
   }
-  function selectedTarget(side: DuelSide, target: DuelTarget): DuelMove | undefined {
-    if(!selection || game.turn !== "player")return;
-    const picked=selection;
-    if(picked.kind==="attack" && side!=="qianxiao")return;
-    if(picked.kind==="spell"){
-      const card=game.player.hand.find(c=>c.id===picked.id);
-      if(!card || (card.kind==="wish") !== (side==="player"))return;
+  function switchPage(next: Page) {
+    window.clearTimeout(timer);
+    page = next; render();
+    const active = nav.querySelector<HTMLButtonElement>('[aria-current="page"]');
+    (active ?? nav.querySelector<HTMLButtonElement>("button"))?.focus({preventScroll:true});
+    if (!guide && !game.winner && game.turn === "qianxiao" && page === "table") schedule();
+  }
+  function tools() {
+    const links: [Page,string][] = [["table","回到牌桌"],["catalogue","牌谱"],["rules","玩法"],["history","出牌记录"]];
+    nav.replaceChildren();
+    for (const [key, name] of links) {
+      if ((key === "table" && page === "table") || (key === "history" && guide)) continue;
+      const b = button("duel-nav-link",name,() => switchPage(key));
+      if (page === key) b.setAttribute("aria-current","page");
+      nav.append(b);
     }
-    return legalMoves(game).find(m=> m.kind==="attack" && picked.kind==="attack" && m.monster===picked.id && m.target===target ||
-      m.kind==="spell" && picked.kind==="spell" && m.card===picked.id && m.target===target);
   }
-  function targetButton(side: DuelSide, target: DuelTarget, token: HTMLButtonElement, move?: DuelMove) {
-    token.dataset.side = side; token.dataset.target=String(target);
-    if(move)token.classList.add("duel-target");
-  }
-  function cardTile(card: DuelCard, caption: string, statusText: string, action: ()=>void) {
-    const el=button("duel-card","",action);
-    el.dataset.kind=card.kind;
-    el.append(art(card.kind),element("strong","",cards[card.kind].name),element("span","duel-stats",caption));
-    if(statusText)el.append(element("small","",statusText));
-    return el;
-  }
-  function row(side: DuelSide) {
-    const field=game[side], row=element("section","duel-row");row.dataset.side=side;
-    const heroTarget=selectedTarget(side,"hero");
-    const hero=button("duel-hero","",()=>{if(heroTarget)submit(heroTarget);});
-    hero.append(element("b","",duelistName(side)),element("strong","","♥ "+field.hp+" / 8"),element("small","","牌组 "+field.deck.length+" · 手牌 "+field.hand.length));
-    hero.setAttribute("aria-label",duelistName(side)+"，生命 "+field.hp+"，牌组 "+field.deck.length+" 张，手牌 "+field.hand.length+" 张");
-    hero.disabled=!heroTarget; targetButton(side,"hero",hero,heroTarget);row.append(hero);
-    for(const m of field.board) {
-      const move=selectedTarget(side,m.id), mine=side==="player" && game.turn==="player" && !game.winner;
-      const sel=selection?.kind==="attack" && selection.id===m.id;
-      const el=cardTile(m,detail(m,m.hp),mine ? m.ready ? "可攻击" : "休息中" : "", ()=>{
-        if(move)submit(move);else if(mine && m.ready)choose({kind:"attack",id:m.id});
-      });
-      el.dataset.monster=String(m.id);
-      el.disabled=!move && !(mine && m.ready); el.classList.toggle("duel-selected",sel);
-      targetButton(side,m.id,el,move); row.append(el);
+  function supplement() {
+    const titles = {catalogue:"星牌图鉴",rules:"对局规则",history:"出牌记录"};
+    if (page === "table") return;
+    status.textContent = "浅笑的星牌";
+    area.append(element("h3","duel-section-title",titles[page]));
+    if (page === "catalogue") {
+      const grid = element("div","duel-catalogue");
+      for (const kind of cardKinds) {
+        const design = cards[kind], tile = element("article","duel-entry"), copy = element("div","");
+        copy.append(element("strong","",design.name),element("small","", (design.attack ? design.attack + " 攻 · " + design.health + " 血" : "法术") + "　×" + design.copies),
+          element("p","",design.text));
+        tile.append(art(kind),copy); grid.append(tile);
+      }
+      area.append(grid);
+    } else if (page === "rules") {
+      const list = element("dl","duel-rule-list");
+      for (const [title, text] of rules) list.append(element("dt","",title),element("dd","",text));
+      area.append(list);
+    } else {
+      const list = element("ol","duel-log");
+      for (const line of game.log.slice().reverse()) list.append(element("li","",line));
+      area.append(list);
     }
-    for(let i=field.board.length;i<2;i++)row.append(element("span","duel-slot","空位"));
-    return row;
   }
   function newMatch() {
-    game=startDuel(); selection=undefined; checkpoint=false; guide=false;
-    render();focusFirst();
+    game = startDuel(); selection = undefined; checkpoint = false; guide = false; page = "table"; hint = "";
+    render(); focusFirst();
+  }
+  function tellHint() {
+    const move = suggestedMove(game);
+    if (!move) return;
+    if (move.kind === "end") hint = "可以结束回合了。";
+    else if (move.kind === "summon") hint = "可以召唤" + cards[game.player.hand.find(c => c.id === move.card)!.kind].name + "。";
+    else {
+      const spell = move.kind === "spell" ? game.player.hand.find(c => c.id === move.card)! : undefined;
+      const side = spell && friendlySpell(spell.kind) ? "player" : "qianxiao";
+      const target = move.target === "hero" ? duelistName(side) : cards[game[side].board.find(c => c.id === move.target)!.kind].name;
+      if (move.kind === "attack") hint = "点" + cards[game.player.board.find(m => m.id === move.monster)!.kind].name + "，再点" + target + "攻击。";
+      else hint = "可以对" + target + "使用" + cards[spell!.kind].name + "。";
+    }
+    selection = undefined; render();
+    area.querySelector<HTMLButtonElement>(".duel-hint")?.focus({preventScroll:true});
+  }
+  function targetMove(side: DuelSide, target: DuelTarget, moves: DuelMove[]) {
+    if (!selection) return;
+    const pick = selection;
+    if (pick.kind === "attack") {
+      if (side !== "qianxiao") return;
+      return moves.find(m => m.kind === "attack" && m.monster === pick.id && m.target === target);
+    }
+    const spell = game.player.hand.find(c => c.id === pick.id)!;
+    if (side !== (friendlySpell(spell.kind) ? "player" : "qianxiao")) return;
+    return moves.find(m => m.kind === "spell" && m.card === pick.id && m.target === target);
+  }
+  function markTarget(el: HTMLButtonElement, side: DuelSide, target: DuelTarget, move?: DuelMove) {
+    el.dataset.side = side; el.dataset.target = String(target);
+    if (move) el.classList.add("duel-target");
+  }
+  function row(side: DuelSide, moves: DuelMove[]) {
+    const field = game[side], row = element("section","duel-row"), name = duelistName(side);
+    row.dataset.side = side; row.setAttribute("aria-label",name + "的场地");
+    const heroTarget = targetMove(side,"hero",moves), max = opening[side].hp;
+    const hero = button("duel-hero","",() => { if (heroTarget) submit(heroTarget,"player"); });
+    const hp = element("span","duel-hp","♥ " + field.hp + " / " + max), bar = element("span","duel-life");
+    bar.style.setProperty("--hp", (100 * field.hp / max) + "%");
+    const counts = element("small","duel-counts");
+    counts.append(element("span","","牌组 " + field.deck.length), element("span","","手牌 " + field.hand.length));
+    hero.append(element("b","",name),hp,bar,counts);
+    hero.setAttribute("aria-label",name + "，生命 " + field.hp + " / " + max);
+    hero.disabled = !heroTarget; markTarget(hero,side,"hero",heroTarget); row.append(hero);
+    for (const m of field.board) {
+      const move = targetMove(side,m.id,moves);
+      const canAttack = side === "player" && moves.some(a => a.kind === "attack" && a.monster === m.id);
+      const tile = face(m,() => {
+        if (move) submit(move,"player"); else if (canAttack) choose({kind:"attack",id:m.id});
+      }, {hp:m.hp,shield:m.shield,state:canAttack ? "可攻击" : side === "player" ? "休息中" : cards[m.kind].tag});
+      tile.dataset.monster = String(m.id); tile.disabled = !canAttack && !move;
+      tile.classList.toggle("duel-selected",selection?.kind === "attack" && selection.id === m.id);
+      markTarget(tile,side,m.id,move); row.append(tile);
+    }
+    for (let i = field.board.length; i < boardLimit; i++) row.append(element("span","duel-slot","伙伴空位"));
+    return row;
   }
   function render() {
-    area.replaceChildren();
-    history.hidden=guide;
-    if(guide){
-      status.textContent="浅笑的星牌";
-      area.append(element("h3","","来打一局吧，芙芙！"),element("p","duel-guide-text",
-        "我们各有 8 点生命。点手牌可以召唤怪兽，下一回合点怪兽，再点你要攻击的目标。我的场上有怪兽，就先打怪兽。把我的生命打到 0，你就赢啦！"));
-      const sample=element("div","duel-deal"); for(const kind of ["star","moon","comet"] as const)sample.append(art(kind));
-      area.append(sample,button("duel-primary","发牌，开始对局",()=>{options.started();newMatch();}));
-      return;
+    const oldScroll = area.querySelector(".duel-hand")?.scrollLeft ?? 0;
+    area.replaceChildren(); tools();
+    if (page !== "table") { supplement(); return; }
+    if (guide || game.winner) {
+      const start = guide, won = !start && game.winner === "player";
+      status.textContent = "浅笑的星牌";
+      const intro = element("div","duel-intro"), fan = element("div","duel-fan");
+      for (const kind of ["moon","star","swallow"] as const) fan.append(art(kind));
+      intro.append(fan,element("h3","",start ? "来打一局吧，芙芙！" : won ? "芙芙赢了！" : "浅笑赢了"),
+        element("p","",start ? "「你先召唤伙伴吧，我让一回合。下回合让伙伴出击，把我的生命降到零就赢啦！」" :
+          won ? "「这手漂亮！下次再来找我打牌吧。」" : "「再来一局？看看这次会遇到哪位伙伴。」"));
+      intro.append(element("div","duel-opening",start ? "芙芙 12 血 · 4 张起手　／　浅笑 8 血 · 3 张起手" :
+        "芙芙 " + game.player.hp + " 血　／　浅笑 " + game.qianxiao.hp + " 血"));
+      intro.append(button("duel-primary",start ? "发牌，开始对局" : "再来一局",() => { if (start) options.started(); newMatch(); }));
+      if (!start) intro.append(button("duel-secondary","回到地图",options.close));
+      area.append(intro); return;
     }
-    log.replaceChildren(...game.log.map(line=>element("li","",line)));
-    if(game.winner){
-      const won=game.winner==="player";status.textContent="对局结束";
-      area.append(element("h3","",won?"芙芙赢了！":"浅笑赢了"),element("p","duel-guide-text",won?
-        "浅笑把你的最后一张牌翻正：「这手漂亮！下回我要带一套新卡组，再和你比一场。」":
-        "浅笑把牌拢回手里：「这局我先收下啦。你的那张牌差一点就抓住我了，再来吗？」"),
-        element("p","duel-final","芙芙 "+game.player.hp+" 血　·　浅笑 "+game.qianxiao.hp+" 血"),
-        button("duel-primary","再来一局",newMatch),button("duel-secondary","回到地图",options.close));
-      return;
-    }
-    const mine=game.turn==="player";
-    status.textContent="浅笑的星牌 · 第 "+Math.ceil(game.turnNumber/2)+" 轮 · "+(mine?"芙芙的回合":"浅笑的回合");
-    area.append(row("qianxiao"),row("player"));
-    const message=selection?.kind==="attack"?"点亮起的敌方怪兽或浅笑，完成这次攻击。":
-      selection?.kind==="spell"?"点击亮起的人物或怪兽，对它使用这张法术。":game.log.at(-1)??"";
-    area.append(element("p","duel-message",message));
-    const header=element("div","duel-hand-heading");
-    header.append(element("strong","","你的手牌"),element("span","",mine?
-      (game.summoned?"已召唤":"可召唤")+" · "+(game.cast?"已施法":"可施法"):"浅笑正在出牌"));
-    const hand=element("div","duel-hand");const available=mine?legalMoves(game):[];
-    for(const card of game.player.hand){
-      const move=available.find(m=>(m.kind==="summon" || m.kind==="spell") && m.card===card.id);
-      const el=cardTile(card,detail(card),"",()=>{
-        if(move?.kind==="summon")submit(move);
-        if(move?.kind==="spell")choose({kind:"spell",id:card.id});
+    const mine = game.turn === "player", moves = mine ? legalMoves(game) : [];
+    status.textContent = "浅笑的星牌";
+    const turn = element("div","duel-turn");
+    turn.append(element("strong","","第 " + Math.ceil(game.turnNumber / 2) + " 轮"),element("span","",duelistName(game.turn) + "的回合"));
+    area.append(turn,row("qianxiao",moves),row("player",moves));
+    const heading = element("div","duel-hand-heading");
+    heading.append(element("strong","","你的手牌"),element("span","",mine ?
+      (game.summoned ? "召唤已用" : "可召唤") + "　·　" + (game.cast ? "法术已用" : "可施法") : "浅笑正在出牌"));
+    const hand = element("div","duel-hand"); hand.tabIndex = -1;
+    for (const card of game.player.hand) {
+      const move = moves.find(m => (m.kind === "summon" || m.kind === "spell") && m.card === card.id);
+      const tile = face(card,() => {
+        if (move?.kind === "summon") submit(move,"player");
+        else if (move?.kind === "spell") choose({ kind:"spell",id:card.id });
       });
-      el.dataset.card=String(card.id);el.disabled=!move;el.classList.toggle("duel-selected",selection?.id===card.id);hand.append(el);
+      tile.dataset.card = String(card.id); tile.disabled = !move;
+      tile.classList.toggle("duel-selected",selection?.kind === "spell" && selection.id === card.id); hand.append(tile);
     }
-    if(!hand.children.length)hand.append(element("p","","手牌已用完"));
-    const actions=element("div","duel-actions");
-    const end=button("duel-primary","结束回合",()=>submit({kind:"end"}));end.dataset.endTurn="";end.disabled=!mine;actions.append(end);
-    if(selection)actions.append(button("duel-secondary","取消选取",()=>{selection=undefined;render();focusFirst();}));
-    area.append(header,hand,actions);
+    if (!hand.childElementCount) hand.append(element("p","duel-empty","手牌已用完"));
+    const actions = element("div","duel-actions"), end = button("duel-primary","结束回合",() => submit({kind:"end"},"player"));
+    end.dataset.endTurn = ""; end.disabled = !mine;
+    const help = button("duel-secondary duel-hint",selection ? "取消选取" : "给我提示",() => {
+      if (selection) { selection = undefined; render(); focusFirst(); } else tellHint();
+    });
+    help.disabled = !mine;
+    const message = element("p","duel-message",selection ? "点亮起的目标，完成" + (selection.kind === "attack" ? "攻击。" : "施法。") :
+      hint || game.log.at(-1) || "");
+    message.setAttribute("role","status"); actions.append(help,end);
+    area.append(heading,hand,message,actions); hand.scrollLeft = oldScroll;
   }
-  if(guide){render();focusFirst();}else newMatch();
-  return {dispose(){disposed=true;window.clearTimeout(timer);panel.remove();}};
+  if (guide) { render(); focusFirst(); } else newMatch();
+  return {dispose(){ disposed = true; window.clearTimeout(timer); panel.remove(); }};
 }

@@ -156,9 +156,8 @@ export const townScene: Scene = {
     townEchoGate,
     ...Object.values(townInteriors).map(interior => interior.exterior),
     ...TOWN_NPCS.map(n => residentSpot(n, { x: n.x, y: n.y },
-      // The gifts and card stay visible when the player approaches from the side.
       n.approach ?? {
-        x: n.x + (n.id === "photo-visitor" ? 17 : 0),
+        x: n.x,
         y: n.y + 26,
       })),
     ...townAttractionSpots,

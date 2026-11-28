@@ -27,6 +27,15 @@ test("garden feet follow the pond fence, western bench, cinema seats and balloon
     [[100,150],[813,430],[53,365],[395,557],[482,559],[185,473],[650,264],[668,285],[250,206]]);
 });
 
+test("the garden screen leaves the rear route open and blocks only its platform", () => {
+  const map = scenes.garden;
+  const screen = map.spots.find(spot => spot.id === "danmaku")!;
+  const behind = { x: 714, y: 174 };
+  checkFeet("garden", [[behind.x, behind.y], [620, 235], [803, 228]], [[714, 262]]);
+  assert.equal(canTravelBetween(behind, screen.approach, map), false);
+  assert.deepEqual(findPath(behind, screen.approach, map, map.hazards)?.at(-1), screen.approach);
+});
+
 test("the garden south lantern can be approached behind its pier while both neighbouring passages stay open", () => {
   checkFeet("garden",
     [[514,540.2],[531,540],[450,568],[573,551],[566,568]],

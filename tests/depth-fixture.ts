@@ -21,7 +21,7 @@ import { workshopCanopies } from "../src/town-workshop-vegetation";
 import { southEdgeCanopies, townCanopies } from "../src/town-scenery";
 import { gardenSign } from "../src/garden-sign";
 import { rainbowFlowers } from "../src/rainbow-flowers";
-import { televisionSilhouette } from "../src/cinema-config";
+import { televisionFragments, televisionSilhouette } from "../src/cinema-config";
 
 // This standalone page uses the complete game but never writes its real saves.
 const prefix="fufu-depth-fixture/";
@@ -43,6 +43,8 @@ interface DepthCase {
   // Suspended cloth must also cover an actor in front of both supports.
   overhead?:boolean;
   solid:Point[];
+  // Checked in the composed scene only, for sprites drawn over a painted base.
+  spriteSolid?:Point[];
   clear:Point[];
   // Pixel centres on a separately drawn prop in front of the painted scenery.
   frontProp?:Point[];
@@ -97,6 +99,10 @@ const cases:DepthCase[]=[
   {id:"table",scene:"room",depth:249,solid:[{x:322,y:181},{x:327,y:190}],clear:[{x:304,y:186}]},
   {id:"cinema-east-bridge-back-rail",scene:"garden",depth:197,solid:[{x:878,y:186},{x:864,y:193}],clear:[{x:880,y:190}]},
   {id:"cinema-west-lower-rail",scene:"garden",depth:226,solid:[{x:607,y:222}],clear:[{x:585,y:222},{x:607,y:216}]},
+  {id:"cinema-west-tall-lantern",scene:"garden",depth:256,
+    solid:[{x:633,y:219},{x:633,y:230},{x:633,y:241},{x:633,y:250}],clear:[{x:626,y:218},{x:638,y:239}],
+    actor:{x:633,positions:[240,252,259]},
+    actorOverlap:{feet:{x:633,y:240},facing:0,covered:[{x:633,y:222},{x:633,y:229}],visible:{x:624,y:221}}},
   {id:"cinema-seat-front-post",scene:"garden",depth:341,solid:[{x:803,y:317},{x:803,y:334}],clear:[{x:808,y:315}]},
   {id:"cinema-seat-bench",scene:"garden",depth:338,solid:[{x:785,y:322},{x:791,y:324}],clear:[{x:785,y:326}]},
   {id:"cinema-cushion-front-cream",scene:"garden",depth:314,solid:[{x:681,y:308}],clear:[{x:670,y:297}]},
@@ -169,8 +175,10 @@ const cases:DepthCase[]=[
   {id:"dock-north-back-0-1",scene:"town",depth:900,solid:[{x:893,y:882.7}],clear:[{x:893,y:887},{x:893,y:898}],actor:{x:888.2,positions:[891.7,900,910]}},
   {id:"wheat-stair-solitary-post",scene:"town",depth:740,solid:[{x:156,y:725}],clear:[{x:146,y:721},{x:165,y:725}]},
   {id:"blocks-pine",scene:"town",depth:607,solid:[{x:1124,y:544}],clear:[{x:1109,y:523},{x:1136,y:520}],existingOutline:workshopCanopies[0].points,fragments:[workshopCanopies[0].points]},
-  {id:"camp-kettle",scene:"meadow",depth:145,solid:[{x:250,y:117.5},{x:253,y:135}],clear:[{x:251,y:123},{x:238,y:141}]},
-  {id:"campfire",scene:"meadow",depth:170,solid:[{x:231,y:146},{x:221,y:162}],clear:[{x:207,y:146}]},
+  // Sample the handle opening and the ground beneath the kettle, beyond the animated campfire.
+  {id:"camp-kettle",scene:"meadow",depth:145,solid:[{x:250,y:117.5},{x:253,y:135}],clear:[{x:251,y:123},{x:249,y:147}]},
+  {id:"campfire",scene:"meadow",depth:170,solid:[{x:232,y:165},{x:221,y:162}],
+    spriteSolid:[{x:231,y:146}],clear:[{x:207,y:146},{x:219,y:140}]},
   {id:"south-rose-arch",scene:"garden",depth:976*gardenScale,solid:[gp(750,830)],clear:[gp(750,900),gp(750,984)],actor:{x:750*gardenScale,positions:[860,950,980].map(y=>y*gardenScale)},edges:{
     solid:[[753,820],[751,829],[735,833],[747,849],[769,851],[764,845]].map(([x,y])=>pixel(x,y)),
     clear:[[736,816],[738,815],[741,816],[745,816],[725,822],[735,820],[728,820],[799,871],[807,884],[805,893],[802,935],[798,866]].map(([x,y])=>pixel(x,y)),
@@ -269,7 +277,10 @@ const cases:DepthCase[]=[
   {id:"rabbit-west-hedge",scene:"town",depth:582,solid:[{x:400,y:549},{x:406,y:555}],clear:[{x:424,y:545},{x:431,y:592}]},
   {id:"bakery-fence-pennants",scene:"town",overhead:true,depth:247,solid:[{x:978,y:186}],clear:[{x:985,y:185},{x:998,y:184}]},
   {id:"garden-sign",scene:"garden",depth:479,solid:[{x:191,y:415},{x:208,y:415}],clear:[{x:197,y:420},{x:205,y:471}],existingOutline:gardenSign,fragments:[gardenSign]},
-  {id:"garden-screen",scene:"garden",depth:273,solid:[{x:708,y:163},{x:721,y:164}],clear:[{x:716,y:169},{x:680,y:175}],existingOutline:televisionSilhouette,fragments:[televisionSilhouette]},
+  {id:"garden-screen",scene:"garden",depth:273,
+    solid:[{x:680,y:165},{x:750,y:170},{x:714,y:225},{x:715,y:157},{x:711,y:148},{x:682,y:149},{x:749,y:157}],
+    clear:[{x:673,y:145},{x:715,y:148},{x:752,y:148}],
+    existingOutline:televisionSilhouette,fragments:televisionFragments},
   {id:"town-west-tree",scene:"town",depth:432,solid:[{x:340,y:350},{x:320,y:370}],clear:[{x:330,y:331},{x:345,y:334}],existingOutline:townCanopies[0].points,fragments:[townCanopies[0].points]},
   // The last two solid probes sit beside the shoes and on a distant branch.
   {id:"south-road-west-crowns",scene:"town",depth:1025,solid:[{x:531,y:968},{x:520,y:972},{x:579,y:978}],clear:[{x:560,y:970},{x:595,y:984}],
@@ -339,10 +350,11 @@ async function verify(test:DepthCase){
     light:world.onLighting,effects:world.onEffects,overlay:world.onOverlay,draw:world.onDraw,player:{...world.player},facing:world.facing,equipment:world.equipment};
   const section=document.createElement("section"),heading=document.createElement("h2"),images=document.createElement("div");
   heading.textContent=test.scene+" · "+test.id;images.className="depth-images";section.append(heading,images);gallery.append(section);
-  const bounds=[...target!.points,...test.solid,...test.clear,{x:center.x,y:test.depth+15}];
+  const solid=[...test.solid,...(test.spriteSolid ?? [])];
+  const points=[...solid,...test.clear], maskPoints=[...test.solid,...test.clear];
+  const bounds=[...target!.points,...points,{x:center.x,y:test.depth+15}];
   if(test.actorOverlap) bounds.push(test.actorOverlap.visible,{x:test.actorOverlap.feet.x,y:test.actorOverlap.feet.y-50});
   const photo=(title:string)=>{const figure=document.createElement("figure"),img=document.createElement("img"),caption=document.createElement("figcaption");img.src=capture(bounds);img.alt=title;caption.textContent=title;figure.append(img,caption);images.append(figure);};
-  const points=[...test.solid,...test.clear];
   const probe=(depth:number):DepthLayer=>({y:depth,draw(c){c.fillStyle="#ff00ff";for(const p of points)c.fillRect(p.x-4,p.y-4,8,8);}});
   const record:Evidence={id:test.id,scene:test.scene,depth:test.depth,behind:[],front:[],status:"检查中"};evidence.push(record);
   try{
@@ -393,11 +405,11 @@ async function verify(test:DepthCase){
     if(baked){
       const shape=new Path2D(baked.path);
       world.getDepthLayers=()=>[{y:baked.depth,draw:c=>world.drawMapCover(c,baked,shape)},probe(test.depth-1)];
-      drawNow();record.mask=points.map(sample);
+      drawNow();record.mask=maskPoints.map(sample);
     } else if(!test.existingOutline || test.fragments){
       // Isolate the actual map fragment separately from neighbouring scenery.
       world.getDepthLayers=()=>[{y:target!.y,draw:c=>{for(const outline of test.fragments??[target!.points])world.drawMapFragment(c,outline);}},probe(test.depth-1)];
-      drawNow();record.mask=points.map(sample);
+      drawNow();record.mask=maskPoints.map(sample);
     }
     if(test.edges){
       const edge=sampleEdges(test.fragments??[target!.points],test.edges);record.edges={solid:edge.solid,clear:edge.clear};
@@ -425,11 +437,11 @@ async function verify(test:DepthCase){
       world.setFocus({x:world.player.x,y:test.solid[0].y+12},2.8);
       drawNow();photo("固定脚点近看：人物在花冠后方，检查花叶间是否混入地砖/草地");
     }
-    assert(record.behind.slice(0,test.solid.length).every(p=>!pink(p)),"柱后人物压在实体拱顶上");
-    assert(record.behind.slice(test.solid.length).every((p,i)=>pink(p,test.subpixelClear?.includes(i)?40:3)),"完整场景门洞/地面遮挡不符合实景");
+    assert(record.behind.slice(0,solid.length).every(p=>!pink(p)),"柱后人物压在实体拱顶上");
+    assert(record.behind.slice(solid.length).every((p,i)=>pink(p,test.subpixelClear?.includes(i)?40:3)),"完整场景门洞/地面遮挡不符合实景");
     if(test.overhead){
-      assert(record.front.slice(0,test.solid.length).every(p=>!pink(p)),"高挂的彩带被人物盖住");
-      assert(record.front.slice(test.solid.length).every(p=>pink(p)),"彩带前景填住了旗间的空隙或立柱");
+      assert(record.front.slice(0,solid.length).every(p=>!pink(p)),"高挂的彩带被人物盖住");
+      assert(record.front.slice(solid.length).every(p=>pink(p)),"彩带前景填住了旗间的空隙或立柱");
     }else{
       assert(record.front.every(p=>pink(p)),"柱前人物遮挡不符合实景");
     }

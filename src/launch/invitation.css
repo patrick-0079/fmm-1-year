@@ -273,14 +273,13 @@ html.launch-present body {
 .launch-fireflies i {
   position: absolute;
   left: 47%; top: 76%;
-  width: 4px; height: 4px;
+  width: 10px; aspect-ratio: 1;
   border-radius: 50%;
-  background: #ffedac;
-  box-shadow: 0 0 5px 2px #ffda766e;
+  background: radial-gradient(circle, #fff9c8 0%, #fff2b4b8 24%, #ffeba144 52%, #ffeba100 72%);
   animation: launch-firefly 6.5s ease-in-out infinite;
 }
-.launch-fireflies i:nth-child(2) { left: 83%; top: 82%; animation-delay: -2.8s; }
-.launch-fireflies i:nth-child(3) { left: 93%; top: 66%; animation-delay: -4.7s; }
+.launch-fireflies i:nth-child(2) { left: 83%; top: 82%; width: 7px; animation-delay: -2.8s; }
+.launch-fireflies i:nth-child(3) { left: 93%; top: 66%; width: 14px; animation-delay: -4.7s; }
 @keyframes launch-firefly {
   0%, 100% { opacity: .1; transform: translate(0, 0); }
   38% { opacity: .95; transform: translate(5px, -10px); }
