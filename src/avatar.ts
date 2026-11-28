@@ -3,7 +3,7 @@ import garmentUrl from "./assets/fufu-garments.webp";
 import footwearUrl from "./assets/fufu-footwear.webp";
 import jewelryUrl from "./assets/worn-jewelry.webp";
 import { equipmentParts, type AvatarPose, type Facing, type EquipmentPart } from "./equipment";
-import { artScale, cellWidth, cellHeight, footStripHeight, footwearIds, costumeFrame, outfitIndex, poseFrame } from "./costume-frames";
+import { artScale, cellWidth, cellHeight, footStripHeight, footwearIds, costumeFrame, jewelryFrame, outfitIndex, poseFrame } from "./costume-frames";
 import type { Equipped, ItemId } from "./items";
 import { sceneImage } from "./texture-cache";
 import { drawWornBags } from "./worn-bags";
@@ -111,7 +111,8 @@ function paintPart(c: CanvasRenderingContext2D, p: EquipmentPart, facing: Facing
     } else {
       const cell = jewelryCells[p.id];
       if (cell !== undefined && jewelry.naturalWidth) {
-        c.drawImage(jewelry, cell % 5 * 40, Math.floor(cell / 5) * 40, 40, 40, 0, 0, p.w, p.h);
+        const tile = jewelryFrame(cell);
+        c.drawImage(jewelry, tile.left, tile.top, tile.width, tile.height, 0, 0, p.w, p.h);
       } else {
         drawItem(c,headwearViews[p.id]?.[facing] ?? p.id,0,0,p.w,p.h);
       }

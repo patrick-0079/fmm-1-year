@@ -224,8 +224,11 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
   q(".bag-toggle").click(); q('[data-tab="keepsakes"]').click();
   assert(document.querySelectorAll(".bag-keepsakes [data-flower-book]").length === 1, "七色花谱应占一个纪念物格");
   q("[data-flower-book]").click();
-  assert([...document.querySelectorAll(".bag-flowers li")].map(el => el.textContent).join() === rainbowFlowers.map(f => f.name).join(),
-    "花谱没有列出本档已采下的七朵花");
+  for (const flower of rainbowFlowers) {
+    q(`[data-specimen="${flower.id}"]`).click();
+    assert(q(".specimen-name").textContent === flower.name && q(".specimen-verse").textContent === flower.verse,
+      "花谱没有展示已采花朵的花名与花语 " + flower.name);
+  }
   q("[data-keepsakes]").click();
   assert(document.activeElement === q("[data-flower-book]"), "返回后没有回到花谱封面");
   q(".bag-close").click();

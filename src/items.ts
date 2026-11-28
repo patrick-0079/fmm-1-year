@@ -148,7 +148,7 @@ export const ITEMS: Record<
   honeyOveralls: { name: "麦芽背带裤", slot: "clothes", description: "麦芽色背带裤罩着鼠尾草绿短袖，胸前口袋留给路上捡的小物。", source: "初始衣橱" },
   heartClip: { name: "爱心发夹", slot: "hair", description: "玫红色的心形细框里透出一缕粉发，下面别着两根淡紫发卡。", source: "初始衣橱" },
   fishClip: { name: "小鱼发夹", slot: "hair", description: "一尾薄荷蓝的小鱼游进了发梢。", source: "初始衣橱" },
-  starClip: { name: "星星发夹", slot: "hair", description: "一颗蜂蜜金的小星，轻轻别在刘海旁。", source: "初始衣橱" },
+  starClip: { name: "星星发夹", slot: "hair", description: "蜜金主星牵着一颗丁香紫的小星，夹尾还藏了一粒粉色珠光。", source: "初始衣橱" },
   mintSneakers: { name: "薄荷帆布鞋", slot: "shoes", description: "系紧奶白鞋带，沿着石板路散步去。", source: "初始衣橱" },
   honeyRainboots: { name: "蜂蜜小雨靴", slot: "shoes", description: "提起青绿色的小鞋耳，就能踩进雨后的小水洼。", source: "初始衣橱" },
   pennyLoafers: { name: "栗棕便士鞋", slot: "shoes", description: "焦糖色鞋面上，金色小便士刚好露出一角。", source: "初始衣橱" },

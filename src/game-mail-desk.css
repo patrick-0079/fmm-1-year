@@ -158,6 +158,42 @@
   border: 1px solid color-mix(in srgb, var(--mail-accent) 55%, transparent);
   pointer-events: none;
 }
+.mail-pressed-leaves { display: none; }
+[data-stationery-theme="xiaoye-anniversary-letter"] .mail-pressed-leaves {
+  display: block;
+  position: absolute;
+  left: 3%;
+  bottom: 5%;
+  width: min(12%, 80px);
+  aspect-ratio: 1.18;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+.mail-pressed-leaves::before, .mail-pressed-leaves i, .mail-pressed-leaves::after {
+  content: "";
+  position: absolute;
+  width: 65%;
+  aspect-ratio: 170 / 159;
+  background: var(--mail-motif-image) center / contain no-repeat;
+}
+.mail-pressed-leaves::before {
+  left: -4%;
+  top: 2%;
+  transform: rotate(-39deg);
+  filter: saturate(.74);
+}
+.mail-pressed-leaves i {
+  left: 21%;
+  bottom: 5%;
+  transform: rotate(18deg);
+}
+.mail-pressed-leaves::after {
+  width: 37%;
+  right: 0;
+  top: 1%;
+  transform: rotate(68deg);
+  filter: sepia(.4) saturate(.85);
+}
 .mail-sheet-heading {
   flex: 0 0 auto;
   display: flex;

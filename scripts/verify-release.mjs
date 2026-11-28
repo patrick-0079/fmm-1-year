@@ -341,6 +341,8 @@ try {
       const bounds = detail.getBoundingClientRect(), panel = detail.closest(".achievement-book").getBoundingClientRect();
       return bounds.top >= panel.top - 1 && bounds.top < panel.bottom && document.activeElement === detail;
     }));
+    // The book can still be read below the page header while the D-pad is offscreen.
+    if (width === 390) await rotated.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await closeBadgeBook(rotated);
     await checkPlayViewport(rotated);
   }

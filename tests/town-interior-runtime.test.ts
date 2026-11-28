@@ -221,6 +221,32 @@ test("every shop lights a visible fixture at night and keeps the open floor cool
   }
 });
 
+test("oven and task lights reach past their work surfaces and the gallery lamps share a smooth pool", async () => {
+  const strips = [
+    { key:"baker", x:76, y:122, offsets:[22, 60, 84, 108, 155] },
+    { key:"maker", x:320, y:166, offsets:[22, 60, 84, 108, 146] },
+    { key:"hall", x:0, y:82, offsets:[173, 380, 389, 398, 406, 413, 440, 465] },
+  ] as const;
+  for (const {key, x, y, offsets} of strips) {
+    const [left, top, width, height] = townInteriors[townInteriorId(key)].art.lights.night;
+    const atlas = fileURLToPath(new URL(`../src/assets/town-interiors/${key}.webp`, import.meta.url));
+    const rgba = await sharp(atlas).extract({left, top, width, height}).ensureAlpha().raw().toBuffer();
+    const red = offsets.map(offset => {
+      const i = (y * width + x + offset) * 4, alpha = rgba[i + 3] / 255;
+      return Math.round(rgba[i] * alpha + 128 * (1 - alpha));
+    });
+    if (key === "hall") {
+      const lamps = red.slice(1, 6);
+      assert.ok(Math.min(...lamps) >= red[0] + 3 && Math.max(...lamps) < red[0] + 20);
+      assert.ok(Math.max(...lamps) - Math.min(...lamps) <= 6);
+      assert.ok(red[5] > red[6] && red[6] > red[7]);
+    } else {
+      assert.ok(red.every((v, i) => i === 0 || red[i-1] > v));
+      assert.ok(red[2] - red[4] >= 28 && red[3] - red[4] >= 10);
+    }
+  }
+});
+
 test("the bookshop has a separate raised blind in every phase", () => {
   const { art, scene } = townInteriors["town-books"];
   const blind = art.blind!;

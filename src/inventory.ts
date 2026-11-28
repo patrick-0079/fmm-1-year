@@ -1,3 +1,5 @@
+import { renderFlowerBook } from "./flower-book";
+import { revealGame } from "./game-viewport";
 import { rainbowFlowers } from "./rainbow-flowers";
 import { NATURE_KEY } from "./nature-save";
 import type { World } from "./world";
@@ -71,6 +73,7 @@ export class Inventory {
   private facing: Facing = 0;
   private page = 0;
   private compact = false;
+  private specimenId: string | null = null;
   private keepsakeDetail: "bouquet" | "flower-map" | "flower-book" | "badges" | null = null;
   private journalPage: number | null = null;
   private townPage: TownInteriorKey | "list" | null = null;
@@ -123,6 +126,8 @@ export class Inventory {
       if (!e.repeat) {
         if (e.key === "Escape" && this.mailCleanups) this.returnMailToBag();
         else if (e.key === "Escape" && this.keepsakeDetail === "badges") this.returnFromBadges();
+        else if (e.key === "Escape" && this.keepsakeDetail === "flower-book")
+          this.root.querySelector<HTMLButtonElement>("[data-keepsakes]")?.click();
         else this.togglePanel();
       }
     }, { capture: true });
@@ -180,7 +185,11 @@ export class Inventory {
   refreshStoryKeepsakes() {
     if (this.root.hidden) return;
     if (this.keepsakeDetail === "flower-book") {
-      if (this.root.querySelectorAll(".bag-flowers li").length !== this.collectedFlowers().length) this.render();
+      const found = this.collectedFlowers();
+      const tabs = this.root.querySelectorAll<HTMLButtonElement>("[data-specimen]:enabled");
+      if (!found.length) {
+        this.changeTab("keepsakes");
+      } else if (found.length !== tabs.length || Array.from(tabs).some(tab => !found.includes(tab.dataset.specimen!))) this.render();
       return;
     }
     if (!this.root.querySelector(".bag-keepsakes")) return;
@@ -233,12 +242,13 @@ export class Inventory {
     if (this.root.hidden) return;
     this.tab = "keepsakes";
     this.keepsakeDetail = detail;
+    if (detail === "flower-book") this.specimenId = null;
     this.journalPage = null;
     this.townPage = null;
     this.updateSuspension();
     this.trying = false;
     this.render();
-    this.root.querySelector<HTMLElement>(".bouquet-detail,.xiaoye-map-paper,.bag-flowers,.achievement-back")?.focus({preventScroll:true});
+    this.root.querySelector<HTMLElement>(".bouquet-detail,.xiaoye-map-paper,.bag-flowers [aria-pressed=true],.achievement-back")?.focus({preventScroll:true});
   }
   openTownKeepsakes(key: TownInteriorKey | "list" = "list") {
     const items = this.townKeepsakes().items;
@@ -415,6 +425,7 @@ export class Inventory {
       document.querySelector<HTMLButtonElement>("#game-help[open] .help-close")?.focus({ preventScroll: true });
     } else {
       this.world.canvas.focus({ preventScroll: true });
+      if (!onReturn) revealGame(this.world.canvas);
     }
     onReturn?.();
   }
@@ -521,7 +532,11 @@ export class Inventory {
     else if (data.bouquet !== undefined) this.openBouquet();
     else if (data.flowerMap !== undefined) this.openFlowerMap();
     else if (data.achievementBook !== undefined) this.openKeepsakeDetail("badges");
-    else if (data.flowerBook !== undefined && this.collectedFlowers().length) this.openKeepsakeDetail("flower-book");
+    else if (data.specimen && this.keepsakeDetail === "flower-book" && this.collectedFlowers().includes(data.specimen)) {
+      this.specimenId = data.specimen;
+      this.render();
+      this.root.querySelector<HTMLButtonElement>("[data-specimen][aria-pressed=true]")?.focus({preventScroll:true});
+    } else if (data.flowerBook !== undefined && this.collectedFlowers().length) this.openKeepsakeDetail("flower-book");
     else if (data.townKeepsakes !== undefined) this.openTownKeepsakes();
     else if (data.townItem && townInteriorKeys.some(key => key === data.townItem)) this.openTownKeepsakes(data.townItem as TownInteriorKey);
     else if (data.keepsakes !== undefined && this.keepsakeDetail === "badges") this.returnFromBadges();
@@ -538,11 +553,20 @@ export class Inventory {
     this.render();
   }
   private canScroll(target: EventTarget | null, delta: number) {
-    const paper = target instanceof Element ? target.closest<HTMLElement>(".ruin-journal-paper,.bag-town-paper,.xiaoye-map-paper,.bag-keepsakes,.achievement-list") : null;
+    const paper = target instanceof Element ? target.closest<HTMLElement>(".ruin-journal-paper,.bag-town-paper,.xiaoye-map-paper,.specimen-reading,.bag-keepsakes,.achievement-list") : null;
     if (!paper || !this.root.contains(paper)) return false;
     return delta < 0 ? paper.scrollTop > 0 : delta > 0 && paper.scrollTop + paper.clientHeight < paper.scrollHeight - 1;
   }
   private handleTabKey(event: KeyboardEvent) {
+    if (this.keepsakeDetail === "flower-book" && !reservedShortcut(event) &&
+        ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+      const tabs = Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-specimen]:enabled"));
+      const index = tabs.findIndex(tab => tab.getAttribute("aria-pressed") === "true");
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : index + (event.key === "ArrowRight" ? 1 : -1);
+      event.preventDefault();
+      if (!event.repeat) tabs[next]?.click();
+      return;
+    }
     if (this.journalPage !== null && !reservedShortcut(event) && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       event.preventDefault();
       if (event.repeat) return;
@@ -552,7 +576,7 @@ export class Inventory {
       return;
     }
     if (!reservedShortcut(event)) {
-      const paper = this.root.querySelector<HTMLElement>(".ruin-journal-paper,.bag-town-paper,.xiaoye-map-paper,.achievement-list");
+      const paper = this.root.querySelector<HTMLElement>(".ruin-journal-paper,.bag-town-paper,.xiaoye-map-paper,.specimen-reading,.achievement-list");
       const nativeSpace = event.key === " " && event.target instanceof Element && event.target.closest("button,summary,a");
       const readingKey = ["Home", "End", "PageUp", "PageDown"].includes(event.key) ||
         (paper && ["ArrowUp", "ArrowDown", " "].includes(event.key));
@@ -612,12 +636,6 @@ export class Inventory {
       const tape = this.gardenTape();
       const cards = [`<button type="button" class="bag-keepsake" data-achievement-book data-focus="achievement-book"><span class="bag-badge-cover" aria-hidden="true"><canvas data-stamp-art="fox" width="32" height="32"></canvas></span><span>徽章纪念册</span></button>`];
       const found = this.collectedFlowers();
-      if (this.keepsakeDetail === "flower-book" && found.length) {
-        const blossoms = rainbowFlowers.flatMap((flower, i) => found.includes(flower.id) ? [
-          `<li><i aria-hidden="true" style="background-position:${i % 4 / 3 * 100}% ${Math.floor(i / 4) * 100}%"></i>${flower.name}</li>`
-        ] : []);
-        return `<section class="bag-town-paper bag-flowers" tabindex="0" aria-label="七色花谱"><header><h4>七色花谱 <small>${blossoms.length} / ${rainbowFlowers.length}</small></h4><button type="button" data-keepsakes data-focus="keepsakes-back">返回纪念物</button></header><ul>${blossoms.join("")}</ul></section>`;
-      }
       if (letters?.items.length) cards.push(`<button type="button" class="bag-keepsake" data-mail data-focus="mail"><img src="${envelopeUrl}" alt=""><span>晚安来信</span><small class="bag-mail-count">${letters.items.length} 封 · ${letters.unreadIds?.length ?? 0} 未读</small></button>`);
       if (found.length) cards.push(`<button type="button" class="bag-keepsake" data-flower-book data-count="${found.length}" data-focus="flower-book"><span class="bag-flower-cover" aria-hidden="true"><i></i></span><span>七色花谱</span><small class="bag-mail-count">${found.length} / ${rainbowFlowers.length}</small></button>`);
       if (this.earned.flowerMap) cards.push(`<button type="button" class="bag-keepsake" data-flower-map data-focus="flower-map">${xiaoyeMapCover()}<span>小叶子的手绘地图</span></button>`);
@@ -683,6 +701,8 @@ export class Inventory {
     this.clearJournalHint();
     const badges = this.keepsakeDetail === "badges";
     this.root.toggleAttribute("data-badges-open", badges);
+    const flowerBookOpen = this.keepsakeDetail === "flower-book" && this.collectedFlowers().length > 0;
+    this.root.toggleAttribute("data-flower-book-open", flowerBookOpen);
     if (badges) {
       if (!this.root.contains(this.achievementBook.element)) {
         this.root.replaceChildren(this.achievementBook.element);
@@ -707,7 +727,7 @@ export class Inventory {
     `).join("");
     const sideSlots = (slots: readonly EquipSlot[], side: string) => `
       <div class="bag-slots ${side}">${slots.map(slot => this.slotButton(slot, side)).join("")}</div>`;
-    this.root.innerHTML = `
+    this.root.innerHTML = flowerBookOpen ? renderFlowerBook(this.collectedFlowers(), this.specimenId) : `
       <header class="bag-heading">
         <h3>芙芙的背包</h3>
         <button type="button" class="bag-close" data-focus="close" aria-label="收起背包" title="收起背包（B / Esc）">×</button>
@@ -733,7 +753,8 @@ export class Inventory {
     this.clearJournalHint = bindJournalScrollHint(this.root);
     if (focused) {
       const target = focusKey ? this.root.querySelector<HTMLElement>(`[data-focus="${focusKey}"]:not(:disabled)`) : null;
-      const fallback = mapOpen ? this.root.querySelector<HTMLElement>(".xiaoye-map-paper")
+      const fallback = flowerBookOpen ? this.root.querySelector<HTMLElement>("[data-specimen][aria-pressed=true]")
+        : mapOpen ? this.root.querySelector<HTMLElement>(".xiaoye-map-paper")
         : this.townPage ? this.root.querySelector<HTMLElement>(".bag-town-paper")
         : notebook ? this.root.querySelector<HTMLElement>(".ruin-journal-paper")
         : focusKey === "prev" || focusKey === "next"

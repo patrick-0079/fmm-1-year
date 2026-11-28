@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
+import { lightEnergyAt, lightExposure } from "../src/light-falloff.ts";
 import silhouettes from "../doc/artwork/town-interiors/masks/props.json" with { type: "json" };
 import windows from "../doc/artwork/town-interiors/masks/windows.json" with { type: "json" };
 
@@ -57,17 +58,17 @@ async function sky(rgb, alpha, rect, phase) {
 
 // Logical map coordinates. Each pool falls from a visible fixture onto its own work surface.
 const roomLamps = {
-  florist: [{ x: 190, y: 72, rx: 79, ry: 69, glass: "sconce", trim: "#536a53" }],
-  baker: [{ x: 76, y: 122, rx: 85, ry: 54, glass: "embers" }],
-  maker: [{ x: 320, y: 166, rx: 82, ry: 52, glass: "task" }],
-  post: [{ x: 163, y: 73, rx: 82, ry: 65, glass: "sconce", trim: "#876247" }],
-  books: [{ x: 378, y: 76, rx: 86, ry: 65, glass: "sconce", trim: "#716448" }],
-  radio: [{ x: 70, y: 122, rx: 77, ry: 53, glass: "shade" }],
+  florist: [{ x: 190, y: 72, rx: 142, ry: 123, glass: "sconce", trim: "#536a53" }],
+  baker: [{ x: 76, y: 122, rx: 155, ry: 99, glass: "embers" }],
+  maker: [{ x: 320, y: 166, rx: 146, ry: 94, glass: "task" }],
+  post: [{ x: 163, y: 73, rx: 144, ry: 117, glass: "sconce", trim: "#876247" }],
+  books: [{ x: 378, y: 76, rx: 154, ry: 119, glass: "sconce", trim: "#716448" }],
+  radio: [{ x: 70, y: 122, rx: 139, ry: 97, glass: "shade" }],
   hall: [
-    { x: 173, y: 66, rx: 55, ry: 57, glass: "lantern" },
-    { x: 380, y: 73, rx: 40, ry: 48, glass: "shade" },
-    { x: 399, y: 66, rx: 53, ry: 57, glass: "lantern" },
-    { x: 413, y: 74, rx: 40, ry: 48, glass: "shade" },
+    { x: 173, y: 66, rx: 100, ry: 102, glass: "lantern" },
+    { x: 380, y: 73, rx: 74, ry: 87, glass: "shade" },
+    { x: 399, y: 66, rx: 98, ry: 102, glass: "lantern" },
+    { x: 413, y: 74, rx: 74, ry: 87, glass: "shade" },
   ],
 };
 
@@ -90,21 +91,36 @@ const litGlass = {
   shade: '<ellipse rx="5" ry="1.7"/>',
   lantern: '<path d="M-2.9 -4H2.7L2 3.6H-2Z"/>',
 };
-function light(phase, place) {
+async function light(phase, place) {
   const settings = { dawn: ["#fff0bd", .13, "#bb8993", .11], day: ["#ffffff", 0, "#ffffff", 0],
     dusk: ["#c498ac", .15, "#736583", .27], night: ["#343d67", .53, "#252b51", .59] };
   const [a, ao, b, bo] = settings[phase];
   const power = phase === "night" ? 1 : phase === "dusk" ? .38 : 0;
-  const pools = roomLamps[place];
-  const falloff = '<radialGradient id="falloff"><stop stop-color="black" stop-opacity=".94"/><stop offset=".45" stop-color="black" stop-opacity=".54"/><stop offset="1" stop-color="black" stop-opacity="0"/></radialGradient>';
-  const glow = '<radialGradient id="glow"><stop stop-color="#ffedb2" stop-opacity=".53"/><stop offset=".32" stop-color="#ffd78b" stop-opacity=".24"/><stop offset="1" stop-color="#ffc478" stop-opacity="0"/></radialGradient>';
-  const ellipse = (l, fill, dy = 0, size = 1) => `<ellipse cx="${l.x}" cy="${l.y + dy}" rx="${l.rx * size}" ry="${l.ry * size}" fill="${fill}"/>`;
-  const mask = pools.map(l => ellipse(l, "url(#falloff)", 9)).join("");
-  const warmth = pools.map(l => ellipse(l, "url(#glow)", 9) + ellipse(l, "url(#glow)", 0, .29) +
-    `<g transform="translate(${l.x} ${l.y})" fill="#fff5c7">${litGlass[l.glass]}</g>`).join("");
-  return `<defs><linearGradient id="wash" x2=".75" y2="1"><stop stop-color="${a}" stop-opacity="${ao}"/><stop offset="1" stop-color="${b}" stop-opacity="${bo}"/></linearGradient>${falloff}${glow}
-    <mask id="lit"><rect width="600" height="400" fill="white"/><g opacity="${power}">${mask}</g></mask></defs>
-    <rect width="600" height="400" fill="url(#wash)" mask="url(#lit)"/><g opacity="${power}">${warmth}</g>`;
+  const wash = svg(`<defs><linearGradient id="wash" x2=".75" y2="1"><stop stop-color="${a}" stop-opacity="${ao}"/><stop offset="1" stop-color="${b}" stop-opacity="${bo}"/></linearGradient></defs>
+    <rect width="600" height="400" fill="url(#wash)"/>`, 1);
+  if (!power) return wash;
+
+  const lamps = roomLamps[place];
+  const {data, info} = await sharp(wash).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const warmth = [255, 210, 141];
+  for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+    let energy = 0;
+    for (const lamp of lamps) {
+      const dx = (x + .5 - lamp.x) / lamp.rx;
+      const dy = (y + .5 - lamp.y) / (y < lamp.y ? lamp.ry * .75 : lamp.ry);
+      energy += lightEnergyAt(dx * dx + dy * dy);
+    }
+    if (!energy) continue;
+    const exposure = power * lightExposure(energy);
+    // Place one warm spill over the remaining cool shade; the glass core is drawn separately.
+    const i = 4 * (y * info.width + x), warmAlpha = .47 * exposure;
+    const shade = data[i + 3] / 255 * (1 - exposure) * (1 - warmAlpha);
+    const alpha = warmAlpha + shade;
+    for (let ch = 0; ch < 3; ch++) data[i + ch] = Math.round((warmth[ch] * warmAlpha + data[i + ch] * shade) / alpha);
+    data[i + 3] = Math.round(alpha * 255);
+  }
+  const glass = lamps.map(l => `<g transform="translate(${l.x} ${l.y})" fill="#fff5c7">${litGlass[l.glass]}</g>`).join("");
+  return sharp(data, {raw:info}).composite([{input:svg(`<g opacity="${power}">${glass}</g>`, 1)}]).png().toBuffer();
 }
 
 async function compile(place) {
@@ -171,7 +187,7 @@ async function compile(place) {
   if (place === "books") frames.blind = { lowered: {}, raised: {} };
   for (const phase of phases) {
     frames.backgrounds[phase] = backdrop;
-    frames.lights[phase] = await trimmed(svg(light(phase, place), 1), 1);
+    frames.lights[phase] = await trimmed(await light(phase, place), 1);
     const exterior = await sky(glassRGB, glassAlpha, glass, phase);
     frames.skies[phase] = await register(exterior, left / 2, top / 2);
     if (frames.blind) {

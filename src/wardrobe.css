@@ -299,7 +299,7 @@
   min-height: 0;
   max-height: 80%;
   object-fit: contain;
-  image-rendering: pixelated;
+  image-rendering: auto;
   pointer-events: none;
 }
 .bag-turns, .bag-pages {
@@ -521,32 +521,6 @@
   width: 76%;
   aspect-ratio: 1;
   background: url("./assets/rainbow-flowers-v15.webp") 0 0 / 400% 200% no-repeat;
-}
-.bag-flowers header { color: #68513e; }
-.bag-flowers small { margin-left: .35em; font-variant-numeric: tabular-nums; }
-.bag-flowers ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(122px, 100%), 1fr));
-  gap: 4px;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-.bag-flowers li {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 4px;
-  border-bottom: 1px solid #d7c6a1;
-  color: #544738;
-  font-size: clamp(10px, 1.5cqw, 13px);
-}
-.bag-flowers i {
-  flex: none;
-  width: clamp(23px, 4.3cqw, 36px);
-  aspect-ratio: 1;
-  background: url("./assets/rainbow-flowers-v15.webp") no-repeat;
-  background-size: 400% 200%;
 }
 .bag-keepsake {
   display: flex;

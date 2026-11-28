@@ -44,7 +44,9 @@
 .star-bottle-detail[data-selected="true"][data-has-message="false"] { justify-content:center; text-align:center; background:transparent; border-color:transparent; box-shadow:none; }
 .star-bottle-detail[data-selected="true"][data-has-message="false"] .star-bottle-name { margin:0; }
 .star-bottle-fireflies { position:absolute; inset:0; z-index:-1; pointer-events:none; }
-.star-bottle-fireflies i { position:absolute; width:2px; height:2px; background:#f7eab2; box-shadow:0 0 5px 2px #d9efab40; animation:bottle-firefly 7s ease-in-out infinite; animation-delay:var(--fly-delay); }
+.star-bottle-fireflies i { position:absolute; width:9px; aspect-ratio:1; background:radial-gradient(circle, #fff9c8 0%, #fff2b4b8 24%, #ffeba144 52%, #ffeba100 72%); animation:bottle-firefly 7s ease-in-out infinite; animation-delay:var(--fly-delay); }
+.star-bottle-fireflies i:nth-child(3n+1) { width:6px; }
+.star-bottle-fireflies i:nth-child(3n+2) { width:13px; }
 .star-bottle-page[data-compact="true"] { padding:4px; font-size:14px; line-height:1.65; }
 .star-bottle-page[data-compact="true"]>header { position:absolute; inset:4px 4px auto; height:44px; pointer-events:none; }
 .star-bottle-page[data-compact="true"]>header button { pointer-events:auto; }

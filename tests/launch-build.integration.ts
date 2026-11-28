@@ -137,6 +137,7 @@ test("switching full → invitation → full cleans the deployed directory", asy
       pack.entries.some(([file]) => file === asset![0])).map((pack: {group:string}) => pack.group);
     assert.deepEqual(groups, ["meadow"], sheet);
   }
+  assert.deepEqual(entries.find(([file]) => file.startsWith("assets/rainbow-flowers-v15-"))?.[2], ["*"]);
   for (const prefix of ["apple-tree", "garden-bench"])
     assert.deepEqual(entries.find(([file]) => file.startsWith("assets/" + prefix + "-"))?.[2], ["challenge"]);
   const npcScenes = entries.find(([file]) => file.startsWith("assets/town-npcs-"))?.[2];

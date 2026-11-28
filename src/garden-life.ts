@@ -261,25 +261,25 @@ export class Companion {
     const id=this.world.equipment.pet;
     if(id!=="petBunny" && id!=="petCat"){ this.id=null; this.welcome=null; return; }
     if(this.scene!==this.world.scene || this.id!==id) {
-      this.scene=this.world.scene; this.id=id; this.motion.join(this.world.player,this.world.config);
+      this.scene=this.world.scene; this.id=id; this.motion.join(this.world.player,this.world.config,this.world.facing);
       this.gait.reset();
       if(id==="petCat" && !sceneArt.peachWalk.naturalWidth) void prepareProp("peachWalk").catch(()=>{});
     }
     const before=this.motion.position;
+    const active = !this.world.paused && !this.world.suspended && !this.world.busy && !this.world.restState;
     if (this.welcome && (id!=="petCat" || this.scene!=="garden")) this.welcome=null;
-    if (this.welcome) {
+    if (this.welcome && active && dt > 0) {
       const greeting=this.welcome; greeting.age+=dt;
       const t=Math.min(1,greeting.age/1.25), p=this.world.player, angle=t*Math.PI*1.65;
       const next={x:greeting.from.x*(1-t)+(p.x+Math.cos(angle)*9)*t,
         y:greeting.from.y*(1-t)+(p.y+Math.sin(angle)*5+3)*t};
       if(canTravelBetween(this.motion.position,next,this.world.config)) {
-        this.motion.reset(next);
+        this.motion.reset(next, p);
         this.motion.mirrored=p.x>next.x;
       }
       if(t===1)this.welcome=null;
-    } else {
-      this.motion.update(this.world.player,this.world.config,dt,
-        !this.world.paused && !this.world.suspended && !this.world.busy && !this.world.restState);
+    } else if (!this.welcome) {
+      this.motion.update(this.world.player,this.world.config,dt,active,this.world.facing);
     }
     if(id==="petCat")this.gait.move(before,this.motion.position);
   }

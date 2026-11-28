@@ -11,8 +11,9 @@ export interface LetterList {
   subscribe?: (listener: (items: readonly Memory[], unreadIds: readonly string[]) => void) => () => void;
 }
 
+const pressedLeaves = `<span class="mail-pressed-leaves" aria-hidden="true"><i></i></span>`;
 const envelopeArt = `<span class="mail-envelope-art" aria-hidden="true"><span class="mail-envelope-object">
-  <i class="mail-paper"></i><i class="mail-pocket"></i><i class="mail-flap"><span class="mail-corner-motif"></span></i><i class="mail-seal"></i>
+  <i class="mail-paper">${pressedLeaves}</i><i class="mail-pocket"></i><i class="mail-flap"><span class="mail-corner-motif"></span></i><i class="mail-seal"></i>
 </span></span>`;
 
 /** The ink stays on the paper it was printed on as the flap turns or the sheet slides out. */
@@ -58,6 +59,7 @@ export function renderGameMailDesk(
     </section>
     <div hidden class="mail-flight" aria-hidden="true">${envelopeArt}</div>
     <article class="mail-sheet" hidden>
+      ${pressedLeaves}
       <div class="mail-sheet-heading"><div class="mail-sheet-caption"><h4></h4><p class="mail-signature"></p></div></div>
       <div tabindex="0" class="memory-detail" role="region" aria-label="信件正文"><p class="letter-text"></p></div>
     </article>`;

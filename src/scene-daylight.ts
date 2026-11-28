@@ -1,3 +1,4 @@
+import { applyFixtureLighting, drawLightTransition } from "./light-field.ts";
 import type { Phase } from "./day.ts";
 import type { DaylightMix } from "./daylight-mix.ts";
 import { sceneLights } from "./lights.ts";
@@ -61,18 +62,7 @@ function grade(scene: Scene, phase: Phase) {
   c.fillStyle = field;
   c.fillRect(0, 0, w, h);
 
-  if (lamps > 0) {
-    for (const light of sceneLights[scene]) {
-      c.globalCompositeOperation = "destination-out";
-      c.globalAlpha = lamps;
-      radial(c, light.x, light.y, light.radius, "#000000ef", "#0000009b", "#00000000");
-      // Glass supplies its own sky color once the surrounding room shade has been cut away.
-      if (light.window) continue;
-      c.globalCompositeOperation = "source-over";
-      c.globalAlpha = lamps * .57;
-      radial(c, light.x, light.y, light.radius * .78, "#ffe6aab5", "#ffbb6b43", "#ffc07900");
-    }
-  }
+  applyFixtureLighting(c, w, h, sceneLights[scene], lamps);
   grades.set(key, sheet);
   return sheet;
 }
@@ -83,13 +73,7 @@ export function drawSceneDaylight(c: CanvasRenderingContext2D, scene: Scene, lig
   const w = first.width * 2, h = first.height * 2;
   c.save();
   c.imageSmoothingEnabled = true;
-  const opacity = c.globalAlpha;
-  c.globalAlpha = opacity * (1 - light.mix);
-  c.drawImage(first, 0, 0, w, h);
-  if (light.mix > 0 && light.to !== light.from) {
-    c.globalAlpha = opacity * light.mix;
-    c.drawImage(grade(scene, light.to), 0, 0, w, h);
-  }
+  drawLightTransition(c, first, light.mix > 0 ? grade(scene, light.to) : first, light.mix, w, h);
   c.restore();
 }
 

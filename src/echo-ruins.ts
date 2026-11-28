@@ -11,9 +11,11 @@ import type { Hotspot } from "./maps";
 import type { World, DepthLayer } from "./world";
 import type { GameId } from "./arcade-engines";
 import { drawFlexibleCover } from "./scenery-wind";
+import { bakeLightField, type FieldLight } from "./light-field";
 
 const symbols: Record<Echo, PixelMotif> = {leaf:"sprout", bell:"bell", star:"star"};
 const trials = arcadesIn("ruins");
+const altarNotes = melody.map((note,i)=>({note,x:echoAltar.x+(i-1)*23,y:echoAltar.y-30-(i===1?3:0)}));
 const masonry = ruinsForeground.map(({ y: depth, points }) => ({ ...mapFragment(points), depth }));
 const options: Echo[] = ["star","leaf","bell"];
 const letter = "旧收音机亮起了第 365 盏灯。「芙芙，这一晚，换我们陪你把晚安说完。」";
@@ -65,12 +67,17 @@ export class EchoRuins {
   private time = 0;
   private broadcastAt = -10;
   private nextDripAfter = 0;
+  private lightField?: { progress: string; image: HTMLCanvasElement };
   constructor(private world: World, private activities: Activities,
     private memory: () => EchoMemory, private save: () => void) {
-    const available = world.available, depth = world.getDepthLayers, tick = world.onTick;
+    const available = world.available, depth = world.getDepthLayers, tick = world.onTick, lighting = world.onLighting;
     world.available = spot => available(spot) && (spot.id !== echoPool.id || this.solved);
     world.getDepthLayers = () => [...depth(), ...this.layers()];
     world.onTick = (dt,t) => { tick(dt,t); this.time=t; };
+    world.onLighting = c => {
+      lighting(c);
+      if (world.scene === "ruins") this.drawLights(c);
+    };
   }
   private get solved() { return this.memory().played === melody.length; }
   clearEffect() { this.broadcastAt = -10; this.nextDripAfter = 0; }
@@ -131,19 +138,16 @@ export class EchoRuins {
       }}];
     }
     if (this.world.scene !== "ruins") return [];
-    const state=this.memory();
     return [
       ...visibleMapCovers(this.world, masonry),
       ...trials.map(([id, game]) => ({y:game.y, draw:(c:CanvasRenderingContext2D)=>{
         const note=trialEcho[id as keyof typeof trialEcho];
-        this.carving(c,game.x,game.y,note,state.found.includes(note));
+        this.carving(c,game.x,game.y,note);
         this.label(c,game.x,game.y+6,game.short);
       }})),
       {y:0,draw:c=>{
-        for(const [index,note] of melody.entries()) {
-          const x=echoAltar.x+(index-1)*23, y=echoAltar.y-30+(index===1 ? -3 : 0);
+        for(const {note,x,y} of altarNotes) {
           panel(c,x-7,y-7,14,14,"#465c59","#374a4a","#acac87");
-          if (state.played>index) this.glow(c,x,y,17,echoes[note].color);
           motif(c,symbols[note],x,y,10);
         }
         this.label(c,echoAltar.x,echoAltar.y-49,"回声祭坛");
@@ -163,15 +167,30 @@ export class EchoRuins {
       }},
     ];
   }
-  private glow(c:CanvasRenderingContext2D,x:number,y:number,r:number,color:string) {
-    const gradient=c.createRadialGradient(x,y,0,x,y,r);
-    gradient.addColorStop(0,color+"a0");gradient.addColorStop(1,color+"00");
-    c.fillStyle=gradient;c.fillRect(x-r,y-r,r*2,r*2);
+  private drawLights(c:CanvasRenderingContext2D) {
+    const {found,played}=this.memory();
+    if (!found.length) return;
+    const progress=found.join(",")+":"+played, {width,height}=this.world.config;
+    if (progress !== this.lightField?.progress) {
+      const lights:FieldLight[]=trials.flatMap(([id,game])=>{
+        const note=trialEcho[id as keyof typeof trialEcho];
+        return found.includes(note) ? [{x:game.x,y:game.y-15,radius:44,color:echoes[note].color}] : [];
+      });
+      for (const {note,x,y} of altarNotes.slice(0,played))
+        lights.push({x,y,radius:41,color:echoes[note].color});
+      if (this.solved) lights.push({x:echoPool.x,y:echoPool.y-9,radius:55,color:"#a1eadb"});
+      this.lightField={progress,image:bakeLightField(width,height,lights).glow};
+    }
+    c.save();
+    c.imageSmoothingEnabled=true;
+    c.globalCompositeOperation="screen";
+    c.globalAlpha=.77;
+    c.drawImage(this.lightField.image,0,0,width,height);
+    c.restore();
   }
-  private carving(c:CanvasRenderingContext2D,x:number,y:number,note:Echo,lit:boolean) {
+  private carving(c:CanvasRenderingContext2D,x:number,y:number,note:Echo) {
     panel(c,x-12,y-5,24,9,"#566965","#354843","#a6aca0");
     panel(c,x-9,y-23,18,21,"#344d50","#203d42","#8d9e88");
-    if(lit) this.glow(c,x,y-15,18,echoes[note].color);
     motif(c,symbols[note],x,y-13,12);
   }
   private label(c:CanvasRenderingContext2D,x:number,y:number,text:string) {
@@ -182,7 +201,6 @@ export class EchoRuins {
   }
   private receiver(c:CanvasRenderingContext2D) {
     const {x,y}=echoPool, age=this.time-this.broadcastAt;
-    this.glow(c,x,y-9,24,"#a1eadb");
     c.save();c.translate(x,y);
     c.strokeStyle="#e3cda1";c.lineWidth=1.5;
     c.beginPath();c.moveTo(-2,-18);c.lineTo(-6,-23);c.moveTo(2,-18);c.lineTo(6,-23);c.stroke();

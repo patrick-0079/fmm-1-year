@@ -28,16 +28,6 @@ function paint(c: CanvasRenderingContext2D, image: HTMLImageElement, [x, y, w, h
   c.restore();
 }
 
-function blended(c: CanvasRenderingContext2D, image: HTMLImageElement, frames: Record<Phase, Frame>, phase: Phase, scale: number, mix?: DaylightMix) {
-  c.save();
-  c.globalAlpha *= 1 - (mix?.mix ?? 0);
-  paint(c, image, frames[mix?.from ?? phase], scale);
-  c.restore();
-  if (mix && mix.mix > 0) {
-    c.save(); c.globalAlpha *= mix.mix; paint(c, image, frames[mix.to], scale); c.restore();
-  }
-}
-
 // Paint the top-hung sash inside the third greenhouse pane. Both hinges stay
 // on its existing header while the bottom rail swings out towards the street.
 function paintOpenVent(c: CanvasRenderingContext2D, image: HTMLImageElement, [sx, sy]: Frame) {
@@ -105,8 +95,31 @@ export function paintTownInterior(c: CanvasRenderingContext2D, image: HTMLImageE
   }
 }
 
+let lightBlend: CanvasRenderingContext2D | undefined;
 export function paintTownInteriorLight(c: CanvasRenderingContext2D, image: HTMLImageElement, scene: TownInteriorId, phase: Phase, mix?: DaylightMix) {
-  blended(c, image, townInteriors[scene].art.lights, phase, 1, mix);
+  const frames = townInteriors[scene].art.lights;
+  if (!mix || mix.from === mix.to || mix.mix === 0 || mix.mix === 1) {
+    paint(c, image, frames[mix?.mix === 1 ? mix.to : mix?.from ?? phase]);
+    return;
+  }
+  if (!lightBlend) {
+    const layer = document.createElement("canvas");
+    layer.width = 600; layer.height = 400;
+    lightBlend = layer.getContext("2d")!;
+  }
+  // Interpolate premultiplied colors and opacity on a clear layer. Applying the
+  // two translucent phases directly to the room would brighten shared shadows halfway through.
+  lightBlend.clearRect(0, 0, 600, 400);
+  lightBlend.globalCompositeOperation = "copy";
+  lightBlend.globalAlpha = 1 - mix.mix;
+  paint(lightBlend, image, frames[mix.from]);
+  lightBlend.globalCompositeOperation = "lighter";
+  lightBlend.globalAlpha = mix.mix;
+  paint(lightBlend, image, frames[mix.to]);
+  c.save();
+  c.imageSmoothingEnabled = true;
+  c.drawImage(lightBlend.canvas, 0, 0);
+  c.restore();
 }
 
 export function interiorFurniture(

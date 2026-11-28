@@ -3,6 +3,7 @@ import { actionOption } from "./dialogue-options";
 import type { World } from "./world";
 import type { Hotspot } from "./maps";
 import { sfx } from "./sound";
+import { drawLightHalo } from "./lights";
 import { reservedShortcut, readingTarget } from "./input";
 import cakeUrl from "./assets/anniversary-cake.webp";
 import { sceneImage } from "./texture-cache";
@@ -862,6 +863,7 @@ export class Activities {
     if (this.cakeImage.complete && this.cakeImage.naturalWidth)
       c.drawImage(this.cakeImage, 267, 177, 66, 62);
     if (this.cakeStage === 0) {
+      drawLightHalo(c, 300.5, 185.5, 32 * (1 - this.blow * .7), "#ffd398");
       c.fillStyle = "#ffce6d";
       c.beginPath();
       c.ellipse(

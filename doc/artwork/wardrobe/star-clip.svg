@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="74" viewBox="0 0 96 74">
+  <title>蜜金主星与丁香小星发夹</title>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 64 Q5 63 6 58 Q6.5 53 15 49 L72 21 Q78 18 81 24 Q84 29 76 33 L20 61 Z"
+          fill="#d79477" stroke="#814d57" stroke-width="3.5"/>
+    <path d="M15 56 L68 30" fill="none" stroke="#ffe1a2" stroke-width="3"/>
+    <path d="M17 49 L20 54 L25 55 L21 60 L20 66 L15 63 L10 64 L11 58 L8 54 L14 53 Z"
+          fill="#f2a7ac" stroke="#925d70" stroke-width="2.6"/>
+    <path d="M16 53 L17 57 L12 58" fill="#ffe7c9"/>
+    <path d="M42 10 Q43 7 45 10 L53 23 L69 22 Q73 22 71 25 L61 38 L66 53 Q67 57 63 56 L47 51 L34 61 Q31 63 31 59 L31 43 L18 34 Q15 32 19 30 L35 25 Z"
+          fill="#dfa054" stroke="#805269" stroke-width="6"/>
+    <path d="M42 10 Q43 7 45 10 L53 23 L69 22 Q73 22 71 25 L61 38 L66 53 Q67 57 63 56 L47 51 L34 61 Q31 63 31 59 L31 43 L18 34 Q15 32 19 30 L35 25 Z"
+          fill="#ffcf70" stroke="#fff0ad" stroke-width="2.6"/>
+    <path d="M44 14 L47 35 L23 32 L37 28 Z" fill="#ffec9c"/>
+    <path d="M47 35 L65 26 L57 38 L62 51 Z" fill="#e8a461"/>
+    <path d="M47 35 L47 47 L35 55 Z" fill="#efb465"/>
+    <path d="M42 21 L44 15 M26 32 L34 30" fill="none" stroke="#fffbdb" stroke-width="2.6"/>
+    <path d="M77 3 L82 11 L91 11 L85 18 L87 27 L78 23 L70 27 L71 18 L65 12 L74 11 Z"
+          fill="#c5b7e7" stroke="#725a83" stroke-width="3.4"/>
+    <path d="M77 7 L79 16 L70 13 L75 13 Z" fill="#f2e4fa"/>
+    <path d="M79 16 L87 13 L82 18 L83 23 Z" fill="#a496cb"/>
+  </g>
+</svg>

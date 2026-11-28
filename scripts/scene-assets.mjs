@@ -9,7 +9,7 @@ const groups = [
   [["garden", "town"], "party-props-v11 festival-balloons-map"],
   [["garden"], "anniversary-garden-tree-free apple-basket garden-balloon-guest garden-guest-routines qingtang-picnic xiaoye-plush xiaoye-embrace-v55 suyan"],
   [["garden", "challenge"], "garden-creek-props orchard-v16 morning-dew-flower"],
-  [["garden", "challenge", "town"], "anniversary-visitors rainbow-flowers-v15"],
+  [["garden", "challenge", "town"], "anniversary-visitors"],
   [["challenge"], "courage-garden courage-path-props-v35 courage-tall-flowers gardener-tending gardener-hat garden-bench apple-tree courage-tree-oak courage-tree-birch courage-tree-crabapple"],
   [["challenge", "ruins"], "elder-residents"],
   [["town"], "anniversary-town-v13 anniversary-town-hd-v13 town-quarry town-guests town-playground-animation town-pond-water arcade-blocks-v14 arcade-hop-v14 arcade-flight-v14 arcade-link-v14 arcade-postcard-v14"],
@@ -23,7 +23,7 @@ const groups = [
   [["meadow"], "night-meadow-v16 meadow-life-v16 meadow-campfire-frames patrick-camp meadow-jelly-bells star-bottle-closeup"],
   [["meadow"], "meadow-camp-encounter-visitors meadow-camp-fantasy meadow-camp-star-fawn meadow-camp-expressions meadow-camp-heads"],
   [["*"], "fufu-footwear fufu-garments wardrobe-icons worn-jewelry qingya-bouquet stationery-sealed stationery-desk astrolabe-relics peach-walk"],
-  [["*"], "stationery-album achievement-letter-seals"],
+  [["*"], "stationery-album achievement-letter-seals rainbow-flowers-v15"],
 ];
 const byName = new Map(groups.flatMap(([scenes, names]) => names.split(" ").map(name => [name, scenes])));
 

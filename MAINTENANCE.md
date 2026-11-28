@@ -37,7 +37,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 | 小镇室内 | [七张室内原画](doc/artwork/town-interiors/daylight-concepts/README.md) 使用 1200 × 800 像素。[设计稿](doc/artwork/ARTWORK-town-interiors.md) 和相邻 SVG 记录对白、门槛与占地。[遮挡蒙版](doc/artwork/town-interiors/masks) 按原画像素保存。每家店的灰度 PNG 按 `props.json` 的顺序自上而下排放，每项记录名称、原画左上角和宽高。玻璃单独收在 `windows.png`，`windows.json` 的最后一项是该店在蒙版中的起始行。运行 `node scripts/build-town-interiors.mjs` 重建地图图集和坐标。工作台画具在 `src/assets/town-interiors/workbench.webp`，取图范围在 `src/town-workbench-frames.json`。成品、领取回执、背包和展柜共用 `keepsakes.webp` 与 `src/town-keepsake-frames.json`，后者保存三倍图的取图范围及相对工作台中心的逻辑偏移。用 `node scripts/verify-town-interiors.mjs 390` 实跑触屏手作、碰撞与领取流程，传入 1366 可跑桌面鼠标，第二个参数可指定截图目录。 |
 | 庭院来宾与动物 | `src/garden-guests.ts`；对话与跟随逻辑在 `src/garden-life.ts` |
 | 小叶子大猫玩偶 | `src/xiaoye-data.ts` 维护站位和取消规则；`src/xiaoye-embrace.ts` 管理 4.8 秒动作节奏，`src/xiaoye.ts` 绘制分层拥抱、临时人物朝向与提灯；见 [v55 拥抱动画](doc/artwork/ARTWORK-v55.md) |
-| 宠物安全足迹 | `src/companion-motion.ts`；启用与换图先找侧旁可达落点，跟随保持 30px 间距，太近时沿当前侧退让；暂停、睡觉与小游戏期间停止更新 |
+| 宠物安全足迹 | `src/companion-motion.ts`；启用与换图按芙芙朝向寻找身后的可达落点，行走时沿她的足迹保持约 30px 间距，掉头相遇时从可通行的一侧绕开；暂停、睡觉与小游戏期间停止更新 |
 | 游乐设施、星屑、花环和窗景 | `src/scene-art.ts` 按地图加载图集，`src/town-attraction-art.ts` 绘制小镇设施与示意动作 |
 | 装备定义、部位、获取说明 | `src/items.ts`；图标在 `src/item-art.ts`，佩戴定位在 `src/equipment.ts`，人物绘制在 `src/avatar.ts` |
 | 地图互动提示 | `src/interaction-cues.ts` 配置动作、类别、本体锚点与避让范围；`interaction-glints.ts` 绘制细微反光；`interaction-prompt.ts` 与对应样式/布局模块负责物件旁的清晰按钮 |
@@ -83,7 +83,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 邮局路线的回归在 `tests/post-streets.test.ts`。从主街转入麦田边的下路，上阶与红笺交谈，再从原路走回。另走一次花盆北侧的上路，并尝试从两条路之间穿过花坛，核对石柱、花盆、栏杆和路灯的位置。修改镇民动作时同步核对 `src/town-resident-map.ts` 的实时脚底与互动点。勇气花园的花藤与苔石在 `src/trap-art.ts` 定义接地轮廓，`src/garden-hazards.ts` 绘制贴地道具、薄雾与卷叶。素材重建和辨识度要求见 [v35 美术说明](doc/artwork/ARTWORK-v35.md)。
 
-两花园的萤火彩蛋和花海共用 `src/firefly-art.ts` 的细翅、腹光与漂浮函数，各只萤火虫独立明灭。`Nature` 与 `NightMeadow` 在减少动态效果时传入固定时间，仍绘制可见的静态虫群。不要恢复旧版在所有地图（包括白天和室内）漂浮的方块粒子。
+两座花园的萤火彩蛋、花海和小镇夜景共用 `src/firefly-art.ts` 的淡黄色渐变光点。每个光点有独立的大小、亮度和漂浮轨迹，开启「减少动态效果」时使用静止光点。
 
 周年花园南门西侧的路灯与石柱在 `src/garden-gate-lamp.ts` 描边，从现有 1536×1024 底图取样后映射到 900×600 地图。灯身、两侧提环和石柱分别取轮廓，提环空隙保留后面的树；深度以石柱底部为准，与树和人物一起排序。特别检查灯柄两侧和石帽右侧，不要带入底图草地。更换底图时同步核对轮廓，不要用矩形补片覆盖树，也不要把整座门放到人物上层。
 
@@ -149,7 +149,7 @@ Workers 与 Pages 的具体填写值、预览构建、Access、令牌和变量�
 
 开发页 `/tests/exploration-fixture.html` 使用独立的临时存档。「验收游戏内衣橱、装备预览与分页」可以在电脑和手机宽度运行，覆盖 15 格与 8 格分页、四向预览、装备与伙伴、洋桔梗、画幅和页面位置。「测量实际琴声与示范」连接真实媒体输出，测量四根弦及示范轨的播放位置和峰值。「验收月兔台、金盏菊与清档」从南侧主街走进摊位，再检查清档取消、确认、声音偏好及开始页。「验收周年演奏、调试与背包」检查错音、示范、鼠标与键盘各自弹完整首曲、调试隔离、游戏内背包的位置、贝斯开合前后的画布尺寸与镜头、打开小游戏不滚动，并生成小镇四个时段的对照图。自然时钟在四个时段边界前后各约十秒过渡。
 
-`src/daylight-mix.ts` 为四张地图计算光照过渡，灯的位置在 `src/lights.ts`。小镇使用 `src/town-light.ts`，小屋和两座花园使用 `src/scene-daylight.ts` 中各自的光色。窗景、地板投光和溪流反光跟随同一个时段过渡值。花海和遗迹使用自己的照明。「运行完整验收」检查开包移动、床边安全存档、采集、七色传送阵往返、营火小坐、拾星与重读，以及移动后的自动保存。「刷新并验证存档」从开始页继续到上次在花海站立的位置，再收齐剩余落星并核对星光瓶。「预览夜间营地」使用同一套七色花互动进入花海。
+`src/daylight-mix.ts` 为四张地图计算光照过渡，灯的位置在 `src/lights.ts`。小镇使用 `src/town-light.ts`，小屋和两座花园使用 `src/scene-daylight.ts` 中各自的光色。窗景、地板投光和溪流反光跟随同一个时段过渡值。花海和遗迹按拾星及机关进度更新灯光。地图固定灯使用 `src/light-field.ts` 合并光照，再调节底图的亮度和颜色。七间店铺在烘焙夜间贴图时沿用 `src/light-falloff.ts` 的距离衰减与重叠规则。「运行完整验收」检查开包移动、床边安全存档、采集、七色传送阵往返、营火小坐、拾星与重读，以及移动后的自动保存。「刷新并验证存档」从开始页继续到上次在花海站立的位置，再收齐剩余落星并核对星光瓶。「预览夜间营地」使用同一套七色花互动进入花海。
 
 周年花园的实机底图为 `src/assets/anniversary-garden-tree-free.webp`。外围树木改为低花境，灯串系在木柱上，图中主路、花拱和放映区继续使用原坐标。勇气花园的高花丛通过 `src/courage-flowerbeds.ts` 定位，以根部阻挡脚步。透明图集由 `src/courage-flower-art.ts` 按根部深度绘制。
 
