@@ -1,4 +1,4 @@
-import { lightEnergyAt, lightExposure } from "./light-falloff.ts";
+import { lightEnergyAt, lightExposure, outdoorLightReach } from "./light-falloff.ts";
 import type { BaseSceneId } from "./maps";
 import { townGates, southStreetLamp } from "./gate-layout.ts";
 import { blockBoard, flightRings, rabbitPlatforms, wishPairs } from "./town-attraction-layout.ts";
@@ -110,4 +110,8 @@ for (const g of townGates) {
   if (g.kind==="wicket")
     sceneLights[g.scene].push(g.scene==="town" ? warm(southStreetLamp.x,southStreetLamp.lightY,40) : warm(515,515,32));
   if (g.kind==="bridge") sceneLights.garden.push(warm(795,39,35),warm(869,49,32));
+}
+// Include the gate lamps in the same outdoor falloff as the paths they illuminate.
+for (const scene of ["garden", "challenge", "town"] as const) {
+  for (const lamp of sceneLights[scene]) lamp.radius *= outdoorLightReach;
 }

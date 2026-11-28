@@ -1,3 +1,6 @@
+/** Radius multiplier for light cast on open ground. */
+export const outdoorLightReach = 1.3;
+
 /** Squared optical depth. Both the slope and curvature go to zero at the rim. */
 export function lightEnergyAt(unitDistanceSquared: number) {
   if (unitDistanceSquared >= 1) return 0;
