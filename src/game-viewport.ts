@@ -23,8 +23,7 @@ export function fitGameViewport(game: HTMLElement) {
   function measure() {
     game.style.setProperty("--bar-height", bar.offsetHeight + "px");
     if (getComputedStyle(game).getPropertyValue("--side-controls").trim() === "1") return;
-    // The badge tab can grow independently of the map. Reserve the normal map controls
-    // even when the destination list is collapsed or wraps differently after rotation.
+    // Reserve the map controls even when destinations wrap differently after rotation.
     const mapMenuHeight = nav.getBoundingClientRect().bottom - menu.getBoundingClientRect().top + menu.offsetHeight - menu.clientHeight;
     game.style.setProperty("--nav-height", Math.ceil(mapMenuHeight) + "px");
     // The arcade and cinema temporarily hide the D-pad. Keep the map scale stable.
@@ -46,7 +45,7 @@ export function fitGameViewport(game: HTMLElement) {
   function alignToolbar() {
     const visible = window.visualViewport;
     if ((visible && visible.scale !== 1) || document.fullscreenElement || document.querySelector("dialog[open]")) return;
-    if (document.activeElement?.closest("#badges-tab, .achievement-book")) return;
+    if (document.activeElement?.closest(".achievement-book")) return;
     const map = canvas.getBoundingClientRect();
     const overlap = Math.min(map.bottom, innerHeight) - Math.max(map.top, 0);
     if (overlap < Math.min(map.height, innerHeight) / 3) return;

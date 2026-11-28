@@ -1,3 +1,4 @@
+import { openBadgeBook, closeBadgeBook } from "./badge-book-controls.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -37,7 +38,7 @@ async function hidePetForControlChecks(page) {
 async function checkPlayViewport(page) {
   await page.waitForFunction(() => {
     const frame = document.querySelector("#world").getBoundingClientRect();
-    const controls = document.querySelectorAll(".window-bar, .window-bar button, .control-tabs button, #maps-panel:not([inert]) button, .dpad button, .touch-interact");
+    const controls = document.querySelectorAll(".window-bar, .window-bar button, #maps-panel button, .dpad button, .touch-interact");
     const fits = box => box.left >= -1 && box.right <= innerWidth + 1 && box.top >= -1 && box.bottom <= innerHeight + 1;
     const hittable = button => {
       const rect = button.getBoundingClientRect();
@@ -68,7 +69,7 @@ async function checkBadgeScroll(book) {
   await book.locator('[data-book-chapter="explore"]').click();
   const list = book.getByRole("region", { name: "探索与彩蛋" });
   assert.ok(await list.evaluate(list => {
-    const panel = list.closest('[role="tabpanel"]');
+    const panel = list.closest(".achievement-book");
     const heading = panel.querySelector("h2");
     const title = new Range();
     title.selectNodeContents(heading);
@@ -227,22 +228,17 @@ try {
   await waiting.context().close();
   console.log("全量包：插画载齐后启动预载，到点复用已缓存与在途资源包；插画慢加载时也能按时开门，旧邀请函自动更新");
 
-  const badges = game.getByRole("tab", { name: "徽章", exact: true });
-  const maps = game.getByRole("tab", { name: "地图", exact: true });
-  const book = game.getByRole("tabpanel", { name: "徽章", exact: true });
-  assert.equal(await maps.getAttribute("aria-selected"), "true");
-  assert.ok(await book.isHidden());
-  assert.equal(await game.getByRole("button", { name: /保存进度|周年徽章册/, includeHidden: true }).count(), 0);
+  assert.equal(await game.locator(".achievement-book").count(), 0);
   assert.match(await game.locator(".save-status").innerText(), /开始冒险后自动保存/);
-  await maps.press("End");
-  assert.ok(await badges.evaluate(tab => tab === document.activeElement));
-  assert.equal(await badges.getAttribute("aria-selected"), "true");
+  await hidePetForControlChecks(game);
+  await enter.click();
+  const book = await openBadgeBook(game);
   assert.ok(await book.isVisible());
   assert.equal(await book.locator(".achievement-count strong").innerText(), `0 / ${achievementDefinitions.length}`);
   assert.equal(await game.locator(":modal").count(), 0);
-  // Keep a stamp open while the journal moves between the rail and the bottom sheet.
+  // Keep the selected stamp and its keyboard focus while the game stage resizes.
   await book.locator('[data-book-pick="gifts"]').click();
-  for (const [width, height, side] of [[1920, 1080, true], [768, 1024, false], [390, 844, false], [1280, 820, true]]) {
+  for (const [width, height] of [[1920, 1080], [768, 1024], [390, 844], [1280, 820]]) {
     await game.setViewportSize({ width, height });
     const layout = await book.evaluate(panel => {
       const map = document.querySelector("#world").getBoundingClientRect();
@@ -253,24 +249,20 @@ try {
       const selected = grid.querySelector('[aria-expanded="true"]').getBoundingClientRect();
       const detail = grid.querySelector(".achievement-detail");
       return {
-        beside: book.left >= map.right - 1 && book.top < map.bottom,
-        below: book.top >= map.bottom - 1,
+        inside: book.left >= map.left - 1 && book.right <= map.right + 1 &&
+          book.top >= map.top - 1 && book.bottom <= map.bottom + 1,
         firstRow: firstRow.length,
         filled: Math.abs(firstRow.at(-1).right - grid.getBoundingClientRect().right) < 1,
         detailGap: detail.getBoundingClientRect().top - selected.bottom - parseFloat(getComputedStyle(grid).rowGap),
         focused: document.activeElement === detail,
       };
     });
-    assert.ok(side ? layout.beside : layout.below, `${width}px 徽章册位置不正确`);
+    assert.ok(layout.inside, `${width}px 徽章册位置不正确`);
     assert.ok(layout.filled && Math.abs(layout.detailGap) < 1 && layout.focused, `${width}px 展开的详情应紧跟完整的一行徽章`);
     if (width === 768) assert.ok(layout.firstRow >= 4, "平板下方的徽章应充分利用整行宽度");
   }
-  await checkBadgeScroll(book);
-  await badges.press("ArrowLeft");
-  assert.equal(await maps.getAttribute("aria-selected"), "true");
+  await closeBadgeBook(game);
   assert.ok(await book.isHidden());
-  await hidePetForControlChecks(game);
-  await enter.click();
   for (const [ms, label, phase, day] of [
     [999, "08:00", "day", 1], [1000, "08:01", "day", 1],
     [539999, "16:59", "day", 1], [540000, "17:00", "dusk", 1], [720000, "20:00", "night", 1],
@@ -298,9 +290,9 @@ try {
     } else if (width === 827) {
       assert.equal(await game.locator(".scene-nav .map-note:visible").count(), 0);
     } else if (width === 1920) {
-      await badges.click();
+      await openBadgeBook(game);
       assert.ok(await book.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
-      await maps.click();
+      await closeBadgeBook(game);
       await checkPlayViewport(game);
     }
   }
@@ -336,8 +328,7 @@ try {
     await rotated.locator(".bag-toggle").tap();
     await rotated.locator(".bag-close").tap();
     const frame = await rotated.locator("#world").boundingBox();
-    await rotated.getByRole("tab", { name: "徽章", exact: true }).tap();
-    const phoneBook = rotated.getByRole("tabpanel", { name: "徽章", exact: true });
+    const phoneBook = await openBadgeBook(rotated);
     assert.ok(await phoneBook.isVisible());
     assert.ok(await phoneBook.evaluate(panel => panel.clientHeight >= 100 && panel.scrollWidth <= panel.clientWidth + 1 &&
       panel.getBoundingClientRect().bottom <= innerHeight + 1));
@@ -347,10 +338,10 @@ try {
     await phoneBook.locator('[data-book-chapter="advanced"]').tap();
     await phoneBook.locator("[data-book-pick]").last().tap();
     assert.ok(await phoneBook.locator("#achievement-detail").evaluate(detail => {
-      const bounds = detail.getBoundingClientRect(), panel = detail.closest('[role="tabpanel"]').getBoundingClientRect();
+      const bounds = detail.getBoundingClientRect(), panel = detail.closest(".achievement-book").getBoundingClientRect();
       return bounds.top >= panel.top - 1 && bounds.top < panel.bottom && document.activeElement === detail;
     }));
-    await rotated.getByRole("tab", { name: "地图", exact: true }).tap();
+    await closeBadgeBook(rotated);
     await checkPlayViewport(rotated);
   }
   await rotated.locator('.scene-nav [data-scene="garden"]').tap();
@@ -370,24 +361,23 @@ try {
   console.log("24 分钟昼夜逐分钟显示，旧档迁移与刷新续时、花海和遗迹的独立光景通过");
   await phone.close();
   console.log("桌面缩放及手机横竖屏切换后，3:2 地图、声音、地图导航与操作键均在视口内，背包和切图可触摸");
-  const frameBeforeTabs = await game.locator("#world").boundingBox();
-  await badges.click();
-  const frameAfterTabs = await game.locator("#world").boundingBox();
-  assert.equal(frameAfterTabs.height, frameBeforeTabs.height);
-  assert.equal(frameAfterTabs.width, frameBeforeTabs.width);
+  const frameBeforeBook = await game.locator("#world").boundingBox();
+  await openBadgeBook(game);
+  const frameAfterBook = await game.locator("#world").boundingBox();
+  assert.equal(frameAfterBook.height, frameBeforeBook.height);
+  assert.equal(frameAfterBook.width, frameBeforeBook.width);
   assert.ok(await book.isVisible());
   assert.equal(await game.locator(":modal").count(), 0);
-  await game.locator(".bag-toggle").click();
-  assert.ok(await game.locator(".inventory-panel").isVisible());
-  await game.locator(".bag-close").click();
-  assert.ok(await book.isVisible());
-  await maps.click();
+  await game.keyboard.press("Escape");
+  assert.ok(await game.locator("[data-achievement-book]").evaluate(cover => cover === document.activeElement));
+  await game.keyboard.press("Escape");
+  assert.ok(await game.locator(".inventory-panel").isHidden());
   const helpButton = game.locator('.window-tools button[aria-controls="game-help"]');
   const help = game.getByRole("dialog", { name: "小冒险怎么玩" });
   await helpButton.click();
   assert.ok(await help.evaluate(dialog => dialog.matches(":modal")));
   assert.match(await help.innerText(), /WASD/);
-  assert.match(await help.innerText(), /花环/);
+  assert.doesNotMatch(await help.innerText(), /花环/);
   assert.equal(await game.locator(".game-viewport .desktop-instructions, .game-viewport .touch-hint").count(), 0);
   assert.equal(await help.getByRole("button").count(), 1);
   assert.equal(await helpButton.getAttribute("aria-expanded"), "true");

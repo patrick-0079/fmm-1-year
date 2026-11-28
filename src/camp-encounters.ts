@@ -15,17 +15,15 @@ export interface CampEncounter {
   elapsed: number;
 }
 
-const rollInterval = 7;
-const encounterChance = .47;
+const encounterChance = .79;
 
 export class CampEncounters {
   private seat: RestState | null = null;
   private event: CampEncounter | null = null;
   private previewing = false;
-  private delay = rollInterval;
+  private delay: number | null = null;
   private reserved = false;
-  private remaining: CampEncounterId[] = [];
-  private last?: CampEncounterId;
+  private weights = campEncounterIds.map(() => 1);
   private random: () => number;
 
   constructor(random: () => number = Math.random) {
@@ -38,25 +36,30 @@ export class CampEncounters {
     this.tick(0, seat, reservedForStory);
     this.event = { id, phase: "arrival", elapsed: 0 };
     this.previewing = true;
-    this.delay = rollInterval;
+    this.delay = null;
   }
 
   reset() {
     this.seat = null;
     this.event = null;
     this.previewing = false;
-    this.delay = rollInterval;
+    this.delay = null;
     this.reserved = false;
   }
 
   private drawVisitor(): CampEncounterId {
-    if (!this.remaining.length) this.remaining = [...campEncounterIds];
-    // Every visitor gets one turn per bag, and two bags cannot meet on a repeat.
-    const choices = this.remaining.filter(id => id !== this.last);
-    const id = choices[Math.floor(this.random() * choices.length)];
-    this.remaining.splice(this.remaining.indexOf(id), 1);
-    this.last = id;
-    return id;
+    const total = this.weights.reduce((sum, weight) => sum + weight, 0);
+    let ticket = this.random() * total;
+    let chosen = 0;
+    while (chosen < this.weights.length - 1 && ticket >= this.weights[chosen]) {
+      ticket -= this.weights[chosen];
+      chosen++;
+    }
+    // Share the chosen visitor's chance equally among everyone who missed.
+    // The total stays fixed, so each missed visitor's actual probability rises.
+    const share = this.weights[chosen] / (this.weights.length - 1);
+    this.weights = this.weights.map((weight, index) => index === chosen ? 0 : weight + share);
+    return campEncounterIds[chosen];
   }
 
   tick(seconds: number, seat: RestState | null, reservedForStory: boolean) {
@@ -71,9 +74,10 @@ export class CampEncounters {
     if (reservedForStory || wasReserved) return;
     while (seconds > 0) {
       if (!this.event) {
+        this.delay ??= 3 + 4 * this.random();
         if (seconds < this.delay) { this.delay -= seconds; return; }
         seconds -= this.delay;
-        this.delay = rollInterval;
+        this.delay = null;
         if (this.random() < encounterChance) {
           this.event = { id: this.drawVisitor(), phase: "arrival", elapsed: 0 };
           this.previewing = false;

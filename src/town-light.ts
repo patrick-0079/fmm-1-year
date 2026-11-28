@@ -1,11 +1,12 @@
 import type { Phase } from "./day.ts";
 import { sceneLights } from "./lights.ts";
 import { daylightMix } from "./daylight-mix.ts";
+import { drawFirefly, fireflyDrift } from "./firefly-art.ts";
 export { daylightMix as townLightMix } from "./daylight-mix.ts";
 const palettes: Record<Phase, [string, string, string, number]> = {
   dawn: ["#ffe3a286", "#ffd6b032", "#a1c8c039", 0.14],
   day: ["#fff8da0b", "#fff4c208", "#e6f6ff08", 0],
-  dusk: ["#e88a62a3", "#eb9a8055", "#a383bc70", 0.64],
+  dusk: ["#db99aa63", "#bd9bbe48", "#7e82b477", 0.38],
   night: ["#3a699d91", "#48568d89", "#67569092", 1],
 };
 const skies = new Map<Phase, HTMLCanvasElement>();
@@ -77,12 +78,11 @@ export function drawTownLight(
       [1056, 693],
       [1321, 814],
     ])
-      for (let i = 0; i < 4; i++) {
-        const x = bx + Math.sin(i * 2.5 + t * 0.21) * 22,
-          y = by + Math.cos(i * 1.6 + t * 0.29) * 8;
-        c.globalAlpha = night * (0.5 + 0.28 * Math.sin(i * 1.9 + t));
-        c.fillStyle = "#f8eda1";
-        c.fillRect(x, y, 2.5, 2);
+      for (let i = 0; i < 3; i++) {
+        const phase = bx / 35 + i * 2.7;
+        const drift = fireflyDrift(t, phase, 1.3);
+        c.globalAlpha = night;
+        drawFirefly(c, bx + (i - 1) * 16 + drift.x, by + Math.cos(phase) * 7 + drift.y, t, phase, .64, .86);
       }
   }
   c.restore();

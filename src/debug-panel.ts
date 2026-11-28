@@ -1,3 +1,4 @@
+import type { ForegroundPlayClock } from "./playtime";
 import type { World, SceneId } from "./world";
 import type { Inventory } from "./inventory";
 import type { Nature } from "./nature";
@@ -40,6 +41,7 @@ export function mountDebugPanel(
   bag: Inventory,
   nature: Nature,
   flowers: FlowerTrail,
+  activeClock: ForegroundPlayClock,
   go: Travel,
   toast: (s: string) => void,
   eraseProgress: () => Promise<boolean>,
@@ -56,6 +58,7 @@ export function mountDebugPanel(
     <aside id="game-debug-panel" class="debug-panel" aria-label="游戏调试面板" hidden>
       <header><div><small>FUFU / PLAYTEST</small><h3>游戏调试台</h3></div><button type="button" class="debug-close" aria-label="关闭调试面板">关闭 ×</button></header>
       <p class="debug-note">试穿、传送阵预览和时段设置只在本次页面生效。亲手收集与通关会正常保存。</p>
+      <section class="debug-active-time"><h4>有效游戏时间</h4><p><strong></strong> · <span></span></p><small>窗口聚焦时累计，连续 30 秒无操作会暂停。</small></section>
       <div class="debug-launch-time"></div>
       <section><h4>查看与试穿</h4><div>${button("wardrobe", "全饰品试穿")}${button("collision", "碰撞轮廓")}${button("layers", "图层显示")}</div></section>
       <details class="debug-mail"><summary>快捷收信</summary>
@@ -140,7 +143,17 @@ export function mountDebugPanel(
     mailChoice.disabled = receiveOne.disabled = receiveAll.disabled = pending.length === 0;
     mailCount.textContent = `已收到 ${received.size} / ${allLetters.length} 封来信`;
   };
+  const activeTime = panel.querySelector<HTMLElement>(".debug-active-time strong")!;
+  const activeStatus = panel.querySelector<HTMLElement>(".debug-active-time span")!;
+  const refreshTime = () => {
+    if (panel.hidden) return;
+    const seconds = activeClock.seconds;
+    activeTime.textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map(n => String(n).padStart(2, "0")).join(":");
+    activeStatus.textContent = activeClock.status;
+  };
   const refresh = () => {
+    refreshTime();
     const flags: Record<string, boolean> = {
       wardrobe: bag.fitting,
       collision: world.collisionOverlay,
@@ -254,4 +267,5 @@ export function mountDebugPanel(
     else if (type === "trap") void travel("challenge", undefined, "trap");
     refresh();
   });
+  return refreshTime;
 }

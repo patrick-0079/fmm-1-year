@@ -1,54 +1,71 @@
-/** A small, winged light: muted wings stay visible between the soft abdomen pulses. */
+/** A lantern beetle in flight, with smoke-blue hindwings and a glowing tail. */
+let lanternHalo: HTMLCanvasElement | undefined;
+function halo() {
+  if (lanternHalo) return lanternHalo;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 64;
+  const g = tile.getContext("2d")!;
+  const light = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+  light.addColorStop(0, "#fff9b9ef");
+  light.addColorStop(.2, "#e8ff8bb0");
+  light.addColorStop(.5, "#beef7055");
+  light.addColorStop(1, "#a2db5e00");
+  g.fillStyle = light;
+  g.fillRect(0, 0, 64, 64);
+  return lanternHalo = tile;
+}
+
 export function drawFirefly(
-  c: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  time: number,
-  phase: number,
-  scale = 1,
-  opacity = 1,
+  c: CanvasRenderingContext2D, x: number, y: number, time: number, phase: number, scale = 1, opacity = 1,
 ) {
-  // Each insect has its own long breath; the whole patch never flashes at once.
-  const breath = Math.pow((1 + Math.sin(time * (.76 + (phase % 3) * .065) + phase * 2.17)) / 2, 2);
-  const brightness = .24 + breath * .76;
-  const wing = .7 + Math.sin(time * 12 + phase) * .22;
+  const breath = .5 + .5 * Math.sin(time * (1.6 + phase % 3 * .1) + phase * 2.17);
+  const pulse = .32 + .68 * breath * breath;
+  const radius = 6 + 5 * pulse;
+  const tilt = Math.sin(time * .57 + phase) * .7 + (Math.cos(phase) > 0 ? .55 : -.55);
   c.save();
-  c.translate(Math.round(x * 2) / 2, Math.round(y * 2) / 2);
-  c.scale(scale, scale);
-  c.rotate(Math.sin(time * .37 + phase) * .2);
-
-  c.globalCompositeOperation = "screen";
   c.globalAlpha *= opacity;
-  const halo = c.createRadialGradient(0, 1, .4, 0, 1, 8.5);
-  halo.addColorStop(0, `rgba(224,237,154,${.15 + brightness * .2})`);
-  halo.addColorStop(.28, `rgba(216,229,141,${.045 + brightness * .08})`);
-  halo.addColorStop(1, "rgba(216,229,141,0)");
-  c.fillStyle = halo;
-  c.fillRect(-8.5, -7.5, 17, 17);
+  c.translate(x, y);
+  c.scale(scale, scale);
+  c.rotate(tilt);
+  c.save();
+  c.globalCompositeOperation = "screen";
+  c.globalAlpha *= pulse;
+  c.drawImage(halo(), -radius, 2 - radius, radius * 2, radius * 2);
+  c.restore();
 
-  // A pair of translucent wings and a moss-brown thorax distinguish a firefly
-  // from a floating confetti square, even before its abdomen lights up.
+  // The wings hinge at the thorax. The two amber wing covers stay close to the body.
   c.globalCompositeOperation = "source-over";
-  c.fillStyle = "#b9caa977";
-  c.beginPath();
-  c.moveTo(-.35, -.4); c.lineTo(-2.1, -1.1 * wing);
-  c.lineTo(-2.8, .2); c.lineTo(-1, .5); c.closePath();
-  c.moveTo(.35, -.4); c.lineTo(2, -1.2 * wing);
-  c.lineTo(2.7, .1); c.lineTo(.9, .5); c.closePath();
-  c.fill();
-  c.fillStyle = "#536349b8";
-  c.fillRect(-.5, -1.4, 1, 1.6);
-  c.fillStyle = `rgba(230,232,155,${.55 + brightness * .35})`;
-  c.beginPath(); c.ellipse(0, .9, .85, 1.35, 0, 0, Math.PI * 2); c.fill();
-  c.fillStyle = `rgba(255,251,205,${.36 + brightness * .56})`;
-  c.fillRect(-.35, .6, .7, .9);
+  c.save();
+  c.scale(.7 + .3 * Math.cos(time * 15 + phase), 1);
+  c.fillStyle = "#c3e5dccc";
+  c.strokeStyle = "#57797ac7";
+  c.lineWidth = .45;
+  for (const side of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(side * .6, -1.3);
+    c.bezierCurveTo(side * 2.1, -2.4, side * 4.7, -1.8, side * 4.8, -.4);
+    c.bezierCurveTo(side * 4.6, .9, side * 2.3, .7, side * .6, -.55);
+    c.fill(); c.stroke();
+  }
+  c.restore();
+  c.fillStyle = "#354943";
+  c.beginPath(); c.ellipse(0, -.2, 1.3, 2.6, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#bd8156";
+  c.fillRect(-.95, -1.4, 1.9, 1);
+  c.fillStyle = "#343c31";
+  c.beginPath(); c.arc(0, -2.25, .88, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#dbed7f";
+  c.beginPath(); c.ellipse(0, 1.95, 1.18, 1.53, 0, 0, Math.PI * 2); c.fill();
+  c.globalAlpha *= .45 + .55 * pulse;
+  c.fillStyle = "#ffffc8";
+  c.beginPath(); c.ellipse(-.18, 2.05, .72, .97, 0, 0, Math.PI * 2); c.fill();
   c.restore();
 }
 
-/** Lazy, unequal loops around a home patch, never the same rigid circular orbit. */
+/** Each insect crosses its patch on a different rising and falling curve. */
 export function fireflyDrift(time: number, phase: number, spread = 1) {
   return {
-    x: (Math.sin(time * .31 + phase * 1.9) * 4 + Math.sin(time * .63 + phase) * 1.5) * spread,
-    y: (Math.sin(time * .43 + phase * 2.3) * 2.4 + Math.cos(time * .19 + phase) * 1.7) * spread,
+    x: (Math.sin(time * .48 + phase * 1.9) * 7 + Math.sin(time * 1.07 + phase) * 2) * spread,
+    y: (Math.sin(time * .63 + phase * 2.3) * 4.1 + Math.cos(time * .28 + phase) * 2) * spread,
   };
 }

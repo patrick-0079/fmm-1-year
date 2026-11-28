@@ -2,7 +2,6 @@ import { anniversary, collections, encouragements, type Memory } from "./content
 import { EVENT_IDS, GAME_IDS, SAVE_KEY, readProgress } from "./core";
 import { mergeCollections } from "./shared-collections";
 import { mergeAchievementProgress, migrateAchievementFacts, reconcileAchievements, recordAchievementFact } from "./achievements";
-import type { mountAchievementBook } from "./achievement-book";
 import { revealGame } from "./game-viewport";
 import { mountAchievementNotices } from "./achievement-notice";
 import { ForegroundPlayClock } from "./playtime";
@@ -58,11 +57,13 @@ import {
   sfx,
 } from "./sound";
 
-export function mountGame(progress: ReturnType<typeof readProgress>, journey: Journey | null, achievementBook: ReturnType<typeof mountAchievementBook>) {
+export function mountGame(progress: ReturnType<typeof readProgress>, journey: Journey | null) {
   let started = false, transitioning = false;
   let worldReady = false, resetInProgress = false, lastPositionCheck = 0;
   let sharedResetPending = false;
   let refreshAchievements: ((announce?: boolean) => boolean) | undefined;
+  let updateActiveTime: (() => void) | undefined;
+  const activeClock = new ForegroundPlayClock(() => updateActiveTime?.(), undefined, "active");
   const playClock = new ForegroundPlayClock(() => {
     if (!resetInProgress && refreshAchievements?.()) persistSharedCollections();
   }, reloadAfterSharedReset);
@@ -223,7 +224,10 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       update();
     }
     if (progress.gardenTape !== tape) refreshGardenTapeViews();
-    if (flowers !== progress.rainbowFlowers.length) flowerTrail.refresh();
+    if (flowers !== progress.rainbowFlowers.length) {
+      flowerTrail.refresh();
+      inventory.refreshStoryKeepsakes();
+    }
     if (visited !== progress.visited.length) document.querySelector("#explored")!.textContent = String(progress.visited.length);
     if (souvenirs !== items.length || radioTrack !== progress.townKeepsakes.radioTrack
       || flower !== townKeepsakeChoice(progress.townKeepsakes, "florist") || postcard !== townKeepsakeChoice(progress.townKeepsakes, "post")) {
@@ -283,6 +287,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   inventory.gardenTape = getGardenTape;
   inventory.canSave = canSaveReceipts;
   inventory.townKeepsakes = () => progress.townKeepsakes;
+  inventory.collectedFlowers = () => progress.rainbowFlowers;
   inventory.mailbox = mailbox;
   inventory.notebookState = () => progress.residents.guardianInvited
     ? { astrolabe: progress.astrolabe, listened: progress.echoes.listened }
@@ -597,6 +602,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (state) saveLocation();
     const tools = document.querySelector<HTMLElement>(".rest-tools")!;
     tools.hidden = !state;
+    tools.querySelector<HTMLButtonElement>(".bed-sleep")!.hidden = state?.kind !== "lying";
     tools.classList.toggle("camp-rest-tools", state?.scene === "meadow");
     refreshCampLetter();
     if (state)
@@ -612,7 +618,10 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     .querySelector(".stand-up")!
     .addEventListener("click", () => world.standUp());
   campLetterButton.addEventListener("click", () => {
-    if (!campLetterButton.hidden && mail.received(handedLetters.patrick)) readLetters(handedLetters.patrick);
+    if (!campLetterButton.hidden && mail.received(handedLetters.patrick)) inventory.openMail(handedLetters.patrick);
+  });
+  document.querySelector(".bed-sleep")!.addEventListener("click", () => {
+    if (world.restState?.kind === "lying") nature.waitForNextPhase("睡到").run();
   });
   let encouragementIndex = 0;
   world.onRespawn = ({ trap }) => {
@@ -701,17 +710,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       world.lieDown();
       activities.menu("在自己的小床上躺好啦 · 休息好了再出发", [
         { title: "起床继续冒险", run: () => world.standUp() },
-        ...(progress.bedNoteUnlocked
-          ? [
-              {
-                title: "看看小叶子的便签",
-                run: () => {
-                  activities.close();
-                  bedNote.open();
-                },
-              },
-            ]
-          : []),
+        nature.waitForNextPhase("睡到"),
       ]);
       return;
     }
@@ -783,6 +782,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (!worldReady || enter.disabled || started) return;
     started = true;
     playClock.start();
+    activeClock.start();
     saveLocation();
     document.querySelector(".intro-screen")!.classList.add("dismissed");
     world.paused = false;
@@ -896,7 +896,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   });
   refreshAchievements = (announce = true) => {
     const {entries, fresh} = reconcileAchievements(progress, achievementContext());
-    achievementBook.update(entries, progress.achievements.earned.at(-1));
+    inventory.achievementBook.update(entries, progress.achievements.earned.at(-1));
     if (announce && fresh.length) notices.show(entries.filter(entry => fresh.includes(entry.id)));
     return fresh.length > 0;
   };
@@ -993,7 +993,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     journey = null;
     try { localStorage.removeItem(JOURNEY_KEY); } catch { /* optional storage */ }
     const { muted, sound, bgm, bassSound, volume } = progress;
-    achievementBook.reset();
+    inventory.achievementBook.reset();
     notices.clear();
     progress = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
     elders.reset();
@@ -1019,6 +1019,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     }
     save();
     playClock.reset(started);
+    activeClock.reset(started);
     update();
     world.switchScene("room");
     resetInProgress = false;
@@ -1038,7 +1039,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   document.querySelector(".reset-confirm")!.addEventListener("click", () => resetAdventure());
   update();
   updateMailCount();
-  mountDebugPanel(world,inventory,nature,flowerTrail,async(scene,id,mode,encounter)=>{
+  updateActiveTime = mountDebugPanel(world,inventory,nature,flowerTrail,activeClock,async(scene,id,mode,encounter)=>{
     if(!worldReady || world.busy || transitioning) return false;
     if (encounter && !world.canEnter("meadow")) flowerTrail.setPreviewOpen(true);
     if (!world.canEnter(scene)) return false;

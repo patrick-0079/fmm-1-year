@@ -572,23 +572,6 @@ const art: Record<string, (c: Ink, choice?: string) => void> = {
       flower(c, x, y, color);
     }
   },
-  "days-7"(c) {
-    polygon(c, ink, [5, 22], [15, 12], [27, 22], [25, 22], [25, 29], [7, 29], [7, 22]);
-    rect(c, 8, 21, 16, 7, "#dbb886");
-    polygon(c, "#b77482", [5, 21], [15, 12], [26, 21]);
-    rect(c, 16, 22, 5, 4, "#fff3aa");
-    rect(c, 10, 23, 4, 5, "#916a62");
-    for (const [x, y] of [
-      [3, 11],
-      [7, 7],
-      [12, 5],
-      [16, 7],
-      [21, 4],
-      [25, 9],
-      [29, 12],
-    ])
-      spark(c, x, y, gold);
-  },
   "sealed-letter"(c) {
     token(c, "letter", 16, 16, 22);
   },

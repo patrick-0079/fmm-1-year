@@ -58,10 +58,15 @@ export function renderGameMailDesk(
     </section>
     <div hidden class="mail-flight" aria-hidden="true">${envelopeArt}</div>
     <article class="mail-sheet" hidden>
-      <div class="mail-sheet-heading"><div class="mail-sheet-caption"><h4></h4><p class="mail-signature"></p></div>
-        <button type="button" class="mail-fold">放回信摞</button></div>
+      <div class="mail-sheet-heading"><div class="mail-sheet-caption"><h4></h4><p class="mail-signature"></p></div></div>
       <div tabindex="0" class="memory-detail" role="region" aria-label="信件正文"><p class="letter-text"></p></div>
     </article>`;
+  const fold = document.createElement("button");
+  fold.type = "button";
+  fold.className = "mail-fold";
+  fold.textContent = "放回信摞";
+  fold.hidden = true;
+  body.parentElement!.querySelector<HTMLElement>(":scope > header .reader-tools")!.prepend(fold);
   const stack = body.querySelector<HTMLElement>(".mail-stack")!;
   const deck = stack.querySelector<HTMLElement>(".mail-deck")!;
   const button = deck.querySelector<HTMLButtonElement>(".mail-envelope")!;
@@ -189,6 +194,7 @@ export function renderGameMailDesk(
   function returnToStack(focus: boolean) {
     clearMotion();
     body.dataset.mailState = "box";
+    fold.hidden = true;
     delete body.dataset.openLetterId;
     delete sheet.dataset.memoryId;
     sheet.hidden = true;
@@ -218,6 +224,7 @@ export function renderGameMailDesk(
       }
       sheet.inert = false;
       body.dataset.mailState = "reading";
+      fold.hidden = false;
       body.dataset.openLetterId = item.id;
       page.focus({ preventScroll: true });
       if (unread.delete(item.id)) {
@@ -281,10 +288,11 @@ export function renderGameMailDesk(
     else travel(item, "open");
   }
   button.addEventListener("click", openEnvelope);
-  sheet.querySelector(".mail-fold")!.addEventListener("click", () => {
+  fold.addEventListener("click", () => {
     if (!active || body.dataset.mailState !== "reading") return;
     clearMotion();
     body.dataset.mailState = "returning";
+    fold.hidden = true;
     if (reducedMotion.matches) returnToStack(true);
     else travel(active, "return");
   });
@@ -299,6 +307,7 @@ export function renderGameMailDesk(
   document.addEventListener("visibilitychange", visibilityChange);
   document.addEventListener("focusin", focusOutside);
   onCleanup(() => {
+    fold.remove();
     clearTurn();
     clearMotion();
     document.removeEventListener("visibilitychange", visibilityChange);

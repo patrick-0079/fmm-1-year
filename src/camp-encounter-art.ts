@@ -239,11 +239,15 @@ export function campEncounterLayers(event: Readonly<CampEncounter>, frame: numbe
 
 export function campEncounterHit(point: Point, event: Readonly<CampEncounter>, frame: number,
   still: boolean, outfit: number, pointerType: string): boolean {
+  if (event.phase !== "waiting") return false;
+  const pad = pointerType === "touch" ? 6 : 2;
+  const avatarX = (point.x - feet.x) / (14 + pad);
+  const avatarY = (point.y - feet.y + 18) / (18 + pad);
+  if (avatarX * avatarX + avatarY * avatarY <= 1) return true;
   const sprite = sprites[event.id];
-  if (event.phase !== "waiting" || !sceneArt[sprite.atlas.sheet].naturalWidth) return false;
+  if (!sceneArt[sprite.atlas.sheet].naturalWidth) return false;
   const target = visitorPosition(event,frame,still,outfit);
   const [cx,cy,rx,ry] = sprite.hit;
-  const pad = pointerType === "touch" ? 6 : 2;
   const dx = (point.x - feet.x - target.x - cx) / (rx+pad);
   const dy = (point.y - feet.y - target.y - cy) / (ry+pad);
   return dx*dx + dy*dy <= 1;

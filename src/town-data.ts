@@ -208,8 +208,9 @@ export const TOWN_NPCS: TownNpc[] = [
     id: "photo-visitor",
     name: "暖栗",
     role: "街角摄影爱好者",
-    x: 982,
-    y: 489,
+    x: 937,
+    y: 491,
+    approach: { x: 925, y: 510 },
     sprite: 11,
   },
   {

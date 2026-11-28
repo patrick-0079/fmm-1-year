@@ -69,7 +69,7 @@ export class CampEncounterControls {
     this.lastInvitation = id;
     if (id) {
       const [status, verb] = invitations[id];
-      this.status.textContent = status;
+      this.status.textContent = status + " · 点芙芙回应";
       this.verb.textContent = verb;
     } else if (this.world.restState?.scene === "meadow") this.status.textContent = "在营火边歇脚";
     const hadFocus = this.button === document.activeElement;

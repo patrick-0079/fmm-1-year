@@ -100,7 +100,7 @@ const explore: Definition[] = [
   { id: "garden-tape", chapter: "explore", name: "藏在花海的这一年", difficulty: "探索", description: "在花海篝火左边找到并收下周年录像带。", hint: "小叶子记得，芙芙这一年的影像收在了哪里。" },
   { id: "flower-map", chapter: "explore", name: "绒爪画的小路", difficulty: "简单", description: "在周年花园向小叶子打听去花海的路，收到它的手绘地图。" },
   { id: "guardian-notebook", chapter: "explore", name: "守护者的扉页", difficulty: "普通", description: "在回声遗迹答应守护者试试谜题，收下《遗迹手记》。已经点亮星纹砖也可以回去找她领书。" },
-  { id: "camp-encounters", chapter: "explore", name: "火光里的七次相遇", difficulty: "探索", description: "坐在花海营火旁，等七种奇遇自然出现，按 F 或点回应按钮分别回应一次。错过可以再等，分几次来也算。" },
+  { id: "camp-encounters", chapter: "explore", name: "火光里的七次相遇", difficulty: "探索", description: "坐在花海营火旁，等七种奇遇自然出现。按 F、点芙芙或点回应按钮，每种分别回应一次。错过可以再等，分几次来也算。" },
   ...seals.map(({ id, name, hint }): Definition => ({
     id: "ruin-" + id, chapter: "explore", name,
     description: hint + "。", difficulty: id === "first" ? "简单" : id === "light" ? "挑战" : id === "radio" ? "探索" : "普通",
@@ -115,7 +115,6 @@ const explore: Definition[] = [
 const days = [
   { days: 1, name: "和芙芙过了一天", difficulty: "简单" },
   { days: 3, name: "三次晨光", difficulty: "普通" },
-  { days: 7, name: "小屋亮了七夜", difficulty: "进阶" },
 ] as const;
 const advanced: Definition[] = [
   { id: "all-games", chapter: "advanced", name: "游园券上盖满啦", difficulty: "挑战", description: "将下方七款小游戏各通关一次，小镇四款，回声遗迹三款。每款的通关记录都会保留，可以分次完成。" },

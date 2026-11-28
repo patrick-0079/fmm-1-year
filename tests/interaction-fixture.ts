@@ -83,10 +83,10 @@ async function check(name: string, run: () => void | Promise<void>) {
 await check("纪念物只展示已取得的收藏，地图可回看，小镇小物逐件出现", () => {
   inventory.open();
   bagButton('[data-tab="keepsakes"]').click();
-  assert(bag.querySelector(".bag-keepsakes-empty") && !bag.querySelector(".bag-keepsake"), "空背包展示了未取得的收藏");
+  assert(bag.querySelector("[data-achievement-book]") && bag.querySelectorAll(".bag-keepsake").length === 1, "新背包应当只含初始的徽章纪念册");
   inventory.collectFlowerMap();
   inventory.collectFlowerMap();
-  assert(bag.querySelectorAll(".bag-keepsake").length === 1 && JSON.parse(saves.get(INVENTORY_KEY)!).flowerMap === true, "重复打听线索没有保存唯一的地图");
+  assert(bag.querySelectorAll(".bag-keepsake").length === 2 && JSON.parse(saves.get(INVENTORY_KEY)!).flowerMap === true, "重复打听线索没有保存唯一的地图");
   bagButton("[data-flower-map]").click();
   assert(bag.querySelector(".xiaoye-map-paper") && world.suspended, "展开地图时无法专心阅读");
   const chart = bag.querySelector<HTMLCanvasElement>(".xiaoye-treasure-chart")!;

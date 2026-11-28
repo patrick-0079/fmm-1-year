@@ -1,7 +1,7 @@
 import noteImage from "./assets/xiaoye-note.webp";
 import { sceneImage } from "./texture-cache";
 import type { World } from "./world";
-import { HOME_BED } from "./rest";
+
 export class BedNote {
   private root: HTMLElement = document.querySelector(".bed-note")!;
   private pin: HTMLButtonElement = document.querySelector(".bed-note-pin")!;
@@ -34,13 +34,11 @@ export class BedNote {
     this.root.parentElement!.classList.remove("note-open");
   }
   refresh(unlocked: boolean) {
-    const nearby =
-      this.world.scene === "room" &&
-      Math.hypot(
-        this.world.player.x - HOME_BED.anchor.x,
-        this.world.player.y - HOME_BED.anchor.y,
-      ) < 140;
-    this.pin.hidden = !unlocked || !nearby || !this.root.hidden;
-    if (!nearby) this.close();
+    if (this.world.scene !== "room" && this.isOpen) this.close();
+    this.pin.hidden = !unlocked || this.world.scene !== "room" || this.world.suspended || !this.root.hidden;
+    if (this.pin.hidden) return;
+    const p = this.world.project({ x: 478, y: 53 });
+    this.pin.style.left = (p.x / 600 * 100) + "%";
+    this.pin.style.top = (p.y / 400 * 100) + "%";
   }
 }

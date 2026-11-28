@@ -18,7 +18,6 @@ export const southEdgeCanopies = southEdgeCanopyOutlines.map((outline, index) =>
 
 export const festivalProps = [
   { kind: "balloons", x: 628, y: 415 },
-  { kind: "balloons", x: 897, y: 490 },
   { kind: "balloons", x: 1204, y: 449 },
   { kind: "garland", x: 1284, y: 883 },
 ] as const;

@@ -39,6 +39,7 @@ const starLights = {
   cross: meadowStarLight,
   gold: { halo: "#ffd36b", glint: "#fff0b0", radius: 24 },
   "pink-fish": { halo: "#ff9dbf", glint: "#ffdeeb", radius: 22 },
+  starfish: { halo: "#ffab91", glint: "#ffe7c0", radius: 22 },
 };
 
 function glow(c: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string) {

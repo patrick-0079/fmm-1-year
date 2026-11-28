@@ -5,8 +5,7 @@ import "./achievement-book.css";
 
 const chapterTabs = { daily: "日常", letters: "来信", games: "游园", explore: "探索", advanced: "进阶" } as const;
 
-export const achievementBookMarkup = `<section id="anniversary-badges" role="tabpanel" class="achievement-book" data-page-ui aria-labelledby="badges-tab" hidden>
-  <header class="achievement-cover"></header>
+const achievementBookPages = `<header class="achievement-cover"></header>
   <div id="achievement-chapters" class="achievement-page achievement-chapters">
     <div class="achievement-chapter-bar">
       <nav aria-label="徽章章节">
@@ -18,8 +17,7 @@ export const achievementBookMarkup = `<section id="anniversary-badges" role="tab
     <div id="achievement-list" class="achievement-list" role="region" aria-labelledby="achievement-chapter-title" tabindex="0">
       <div class="achievement-grid"></div>
     </div>
-  </div>
-</section>`;
+  </div>`;
 
 const concealed = (entry: AchievementEntry) => !!entry.hint && !entry.earned;
 const visibleName = (entry: AchievementEntry) => (concealed(entry) ? "未揭晓的徽章" : entry.name);
@@ -38,7 +36,7 @@ function bookCover(collected: number, total: number, last?: AchievementEntry) {
   const label = total > 0 && collected === total ? "全部收集齐啦" : "已收集";
   return `<div class="achievement-cover-title">
       <span class="achievement-cover-emblem" aria-hidden="true"><canvas data-stamp-art="fox" width="32" height="32"></canvas></span>
-      <h2>周年徽章册</h2>
+      <h2>徽章纪念册</h2>
     </div>
     <div class="achievement-summary">
       <div class="achievement-count"><span>${label}</span><strong>${collected}<span> / ${total}</span></strong></div>
@@ -47,7 +45,8 @@ function bookCover(collected: number, total: number, last?: AchievementEntry) {
     ${last ? `<section class="achievement-last" aria-label="最近获得">
       <span class="achievement-last-imprint">${achievementStampMarkup(last)}</span>
       <small>最近获得</small><strong>${escapeHtml(last.name)}</strong>
-    </section>` : ""}`;
+    </section>` : ""}
+    <button type="button" class="achievement-back" data-keepsakes data-focus="keepsakes-back">返回纪念物</button>`;
 }
 
 function stampButton(entry: AchievementEntry, active: boolean) {
@@ -73,7 +72,10 @@ function details(entry: AchievementEntry) {
 }
 
 export function mountAchievementBook() {
-  const root = document.querySelector<HTMLElement>(".achievement-book")!;
+  const root = document.createElement("section");
+  root.className = "achievement-book";
+  root.setAttribute("aria-label", "徽章纪念册");
+  root.innerHTML = achievementBookPages;
   const cover = root.querySelector<HTMLElement>(".achievement-cover")!;
   const tabs = root.querySelectorAll<HTMLButtonElement>("[data-book-chapter]");
   const title = root.querySelector<HTMLElement>("#achievement-chapter-title")!;
@@ -105,9 +107,11 @@ export function mountAchievementBook() {
     const current = entries.find((row) => row.id === selected);
     const coverHtml = bookCover(earned.length, rows.length, last);
     if (coverHtml !== previousCover) {
+      const returnFocused = document.activeElement?.matches(".achievement-back") && cover.contains(document.activeElement);
       previousCover = coverHtml;
       cover.innerHTML = coverHtml;
       paintAchievementArt(cover);
+      if (returnFocused && !focus) focusAt("keepsakes-back");
     }
     for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.bookChapter === chapter));
     title.textContent = page.title;
@@ -145,13 +149,14 @@ export function mountAchievementBook() {
     }
   });
   return {
+    element: root,
     show: render,
     update(entries: readonly AchievementEntry[], latestId?: string | null) {
       const newlyStamped = rows.length > 0 && latestId && latest !== latestId
         && rows.some(entry => entry.id === latestId && !entry.earned);
       rows = entries;
       latest = latestId ?? null;
-      if (root.hidden) return;
+      if (!root.isConnected || root.closest("[hidden]")) return;
       render();
       if (newlyStamped && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         const imprint = root.querySelector<HTMLElement>(`[data-book-pick="${latestId}"] .achievement-stamp, .achievement-last-imprint`)

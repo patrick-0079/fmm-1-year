@@ -65,10 +65,10 @@ test("two open books keep the highest single run and show the score that earned 
   }
 });
 
-test("the book starts with 64 unique stamps in five chapters and seals unopened public letters", () => {
+test("the book starts with 63 unique stamps in five chapters and seals unopened public letters", () => {
   const p = newGame(), { entries, fresh } = reconcileAchievements(p, empty);
-  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 8, 21, 6]);
-  assert.equal(new Set(entries.map(e => e.id)).size, 64);
+  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 8, 21, 5]);
+  assert.equal(new Set(entries.map(e => e.id)).size, 63);
   assert.deepEqual(fresh, []);
   assert.ok(entries.every(e => !e.earned && e.current === 0 && e.progressLabel));
   const mail = entries.filter(e => e.chapter === "letters");
@@ -187,7 +187,8 @@ test("split visits, flowers, stars, clues and foreground time require distinct r
   assert.deepEqual(pages(4319.999).fresh, []);
   assert.deepEqual(pages(4320).fresh, ["days-3"]);
   assert.deepEqual(pages(10079.999).fresh, []);
-  assert.deepEqual(pages(10080).fresh, ["days-7"]);
+  assert.deepEqual(pages(10080).fresh, []);
+  assert.deepEqual(readProgress('{"achievements":{"earned":["days-3","days-7"]}}').achievements.earned, ["days-3"]);
 });
 
 test("previously earned day stamps survive the longer day and partial foreground minutes carry over", () => {
@@ -236,9 +237,9 @@ test("every documented stamp can be completed and replay never duplicates receip
   for (const l of allLetters) markLetterRead(p.residents, l.id);
   for (const id of Object.keys(ARCADES) as GameId[]) p.arcadeBests[id] = 400;
   const ctx = { ...empty, hasBouquet:true, hasFlowerMap:true, owned:["mikoOutfit"], townTalked: TOWN_NPCS.map(n => n.id), playSeconds: 7 * 24 * 60 };
-  assert.equal(reconcileAchievements(p, ctx).fresh.length, 64);
+  assert.equal(reconcileAchievements(p, ctx).fresh.length, 63);
   assert.deepEqual(reconcileAchievements(p, ctx).fresh, []);
-  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 64);
+  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 63);
   assert.deepEqual(readAchievementMemory({ earned: ["cake","bad","cake","gifts"] }).earned, ["cake","gifts"]);
   assert.equal(achievementDefinitions.filter(d => d.id.startsWith("ruin-")).length, 5);
 });

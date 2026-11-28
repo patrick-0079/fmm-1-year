@@ -26,6 +26,7 @@
 .star-bottle-star-art img { display:block; width:100%; height:100%; object-fit:contain; }
 .star-bottle-star-art[data-shape="gold"] { --star-halo:#ffd36b9e; --star-focus:#ffe290; }
 .star-bottle-star-art[data-shape="pink-fish"] { --star-halo:#ff9dbf82; --star-focus:#ffc2da; }
+.star-bottle-star-art[data-shape="starfish"] { --star-halo:#ffab9182; --star-focus:#ffe7c0; }
 .star-bottle-star:hover .star-bottle-star-art,.star-bottle-star[aria-pressed="true"] .star-bottle-star-art { filter:drop-shadow(0 0 5px var(--star-focus,#fff1b7)); }
 .star-bottle-star[aria-pressed="true"]::after { content:""; position:absolute; inset:-3px; border:1px solid #f7e9b3b3; border-radius:50%; box-shadow:0 0 5px #f7e9b340; pointer-events:none; }
 .star-bottle-page button:focus-visible,.star-bottle-message:focus-visible { outline:2px solid #f5e2a3; outline-offset:-2px; }

@@ -3,7 +3,7 @@ import { SAVE_KEY, readProgress } from "../src/core";
 import { INVENTORY_KEY, readInventory } from "../src/items";
 import { rainbowFlowers, meadowGate } from "../src/rainbow-flowers";
 import { campLetterSpot } from "../src/meadow-ground";
-import { mailboxLetters } from "../src/resident-story";
+import { handedLetters, mailboxLetters } from "../src/resident-story";
 import { scenes, type SceneId, type World } from "../src/world";
 
 /** Real deliveries, first reading and seven normal flower pickups on a new save.
@@ -221,7 +221,15 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
     await visit(flower.scene,flower.id);
     assert(state().rainbowFlowers.length===i+1 && has("rainbow")===(i===6),"七色花计数或徽章时机错误 "+flower.name);
   }
-  log("七种特殊花按三张地图亲手采集，前六朵没有提前解锁，第七朵盖章");
+  q(".bag-toggle").click(); q('[data-tab="keepsakes"]').click();
+  assert(document.querySelectorAll(".bag-keepsakes [data-flower-book]").length === 1, "七色花谱应占一个纪念物格");
+  q("[data-flower-book]").click();
+  assert([...document.querySelectorAll(".bag-flowers li")].map(el => el.textContent).join() === rainbowFlowers.map(f => f.name).join(),
+    "花谱没有列出本档已采下的七朵花");
+  q("[data-keepsakes]").click();
+  assert(document.activeElement === q("[data-flower-book]"), "返回后没有回到花谱封面");
+  q(".bag-close").click();
+  log("七种特殊花按三张地图亲手采集，第七朵盖章，背包的花谱单格可翻开核对七朵");
   await visit("garden",meadowGate.id);
   await wait(()=>world.scene==="meadow" && !world.paused,"传送阵未通往花海");
   await visit("meadow","meadow-camp");
@@ -240,4 +248,14 @@ export async function verifyLetterAndMeadowStamps(world: World, log: (line: stri
   assert(has("letter-patrick") && letterCount()===13 && !world.available(campLetterSpot),"拾起派大星的信没有收录");
   assert(state().achievements.earned.filter(id=>id.startsWith("letter-")).length===13,"十三封信与十三枚来信章没有对应");
   log("营火满 30 秒只盖到访章，落在草地时仍有 12 封，亲手拾起后 13 封来信、13 枚印章");
+  await visit("meadow","meadow-camp");
+  q(".camp-letter").click();
+  const bag = q(".inventory-panel");
+  await wait(() => !!bag.querySelector(`[data-open-letter-id="${handedLetters.patrick}"]`), "火边的信没有从背包打开");
+  assert(!bag.hidden && world.suspended && !getComputedStyle(bag).backgroundImage.includes("stationery-desk"), "火边读信时未保留地图背景");
+  q("[data-mail-back]").click();
+  assert(!!bag.querySelector("[data-mail]"), "读信后未返回纪念物");
+  q(".bag-close").click();
+  assert(world.restState?.kind === "sitting" && !world.suspended, "收好背包后未回到营火座位");
+  world.standUp();
 }

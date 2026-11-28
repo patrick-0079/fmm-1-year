@@ -163,15 +163,22 @@ export async function verifyFullBadgeRoute(world: World, log: (line: string) => 
   for (let step = 1; step <= 3600 && !earned("camp-encounters"); step++) {
     world.onTick(.2, start + step * .2);
     if (!response.hidden) {
-      if (replies % 2) { key(world.canvas, "f"); key(world.canvas, "f", false); }
-      else response.click();
+      const method = replies % 4;
+      if (method === 0) response.click();
+      else if (method === 1) { key(world.canvas, "f"); key(world.canvas, "f", false); }
+      else {
+        const actor = { x: world.player.x, y: world.player.y - 18 };
+        expect(!world.onPointer("down", { x: actor.x + 110, y: actor.y + 75 }, "mouse"), "奇遇拦截了远处草地的点击");
+        expect(world.onPointer("down", actor, method === 2 ? "mouse" : "touch"), "点芙芙未能回应奇遇");
+        expect(!world.onPointer("down", actor, "touch") && world.restState?.kind === "sitting", "回应可重复触发或令芙芙起身");
+      }
       replies++;
     }
   }
   expect(earned("camp-encounters") && campEncounterIds.every(id => state().achievements.facts.includes(`camp-response-${id}`)),
     "自然出现的七种营火奇遇未能分别回应、盖章");
   world.standUp();
-  log("实际坐在营火旁，推进游戏时钟，按 F 和按钮回应自然出现的七种奇遇，七项均已保存");
+  log("坐在营火旁，按 F、点按钮、鼠标点芙芙和触摸芙芙回应自然出现的七种奇遇，七项均已保存");
   closeActivity();
   await interactAt("meadow", "meadow-garden-tape");
   expect(state().gardenTape === "carried" && earned("garden-tape"), "篝火旁拾取录像带未立即盖章");

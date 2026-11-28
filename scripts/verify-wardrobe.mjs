@@ -91,7 +91,17 @@ try {
     assert.equal(camp.scene,"meadow");
     assert.equal(camp.rest?.kind,"sitting");
     assert.deepEqual(camp.progress.rainbowFlowers,[]);
+    await page.locator('[data-debug="camp:cloudWhale"]').click();
     await page.locator(".debug-close").click();
+    await page.locator(".camp-respond").waitFor({state:"visible"});
+    const actor = await page.evaluate(() => {
+      const {player} = window.contentQA.snapshot();
+      return window.contentQA.pointAt(player.x, player.y - 18);
+    });
+    if (options.isMobile) await page.touchscreen.tap(actor.x, actor.y);
+    else await page.mouse.click(actor.x, actor.y);
+    assert.equal(await page.locator(".camp-respond").isVisible(), false);
+    assert.equal((await page.evaluate(()=>window.contentQA.snapshot())).rest?.kind, "sitting");
     await page.locator("#world").press("e");
     assert.equal(await page.evaluate(()=>window.contentQA.snapshot().rest),null);
     await page.reload();

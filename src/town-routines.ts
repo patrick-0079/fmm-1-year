@@ -37,7 +37,7 @@ export const townLives: Record<TownResidentId, Shift> = {
   "hop-keeper": { shift:"late", stops:[p(514,613)], doorway:[p(497,605)] },
   books: { shift:"late", stops:[p(839,803)] },
   "snake-keeper": { shift:"late", stops:[p(516,406)], doorway:[p(516,406),p(368,396)] },
-  "photo-visitor": { shift:"late", stops:[p(900,452),p(879,451)] },
+  "photo-visitor": { shift:"late", stops:[p(927,464),p(914,480)] },
 };
 export const worksInTown = (id: TownResidentId, shift: TownShift) =>
   shifts[townLives[id].shift].includes(shift === "after-midnight" ? "night" : shift);

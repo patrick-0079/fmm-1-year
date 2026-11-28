@@ -208,6 +208,19 @@ test("the HD atlas frames fit their textures and preserve the logical room size"
   }
 });
 
+test("every shop lights a visible fixture at night and keeps the open floor cool", async () => {
+  const fixtures = { florist:[190,72], baker:[76,122], maker:[320,166], post:[163,73],
+    books:[378,76], radio:[70,122], hall:[399,66] };
+  for (const { key, art } of Object.values(townInteriors)) {
+    const [left, top, width, height] = art.lights.night;
+    const atlas = fileURLToPath(new URL(`../src/assets/town-interiors/${key}.webp`, import.meta.url));
+    const pixels = await sharp(atlas).extract({ left, top, width, height }).ensureAlpha().raw().toBuffer();
+    const [x,y] = fixtures[key], source = 4 * (y * width + x), floor = 4 * (235 * width + 315);
+    assert.ok(pixels[source] > pixels[source + 2] + 40 && pixels[source + 3] > 220, key + " lamp");
+    assert.ok(pixels[floor + 2] > pixels[floor] + 25 && pixels[floor + 3] < 180, key + " floor");
+  }
+});
+
 test("the bookshop has a separate raised blind in every phase", () => {
   const { art, scene } = townInteriors["town-books"];
   const blind = art.blind!;

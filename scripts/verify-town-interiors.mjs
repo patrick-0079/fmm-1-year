@@ -1,3 +1,4 @@
+import { openBadgeBook } from "./badge-book-controls.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -458,7 +459,7 @@ florist: [107, 55], baker: [478, 114], maker: [89, 126], post: [79, 100],
   assert.equal(await page.locator(".bag-town-grid button:enabled").count(), 7);
   for (const key of Object.keys(steps)) sameIcon(await iconPixels('canvas[data-town-icon="' + key + '"]'), received[key], key + " persisted icon");
   await page.locator(".bag-close").click();
-  await page.getByRole("tab", { name: "徽章", exact: true }).click();
+  await openBadgeBook(page);
   await page.locator('[data-book-chapter="explore"]').click();
   for (const key of ["florist","post","radio"]) {
     const stamp = page.locator('.achievement-grid canvas[data-stamp-art="town-keepsake-' + key + '"]');

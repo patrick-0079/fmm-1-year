@@ -1,3 +1,4 @@
+import { openBadgeBook, closeBadgeBook } from "./badge-book-controls.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -151,14 +152,9 @@ try {
     await page.waitForFunction(() => document.querySelector(".entry-progress")?.getAttribute("aria-valuetext") === "75.0%");
     assert.equal(await meter.getAttribute("aria-valuetext"), "75.0%");
     if (restored) assert.equal(albumRequests, 2, "the journal recovered its failed cover before the game started");
-    const badges = page.getByRole("tab", { name: "徽章", exact: true });
-    await badges.click();
-    assert.ok(await page.getByRole("tabpanel", { name: "徽章", exact: true }).isVisible());
-    assert.equal(await page.locator(":modal").count(), 0);
+    assert.equal(await page.locator(".achievement-book").count(), 0);
     // Legacy saves also retain the original public letter from Kerry as already read.
     const historical = ["day-secrets", "gifts", "letter-kerry", "wreath"];
-    assert.equal(await page.locator(".achievement-count strong").textContent(), `${restored ? historical.length : 0} / ${achievementDefinitions.length}`);
-    await page.getByRole("tab", { name: "地图", exact: true }).click();
     cover.release();
     await Promise.all([starting.seen, page.waitForFunction(() => {
       const bar = document.querySelector(".entry-progress");
@@ -215,11 +211,11 @@ try {
     await page.getByRole("button", { name: restored ? /继续上次的冒险/ : /开始小冒险/ }).click();
     const current = page.locator(".scene-wrap");
     assert.equal(await current.getAttribute("data-current-map"), restored ? "town-radio" : "room");
+    const book = await openBadgeBook(page);
+    assert.equal(await book.locator(".achievement-count strong").textContent(), `${restored ? historical.length : 0} / ${achievementDefinitions.length}`);
+    await closeBadgeBook(page);
     if (restored) {
-      await badges.click();
-      assert.equal(await page.locator(".achievement-count strong").textContent(), `${historical.length} / ${achievementDefinitions.length}`);
       assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("nemu-anniversary-v1")).achievements.earned.sort()), historical);
-      await page.getByRole("tab", { name: "地图", exact: true }).click();
       assert.ok(await page.locator(".achievement-flash").isHidden(), "loading legacy achievements must stay silent");
     }
     await page.locator(".bag-toggle").click();
@@ -375,14 +371,10 @@ try {
     await held.seen;
     await page.waitForFunction(() => parseFloat(document.querySelector('[data-speed="assets"]')?.textContent) > 0);
     assert.equal(await readout.locator('[data-speed="film"]').innerText(), "0 B/s");
-    await page.getByRole("tab", { name: "徽章", exact: true }).click();
-    const book = page.getByRole("tabpanel", { name: "徽章", exact: true });
-    assert.ok(await book.isVisible());
+    assert.equal(await page.locator(".achievement-book").count(), 0);
     assert.ok(await page.locator("#loading-debug").isVisible());
     held.release();
     await page.locator("#game-debug-panel .debug-network:visible").waitFor();
-    assert.ok(await book.isVisible());
-    await page.getByRole("tab", { name: "地图", exact: true }).click();
     assert.ok(await page.locator("#game-debug-panel").isVisible());
     const panel = page.locator("#game-debug-panel");
     const wardrobe = panel.locator('[data-debug="wardrobe"]');

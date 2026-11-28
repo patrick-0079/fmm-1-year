@@ -55,11 +55,56 @@ async function sky(rgb, alpha, rect, phase) {
   return sharp(pixels, { raw: { width, height, channels: 4 } }).png().toBuffer();
 }
 
-function light(phase, [x, y]) {
-  const settings = { dawn: ["#fff0bd", .13, "#bb8993", .11], day: ["#ffffff", 0, "#ffffff", 0], dusk: ["#edaa6c", .19, "#785674", .28], night: ["#404875", .45, "#252b51", .54] };
+// Logical map coordinates. Each pool falls from a visible fixture onto its own work surface.
+const roomLamps = {
+  florist: [{ x: 190, y: 72, rx: 79, ry: 69, glass: "sconce", trim: "#536a53" }],
+  baker: [{ x: 76, y: 122, rx: 85, ry: 54, glass: "embers" }],
+  maker: [{ x: 320, y: 166, rx: 82, ry: 52, glass: "task" }],
+  post: [{ x: 163, y: 73, rx: 82, ry: 65, glass: "sconce", trim: "#876247" }],
+  books: [{ x: 378, y: 76, rx: 86, ry: 65, glass: "sconce", trim: "#716448" }],
+  radio: [{ x: 70, y: 122, rx: 77, ry: 53, glass: "shade" }],
+  hall: [
+    { x: 173, y: 66, rx: 55, ry: 57, glass: "lantern" },
+    { x: 380, y: 73, rx: 40, ry: 48, glass: "shade" },
+    { x: 399, y: 66, rx: 53, ry: 57, glass: "lantern" },
+    { x: 413, y: 74, rx: 40, ry: 48, glass: "shade" },
+  ],
+};
+
+function wallSconce({ x, y, trim }) {
+  // Spun metal cap, wall shoe and a fluted milk-glass globe.
+  return `<g transform="translate(${x} ${y})" stroke-linejoin="round">
+    <path d="M-2 -17Q0 -20 2 -17V-6H-2Z" fill="${trim}" stroke="#554c45"/>
+    <path d="M0 -15L-5 -12V-8" stroke="#a98853" stroke-width="2" fill="none"/>
+    <path d="M-8 -4Q-7 -8 -4 -9H0Q4 -7 6 -4Z" fill="${trim}" stroke="#554c45"/>
+    <path d="M-7 -3Q-8 2 -5 6L-2 8 2 7Q6 3 5 -3Z" fill="#deca91" stroke="#806e51"/>
+    <path d="M-5 -2Q-6 3 -3 5M2 -2Q3 2 1 5" stroke="#f7edc6" stroke-width="1.3" fill="none"/>
+    <path d="M-3 7H2L1 9H-2Z" fill="#826744"/>
+  </g>`;
+}
+
+const litGlass = {
+  sconce: '<path d="M-6 -3H4Q5 3 1 6L-2 7Q-7 3 -6 -3Z"/>',
+  embers: '<path d="M-12 1L-9 -1 -6 0 -5 -4 -2 -1 1 -2 3 -6 5 -2 9 -3 8 0 13 1 9 3 -8 3Z" fill="#ffac52"/>',
+  task: '<ellipse rx="4.6" ry="1.4" transform="rotate(24)"/>',
+  shade: '<ellipse rx="5" ry="1.7"/>',
+  lantern: '<path d="M-2.9 -4H2.7L2 3.6H-2Z"/>',
+};
+function light(phase, place) {
+  const settings = { dawn: ["#fff0bd", .13, "#bb8993", .11], day: ["#ffffff", 0, "#ffffff", 0],
+    dusk: ["#c498ac", .15, "#736583", .27], night: ["#343d67", .53, "#252b51", .59] };
   const [a, ao, b, bo] = settings[phase];
-  const warmth = phase === "night" ? .22 : phase === "dusk" ? .1 : 0;
-  return `<defs><linearGradient id="wash" x2=".75" y2="1"><stop stop-color="${a}" stop-opacity="${ao}"/><stop offset="1" stop-color="${b}" stop-opacity="${bo}"/></linearGradient><radialGradient id="lamp"><stop stop-color="#ffc47e" stop-opacity="${warmth}"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs><rect width="600" height="400" fill="url(#wash)"/><ellipse cx="${x}" cy="${y - 28}" rx="106" ry="72" fill="url(#lamp)"/>`;
+  const power = phase === "night" ? 1 : phase === "dusk" ? .38 : 0;
+  const pools = roomLamps[place];
+  const falloff = '<radialGradient id="falloff"><stop stop-color="black" stop-opacity=".94"/><stop offset=".45" stop-color="black" stop-opacity=".54"/><stop offset="1" stop-color="black" stop-opacity="0"/></radialGradient>';
+  const glow = '<radialGradient id="glow"><stop stop-color="#ffedb2" stop-opacity=".53"/><stop offset=".32" stop-color="#ffd78b" stop-opacity=".24"/><stop offset="1" stop-color="#ffc478" stop-opacity="0"/></radialGradient>';
+  const ellipse = (l, fill, dy = 0, size = 1) => `<ellipse cx="${l.x}" cy="${l.y + dy}" rx="${l.rx * size}" ry="${l.ry * size}" fill="${fill}"/>`;
+  const mask = pools.map(l => ellipse(l, "url(#falloff)", 9)).join("");
+  const warmth = pools.map(l => ellipse(l, "url(#glow)", 9) + ellipse(l, "url(#glow)", 0, .29) +
+    `<g transform="translate(${l.x} ${l.y})" fill="#fff5c7">${litGlass[l.glass]}</g>`).join("");
+  return `<defs><linearGradient id="wash" x2=".75" y2="1"><stop stop-color="${a}" stop-opacity="${ao}"/><stop offset="1" stop-color="${b}" stop-opacity="${bo}"/></linearGradient>${falloff}${glow}
+    <mask id="lit"><rect width="600" height="400" fill="white"/><g opacity="${power}">${mask}</g></mask></defs>
+    <rect width="600" height="400" fill="url(#wash)" mask="url(#lit)"/><g opacity="${power}">${warmth}</g>`;
 }
 
 async function compile(place) {
@@ -115,6 +160,8 @@ async function compile(place) {
     }
     base = await sharp(original).composite(layers).png().toBuffer();
   }
+  const sconces = roomLamps[place].filter(lamp => lamp.glass === "sconce");
+  if (sconces.length) base = await sharp(base).composite([{ input: svg(sconces.map(wallSconce).join("")) }]).png().toBuffer();
   const backdrop = await register(base);
   const [left, top, width, height, maskTop] = windows[place];
   const glass = { left, top, width, height };
@@ -124,7 +171,7 @@ async function compile(place) {
   if (place === "books") frames.blind = { lowered: {}, raised: {} };
   for (const phase of phases) {
     frames.backgrounds[phase] = backdrop;
-    frames.lights[phase] = await trimmed(svg(light(phase, plan.actions[0].anchor), 1), 1);
+    frames.lights[phase] = await trimmed(svg(light(phase, place), 1), 1);
     const exterior = await sky(glassRGB, glassAlpha, glass, phase);
     frames.skies[phase] = await register(exterior, left / 2, top / 2);
     if (frames.blind) {

@@ -1,5 +1,5 @@
 import { readProgress, SAVE_KEY } from "../src/core";
-import { playDuelMove, qianxiaoMove, startDuel, type Duel } from "../src/qianxiao-duel";
+import { friendlySpell, playDuelMove, qianxiaoMove, startDuel, suggestedMove } from "../src/qianxiao-duel";
 import type { World } from "../src/world";
 import { arriveOnShift, waitForVisit, waitOnBench } from "./resident-visits";
 
@@ -42,14 +42,13 @@ export async function verifyDuelStamp(world:World) {
   while(!g.winner) {
     if(g.turn==="qianxiao"){playDuelMove(g,qianxiaoMove(g)!);continue;}
     await waitForVisit(()=>!!document.querySelector(".duel-panel [data-end-turn]:enabled"),"浅笑没有结束回合");
-    const visible:Duel={...g,turn:"qianxiao",player:g.qianxiao,qianxiao:g.player};
-    const move=qianxiaoMove(visible)!;
+    const move=suggestedMove(g)!;
     if(move.kind==="end")press("[data-end-turn]");
     else {
       press(move.kind==="attack"?'[data-monster="'+move.monster+'"]':'[data-card="'+move.card+'"]');
       if(move.kind==="spell" || move.kind==="attack"){
-        const healing=move.kind==="spell" && g.player.hand.find(c=>c.id===move.card)?.kind==="wish";
-        press('[data-side="'+(healing?"player":"qianxiao")+'"][data-target="'+move.target+'"]');
+        const friendly=move.kind==="spell" && friendlySpell(g.player.hand.find(c=>c.id===move.card)!.kind);
+        press('[data-side="'+(friendly?"player":"qianxiao")+'"][data-target="'+move.target+'"]');
       }
     }
     playDuelMove(g,move);

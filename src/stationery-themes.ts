@@ -24,12 +24,13 @@ export function applyStationeryTheme(element: HTMLElement, letterId?: string) {
   element.dataset.stationeryTheme = custom ? letterId : "default";
   element.toggleAttribute("data-motif-upper-right", theme.motifPlacement === "upper-right");
   element.toggleAttribute("data-neutral-stock", theme.neutralStock === true);
-  const slices = theme.paperSlices;
+  const slices = custom?.paper ? custom.paperSlices : theme.paperSlices;
   element.toggleAttribute("data-paper-slices", Boolean(slices));
   element.toggleAttribute("data-paper-corners-only", Boolean(slices && theme.paperCornersOnly));
   element.style.setProperty("--mail-paper-slices", slices ? slices.join(" ") + " fill" : "");
-  // Scale all four sides from the same source-pixel ratio as the left margin.
-  const widths = slices?.map(size => `calc(var(--margin-art) * ${size} / ${slices[3]})`);
+  // Fit the wider illustrated margin and use its scale for both axes of every corner.
+  const widths = slices?.map(size => `calc(var(--margin-art) * ${size} / ${Math.max(slices[1], slices[3])})`);
+  element.style.setProperty("--mail-paper-left-corner", widths?.[3] ?? "");
   element.style.setProperty("--mail-paper-widths", widths?.join(" ") ?? "");
   element.style.setProperty("--mail-paper-top-corner", widths?.[0] ?? "");
   element.style.setProperty("--mail-paper-right-corner", widths?.[1] ?? "");

@@ -19,7 +19,9 @@ async function verifyLongLetterStack(reader: HTMLElement) {
   const body = document.createElement("div");
   body.className = "reader-body";
   sample.hidden = false;
-  sample.append(body);
+  const header = document.createElement("header");
+  header.innerHTML = '<h3>测试信箱</h3><div class="reader-tools"><button class="reader-close">收起</button></div>';
+  sample.append(header, body);
   reader.after(sample);
   const cleanups: (() => void)[] = [];
   const items = Array.from({ length: 100 }, (_, i) => ({
@@ -131,7 +133,7 @@ async function verifyLongLetterStack(reader: HTMLElement) {
     deliver?.([extra, ...items], [...unread]);
     if (body.dataset.openLetterId !== "letter-1" || document.activeElement !== active || pageNumber.textContent !== lastPage)
       throw new Error("阅读期间收到新信打断了原信");
-    body.querySelector<HTMLButtonElement>(".mail-fold")!.click();
+    sample.querySelector<HTMLButtonElement>(".mail-fold")!.click();
     await waitForReading(() => body.dataset.mailState === "box", "无法把信放回信摞");
     await select("letter-1");
     if (document.activeElement !== front() || front().dataset.sealed !== "false")
@@ -157,7 +159,7 @@ async function verifyLongLetterStack(reader: HTMLElement) {
       throw new Error("下一封短笺未回到第一页或仍出现翻页控件");
     if (body.querySelector<HTMLElement>(".mail-sheet")!.dataset.stationeryTheme !== kerry)
       throw new Error("信纸展开后使用了其他来信的样式");
-    body.querySelector<HTMLButtonElement>(".mail-fold")!.click();
+    sample.querySelector<HTMLButtonElement>(".mail-fold")!.click();
     await waitForReading(() => body.dataset.mailState === "box", "定制信笺没有放回");
     if (front().dataset.stationeryTheme !== kerry || front().dataset.sealed !== "false")
       throw new Error("放回已拆信时丢失了作者样式或重新出现了蜡封");

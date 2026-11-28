@@ -118,10 +118,11 @@ export async function verifyTownResidents(world: World, log: (line: string) => v
     assert(world.scene === ARCADES[game].scene && arcade.querySelector(".arcade-title")?.textContent === ARCADES[game].title, "打开了错误的游戏");
     arcade.querySelector<HTMLButtonElement>(".arcade-close")!.click();
   }
-  const book = document.querySelector<HTMLElement>(".achievement-book")!;
-  const openBook = () => document.querySelector<HTMLButtonElement>("#badges-tab")!.click();
-  const closeBook = () => document.querySelector<HTMLButtonElement>("#maps-tab")!.click();
+  const bagClick = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click();
+  const openBook = () => { bagClick(".bag-toggle"); bagClick('.bag-tabs [data-tab="keepsakes"]'); bagClick("[data-achievement-book]"); };
+  const closeBook = () => { bagClick(".achievement-back"); bagClick(".bag-close"); };
   openBook();
+  const book = document.querySelector<HTMLElement>(".inventory-panel .achievement-book")!;
   book.querySelector<HTMLButtonElement>('[data-book-chapter="daily"]')!.click();
   book.querySelector<HTMLButtonElement>('[data-book-pick="friends"]')!.click();
   const townProgress = () => [...book.querySelectorAll(".achievement-detail li")]
