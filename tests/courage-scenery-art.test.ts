@@ -11,6 +11,12 @@ import { courageLandmarks, courageRareBloomBounds } from "../src/courage-layout.
 const atlasFile = fileURLToPath(new URL("../src/assets/courage-canopy.webp", import.meta.url));
 const decoded = sharp(atlasFile).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
 
+function alphaAt(data: Uint8Array, width: number, frame: AtlasEntry, x: number, y: number) {
+  const [, sx, sy, w, h, ox, oy] = frame;
+  if (x < ox || y < oy || x >= ox + w || y >= oy + h) return 0;
+  return data[(sy + y - oy) * width + sx + x - ox];
+}
+
 test("low daisies leave the paths clear and the entire actor in front of the bench-side flowers", async () => {
   const { data, info } = await decoded;
   const scale = 15 / 16;
@@ -58,39 +64,70 @@ test("every courage foreground frame fits the atlas and painting, with a clear s
   }
 });
 
-test("climbing spikes, iris bouquets and hedge daisies keep their painted gaps", async () => {
+test("low blooms around the garden are drawn entirely underneath the player", async () => {
   const { data, info: { width } } = await decoded;
-  function alphaAt(frame: AtlasEntry, px: number, py: number) {
-    const [, sx, sy, w, h, x, y] = frame;
-    if (px < x || py < y || px >= x + w || py >= y + h) return 0;
-    return data[(sy + py - y) * width + sx + px - x];
+  // Native painting coordinates at petals and leaves that used to show through the actor.
+  const beds = [
+    [1417, 786], [1275, 704], [1470, 852], [1395, 878], // beyond the bench and around (1338,757)
+    [855, 650], [1035, 699], [1030, 836],                // both banks and the stream's end
+    [940, 182], [1310, 245], [1364, 251], [1446, 251],  // theatre and Rabe's lane
+    [1505, 519], [1493, 582],                             // apple track
+    [60, 200], [106, 250], [159, 365], [31, 582],         // western approach
+    [98, 860], [251, 902], [1122, 909], [1346, 904],      // flowers inside the southern fence
+  ];
+  for (const [cx, cy] of beds) {
+    for (const frame of couragePlantingFrames) {
+      for (let y = cy - 3; y <= cy + 3; y++) {
+        for (let x = cx - 3; x <= cx + 3; x++) {
+          assert.equal(alphaAt(data, width, frame, x, y), 0, `${frame[0]} covers low flowers at ${x},${y}`);
+        }
+      }
+    }
   }
+});
+
+test("tall flower spikes and waterside iris bouquets keep their painted gaps", async () => {
+  const { data, info: { width } } = await decoded;
 
   type Pixels = readonly (readonly [number, number])[];
   const checks: readonly [string, Pixels, Pixels][] = [
     ["hollyhock", [[106, 602], [103, 621], [99, 645]], [[100, 594], [111, 620], [121, 620]]],
     ["spring-iris", [[1045, 252], [1062, 258]], [[1057, 245], [1055, 240]]],
     ["sluice-iris", [[1014, 397], [1038, 410]], [[1004, 402], [1046, 405]]],
-    ["east-hedge-gold", [[1310, 245], [1325, 242]], [[1303, 243], [1333, 243]]],
-    ["theater-east-daisy", [[939, 166], [939, 182]], [[927, 165], [932, 176]]],
   ];
   for (const [id, solids, gaps] of checks) {
     const frame = couragePlantingFrames.find(([name]) => name === id)!;
     assert.ok(frame, id);
-    for (const [x, y] of solids) assert.ok(alphaAt(frame, x, y) >= 220, id + " painted petal or stem");
-    for (const [x, y] of gaps) assert.ok(alphaAt(frame, x, y) <= 8, id + " open ground between leaves");
+    for (const [x, y] of solids) assert.ok(alphaAt(data, width, frame, x, y) >= 220, id + " painted petal or stem");
+    for (const [x, y] of gaps) assert.ok(alphaAt(data, width, frame, x, y) <= 8, id + " open ground between leaves");
   }
   function groupAlpha(prefix: string, x: number, y: number) {
     const group = couragePlantingFrames.filter(([name]) => name.startsWith(prefix));
-    return Math.max(...group.map(frame => alphaAt(frame, x, y)));
+    return Math.max(0, ...group.map(frame => alphaAt(data, width, frame, x, y)));
   }
   for (const [x, y] of [[1432, 632], [1435, 640], [1440, 625]]) {
     assert.ok(groupAlpha("bench-", x, y) < 8, "dirt path behind the east pink shrubs");
   }
-  for (const [x, y] of [[563, 905], [561, 910], [566, 913]]) {
-    assert.ok(groupAlpha("gate-west-", x, y) < 8, "dirt path behind the south planting");
-  }
+});
 
+test("raised flowering shrubs keep both their painted trunks and their blossoms when the player walks behind", async () => {
+  const { data, info: { width } } = await decoded;
+  // Native painting samples at the branch fork and one of the flowers above it.
+  for (const [name, trunkX, trunkY, blossomX, blossomY] of [
+    ["east-apple-daisy", 1484, 492, 1474, 432],
+    ["north-flower-tree", 1054, 138, 1057, 55],
+    ["north-west-pink", 428, 72, 447, 21],
+    ["top-east-pink", 1330, 102, 1336, 48],
+    ["nurse-east-white", 1509, 253, 1508, 194],
+    ["bench-edge-pink", 1483, 774, 1484, 711],
+    ["bench-left-pink", 1408, 734, 1407, 674],
+    ["bench-right-pink", 1496, 681, 1459, 668],
+  ] as const) {
+    const frame = couragePlantingFrames.find(([id]) => id === name)!;
+    assert.ok(courageSightlineNames.has(name), name);
+    assert.ok(alphaAt(data, width, frame, trunkX, trunkY) >= 220, name + " trunk");
+    assert.ok(alphaAt(data, width, frame, blossomX, blossomY) >= 220, name + " blossom");
+  }
 });
 
 test("the nursery and raised rocks stay in the ground painting and block the player's feet", () => {
@@ -121,13 +158,13 @@ test("the two collectible garden flowers keep their original roots while the gro
   }
 });
 
-test("dense tree crowns, the puppet stage and rolling track reveal the actor's face and retain cover around it", async () => {
+test("dense crowns, the bird perch, the puppet stage and the rolling track leave the actor's face visible", async () => {
   const { data, info: { width } } = await decoded;
   const scale = 15 / 16;
   for (const [id, x, y] of [
     ["apple-tree", 1264, 321], ["nw-tree", 192, 104], ["north-tree", 656, 66],
     ["ancient-tree", 457, 287], ["theatre", 723, 134], ["theatre", 727, 161],
-    ["rolling-track", 1199, 525],
+    ["rolling-track", 1199, 525], ["bird-perch", 186, 169],
   ] as const) {
     assert.ok(courageSightlineNames.has(id));
     const [, sx, sy, w, h, ox, oy] = couragePropFrames.find(([name]) => name === id)!;

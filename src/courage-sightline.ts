@@ -3,7 +3,9 @@ import { courageActorScale } from "./courage-actors.ts";
 // Taller foreground structures that can conceal the whole face of a walking actor.
 export const courageSightlineNames: ReadonlySet<string> = new Set([
   "ancient-tree", "nw-tree", "north-tree", "apple-tree",
-  "theatre", "rolling-track", "sluice", "courage-flower",
+  "east-apple-daisy", "north-flower-tree", "north-west-pink", "top-east-pink", "nurse-east-white",
+  "bench-edge-pink", "bench-left-pink", "bench-right-pink",
+  "theatre", "rolling-track", "sluice", "bird-perch", "courage-flower",
 ]);
 
 export const courageFaceSamples = [-31, -26, -21].flatMap(y =>
