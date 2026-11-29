@@ -49,7 +49,14 @@ export class AstrolabeQuest {
     this.refresh(false);
   }
   private commit(move:(state:AstrolabeState)=>boolean) {
-    const changed = this.saveMove(move);
+    let litHere = false;
+    const changed = this.saveMove(state => {
+      const wasLit = starLit(state);
+      const moved = move(state);
+      litHere = moved && !wasLit && starLit(state);
+      return moved;
+    });
+    if (litHere) this.inventory.grant("echoBrooch");
     if (changed) this.refresh();
     return changed;
   }

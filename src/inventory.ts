@@ -1,5 +1,6 @@
 import { renderFlowerBook } from "./flower-book";
 import { courageCardCover, renderCourageCard } from "./courage-card";
+import type { SouvenirReceipt } from "./souvenir-receipt";
 import type { CourageDiscoveryId } from "./courage-discovery-state";
 import { revealGame } from "./game-viewport";
 import { rainbowFlowers } from "./rainbow-flowers";
@@ -57,6 +58,7 @@ export class Inventory {
   get state() { return this.fittingRoom ?? this.earned; }
   onEquip: () => void = () => {};
   onKeepsakeCollected: () => void = () => {};
+  onSouvenir: (receipt: SouvenirReceipt) => void = () => {};
   canSave = () => true;
   notebookState: () => { astrolabe: AstrolabeState; listened: boolean } | null = () => null;
   mailbox?: () => LetterList;
@@ -225,22 +227,22 @@ export class Inventory {
     this.root.querySelector<HTMLElement>(".ruin-journal-paper")?.focus({ preventScroll: true });
   }
   collectBouquet() {
-    if (this.hasBouquet()) return;
+    if (!this.canCollect() || this.hasBouquet()) return;
     this.earned.bouquet = true;
     this.save();
     this.onKeepsakeCollected();
     this.render();
     sfx("match");
-    this.toast("收到了青芽的洋桔梗");
+    this.onSouvenir({kind:"keepsake", id:"bouquet"});
   }
   collectFlowerMap() {
-    if (this.earned.flowerMap) return;
+    if (!this.canCollect() || this.earned.flowerMap) return;
     this.earned.flowerMap = true;
     this.save();
     this.onKeepsakeCollected();
     this.render();
     sfx("match");
-    this.toast("小叶子的手绘地图已放进背包的「纪念物」");
+    this.onSouvenir({kind:"keepsake", id:"flower-map"});
   }
   openFlowerMap() {
     if (this.earned.flowerMap) this.openKeepsakeDetail("flower-map");
@@ -288,6 +290,7 @@ export class Inventory {
   get followingPet() { return this.earned.equipped.pet; }
   get wearingWreath() { return this.earned.equipped.head === "wreath"; }
   setCompanion(id: "petCat" | "petBunny", follow: boolean) {
+    if (!this.canCollect()) return false;
     const first = follow && grantItem(this.earned,id);
     for (const outfit of [this.earned, this.fittingRoom]) {
       if (outfit && (follow || outfit.equipped.pet === id)) outfit.equipped.pet = follow ? id : null;
@@ -296,6 +299,7 @@ export class Inventory {
     if (follow) this.world.onAchievementEvent(id);
     this.sync();
     this.render();
+    if (first) this.onSouvenir({kind:"item", id});
     return first;
   }
   private startFitting() {
@@ -336,12 +340,12 @@ export class Inventory {
     this.root.querySelector<HTMLButtonElement>(".bag-close")!.focus({ preventScroll: true });
   }
   grant(id: ItemId, announce = true) {
-    if (!grantItem(this.earned, id)) return false;
+    if (!this.canCollect() || !grantItem(this.earned, id)) return false;
     this.save();
     this.render();
     if (announce) {
       sfx("match");
-      this.toast(`获得纪念品：${ITEMS[id].name} · 按 B 打开背包`);
+      this.onSouvenir({kind:"item", id});
     }
     return true;
   }
@@ -380,6 +384,15 @@ export class Inventory {
   }
   private sync() {
     this.world.equipment = { ...this.state.equipped };
+  }
+  private canCollect() {
+    if (!this.canSave()) return false;
+    // A receipt in another tab may already exist before its storage event arrives.
+    try {
+      const raw = this.storage?.getItem(INVENTORY_KEY);
+      if (raw) mergeInventoryReceipts(this.earned, readInventory(raw));
+    } catch { /* Keep rewards available for this session. */ }
+    return true;
   }
   syncSavedInventory(raw: string) {
     // A reset is followed by a new save generation. Never merge old prizes back into that write.

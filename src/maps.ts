@@ -315,8 +315,8 @@ export const scenes: Record<SceneId, Scene> = {
       polygon("放映区西花箱", [[628,267],[636,264],[639,267],[634,274],[628,274]]),
       polygon("放映区东灯盆", [[793,259],[807,258],[810,265],[806,273],[797,273],[790,270]]),
       polygon("放映区东南花架", [[781,327],[802,330],[807,334],[807,341],[802,341],[800,337],[783,335],[780,340],[776,338]]),
-      polygon("勇气花门西脚", [[391,549],[399,548],[403,553],[403,566],[391,567],[388,560]]),
-      polygon("勇气花门东脚", [[478,550],[486,550],[491,558],[488,566],[476,567],[475,560]]),
+      polygon("南侧花拱门西脚", [[391,549],[399,548],[403,553],[403,566],[391,567],[388,560]]),
+      polygon("南侧花拱门东脚", [[478,550],[486,550],[491,558],[488,566],[476,567],[475,560]]),
     ],
     hazards: [],
     spots: [
@@ -374,16 +374,6 @@ export const scenes: Record<SceneId, Scene> = {
         radius: 85,
         color: "#66bfd8",
       },
-      {
-        id: "garden-gate",
-        title: "去勇气花园",
-        portal: "challenge",
-        portalExit: "return-gate",
-        x: 450,
-        y: 563,
-        approach: { x: 450, y: 550 },
-        color: "#89b77c",
-      },
     ],
   },
   challenge: {
@@ -395,7 +385,7 @@ export const scenes: Record<SceneId, Scene> = {
     walls: [...courageWalls, ...courageLampFootprints],
     hazards: courageHazards,
     spots: [
-      { id:"return-gate", title:"回周年花园", ...courageLandmarks.gate,
+      { id:"return-gate", title:"回周年花园右侧小路", ...courageLandmarks.gate,
         portal:"garden", portalExit:"garden-gate", approach:{x:676,y:880}, color:"#67c2d8" },
       { id:"courage", title:"摘一朵勇气之花", ...courageLandmarks.courage,
         approach:{x:1134,y:149}, radius:52, markerOffset:23, color:"#e4b458",

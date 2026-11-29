@@ -1,10 +1,10 @@
 .achievement-flash {
-  position: fixed;
+  position: absolute;
   z-index: 1000;
-  inset: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
+  inset: auto;
   margin: 0;
   width: max-content;
-  max-width: min(22em, calc(100vw - 28px));
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -17,10 +17,18 @@
   box-shadow: 1px 3px 6px #52423345;
   font: 600 clamp(12px, 1.3vw, 15px)/1.4 system-ui, sans-serif;
 }
+.achievement-flash[popover] { position: fixed; }
+.scene-wrap:has(> .achievement-flash:not([hidden])) > .toast.visible {
+  left: calc(var(--achievement-free-width) / 2);
+  max-width: calc(var(--achievement-free-width) - 12px);
+}
 .achievement-flash[hidden] { display: none; }
 .achievement-flash > .achievement-stamp { width: 36px; height: 36px; flex: none; }
 .achievement-flash small, .achievement-flash strong { display: block; }
 .achievement-flash small { font-size: 11px; color: #795956; }
+@media (max-width: 360px) {
+  .achievement-flash { padding-block: 5px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .achievement-flash > .achievement-stamp { animation: anniversary-stamp .24s ease-out; }
   @keyframes anniversary-stamp { from { transform: scale(1.25) rotate(-10deg); opacity: .4; } }

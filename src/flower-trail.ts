@@ -1,7 +1,7 @@
 import flowerAtlas from "./assets/rainbow-flowers-v15.webp";
 import { sceneImage } from "./texture-cache";
 import { drawPrismCircle } from "./prism-circle";
-import { rainbowFlowers, rainbowFlowerBounds, rainbowIds, pickRainbow, meadowOpen, meadowGate, rainbowReminderStrength } from "./rainbow-flowers";
+import { rainbowFlowers, rainbowFlowerBounds, rainbowIds, meadowOpen, meadowGate, rainbowReminderStrength } from "./rainbow-flowers";
 import type { World } from "./world";
 import { sfx } from "./sound";
 import { courageRainbowBloom } from "./courage-scenery";
@@ -18,7 +18,8 @@ export class FlowerTrail {
     this.firstExplorationTime = undefined;
     this.setPreviewOpen(false);
   }
-  constructor(private world: World, private found: () => string[], private save: () => void, private toast: (text: string) => void) {
+  constructor(private world: World, private found: () => string[],
+    private pick: (id: string) => typeof rainbowFlowers[number] | undefined, private toast: (text: string) => void) {
     world.canEnter = scene => scene !== "meadow" || this.preview || meadowOpen(found());
     const available = world.available, tick = world.onTick;
     world.available = spot => {
@@ -62,9 +63,10 @@ export class FlowerTrail {
   }
   interact(id: string) {
     if (rainbowIds.includes(id)) {
-      const found = this.found(), flower = pickRainbow(found,this.world.scene,id);
+      const flower = this.pick(id);
       if (flower) {
-        this.save(); this.refresh(); sfx(found.length === 7 ? "complete" : "match");
+        const found = this.found();
+        this.refresh(); sfx(found.length === 7 ? "complete" : "match");
         this.toast(found.length === 7 ? "七色花谱集齐了！小叶子左下方的草坪上亮起了七色传送阵，走进阵心就能到花海。" : `拾得${flower.name} · 七色花谱 ${found.length} / 7`);
       }
       return true;

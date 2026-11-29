@@ -3,14 +3,14 @@ import { EVENT_IDS, GAME_IDS, SAVE_KEY, readProgress } from "./core";
 import { mergeCollections } from "./shared-collections";
 import { mergeAchievementProgress, migrateAchievementFacts, reconcileAchievements, recordAchievementFact } from "./achievements";
 import { revealGame } from "./game-viewport";
-import { mountAchievementNotices } from "./achievement-notice";
+import { mountRewardNotices } from "./achievement-notice";
 import { ForegroundPlayClock } from "./playtime";
 import { icon } from "./icons";
 import { World, scenes, type SceneId } from "./world";
 import { isTownInterior } from "./town-interior-id";
 import { townInteriors } from "./town-interiors";
 import { TownInteriorActivities } from "./town-interior-activities";
-import { collectTownKeepsake, mergeTownKeepsakes, townKeepsakeChoice, townKeepsakeInfo } from "./town-keepsakes";
+import { collectTownKeepsake, mergeTownKeepsakes, townKeepsakeChoice } from "./town-keepsakes";
 import { ResidentChats } from "./resident-chats";
 import { InteractionPrompt } from "./interaction-prompt";
 import { resolveCue } from "./interaction-cues";
@@ -43,7 +43,7 @@ import { RoomBass } from "./room-bass";
 import { bassStand, foxNook } from "./room-props";
 import { RoomFox } from "./room-fox";
 import { mountDebugPanel } from "./debug-panel";
-import { meadowOpen } from "./rainbow-flowers";
+import { meadowOpen, pickRainbow } from "./rainbow-flowers";
 import { JOURNEY_KEY, showJourneyStatus, type Journey } from "./journey";
 import { prepareGameResources } from "./texture-cache";
 import { showResourceCount } from "./loading-meter";
@@ -92,6 +92,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   let afterCrossing: (() => void) | undefined;
   const chats = new ResidentChats(() => progress.residents.chats, save);
   const world = new World(document.querySelector("#world")!, chats);
+  const notices = mountRewardNotices(world.canvas);
   const revealMapIfOffscreen = () => {
     const board=world.canvas.parentElement!, rect=board.getBoundingClientRect();
     if (rect.bottom<=0 || rect.top>=window.innerHeight) revealGame(world.canvas);
@@ -287,6 +288,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   const getGardenTape = () => progress.gardenTape;
   const inventory = new Inventory(world, toast);
+  inventory.onSouvenir = receipt => notices.showKeepsake(receipt);
   inventory.gardenDiscoveries = () => finishedDiscoveries(progress.courageDiscoveries);
   inventory.onKeepsakeCollected = save;
   inventory.gardenTape = getGardenTape;
@@ -361,21 +363,23 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     inventory.refreshTownKeepsakes();
     if (first) {
       sfx("match");
-      toast(`收到${townKeepsakeInfo[key].name}`);
+      notices.showKeepsake({kind:"town", id:key, choice:townKeepsakeChoice(book,key)});
     }
     return first;
   }, key => inventory.openTownKeepsakes(key));
   world.townInteriorEffect = () => interiorActivities.roomEffect;
+  function receiveLetter(collect: () => Memory | undefined) {
+    let letter: Memory | undefined;
+    persist(true, () => { letter = collect(); });
+    if (!letter) return false;
+    refreshMailboxViews();
+    sfx("starlight");
+    notices.showKeepsake({kind:"letter", id:letter.id, name:`${letter.author}的来信`});
+    return true;
+  }
   const mail: LetterHandoff = {
     received: id => hasHandedLetter(progress.residents, id),
-    collect: id => {
-      const letter = collectHandedLetter(progress.residents, id);
-      if (!letter) return false;
-      save();
-      sfx("starlight");
-      toast(`收到${letter.author}的来信`);
-      return true;
-    },
+    collect: id => receiveLetter(() => collectHandedLetter(progress.residents,id)),
     read: id => {
       if (!mail.received(id)) return;
       activities.close();
@@ -395,7 +399,12 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   const town = new Town(world, activities, inventory, id => visit(ARCADES[id].scene, "arcade-"+id),
     {
       canSave: canSaveReceipts,
-      story: () => progress.residents, mail, save, notify: toast,
+      story: () => progress.residents, mail, save,
+      deliverPost: () => receiveLetter(() => {
+        if (progress.residents.postDelivered) return;
+        progress.residents.postDelivered = true;
+        return postLetter;
+      }),
       keepsakes: () => progress.townKeepsakes,
       readPost: onReturn => {
         if (progress.residents.postDelivered) inventory.openMail(postLetter.id, onReturn);
@@ -409,7 +418,15 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   };
   const xiaoye = new Xiaoye(world, activities, mail, () => world.currentPhase, () => inventory.collectFlowerMap());
   const suyan = new Suyan(world, activities, mail, gardenLife.residents);
-  const flowerTrail = new FlowerTrail(world, () => progress.rainbowFlowers, save, toast);
+  const flowerTrail = new FlowerTrail(world, () => progress.rainbowFlowers, id => {
+    let flower: ReturnType<typeof pickRainbow>;
+    persist(true, () => { flower = pickRainbow(progress.rainbowFlowers,world.scene,id); });
+    if (flower) {
+      inventory.refreshStoryKeepsakes();
+      if (progress.rainbowFlowers.length === 1) notices.showKeepsake({kind:"keepsake", id:"flower-book"});
+    }
+    return flower;
+  }, toast);
   const campLetterButton = document.querySelector<HTMLButtonElement>(".camp-letter")!;
   const refreshCampLetter = () => {
     campLetterButton.hidden =
@@ -417,12 +434,17 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   };
   const meadow = new NightMeadow(world, () => progress.creditStars, save, () => progress.residents,
     () => { mail.collect(handedLetters.patrick); refreshCampLetter(); }, getGardenTape, () => {
-      if (progress.gardenTape !== "missing" || !canSaveReceipts()) return;
-      progress.gardenTape = "carried";
-      save();
+      let found = false;
+      persist(true, () => {
+        if (progress.gardenTape !== "missing") return;
+        progress.gardenTape = "carried";
+        found = true;
+      });
+      if (!found) return;
       refreshGardenTapeViews();
       sfx("match");
-      toast("拾得周年录像带 · 带回周年花园，放进大屏前的放映机吧。");
+      notices.showKeepsake({kind:"keepsake", id:"garden-tape"});
+      toast("带回周年花园，把录像带放进大屏前的放映机吧。");
     });
   const starQuest = new AstrolabeQuest(world, activities, inventory, () => progress.astrolabe,
     () => progress.echoes.listened, move => {
@@ -431,7 +453,18 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       return changed;
     });
   const ruins = new EchoRuins(world, activities, () => progress.echoes, () => { save(); starQuest.refresh(); });
-  const elders = new Elders(world, activities, () => progress, save, () => starQuest.openNotebook());
+  const elders = new Elders(world, activities, () => progress, () => {
+    let received = false;
+    persist(true, () => {
+      if (progress.residents.guardianInvited) return;
+      progress.residents.guardianInvited = true;
+      received = true;
+    });
+    if (received) {
+      inventory.refreshStoryKeepsakes();
+      notices.showKeepsake({kind:"keepsake", id:"notebook"});
+    }
+  }, () => starQuest.openNotebook());
   const anniversaryVisitors = new AnniversaryVisitors(world, activities, mail);
   const discoveries = new CourageDiscoveries(world, activities, () => progress.courageDiscoveries, (id, step) => {
     if (resetInProgress || sharedResetPending) return;
@@ -442,7 +475,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (acquired) {
       inventory.refreshStoryKeepsakes();
       const count = finishedDiscoveries(progress.courageDiscoveries).length;
-      toast(count === 1 ? "获得古树花园立体卡 · 在背包的纪念物中查看第一处纸景" : `古树花园立体卡 · 已完成 ${count} / ${courageDiscoveries.length} 处发现`);
+      if (count === 1) notices.showKeepsake({kind:"keepsake", id:"courage-card"});
+      else toast(`古树花园立体卡 · 已完成 ${count} / ${courageDiscoveries.length} 处发现`);
       sfx("match");
     }
   });
@@ -904,7 +938,6 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     world.canvas.focus({ preventScroll: true });
     revealMapIfOffscreen();
   };
-  const notices = mountAchievementNotices();
   const achievementContext = () => ({
     townTalked: town.talkedIds,
     owned: inventory.collectedItems,
@@ -917,7 +950,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   refreshAchievements = (announce = true) => {
     const {entries, fresh} = reconcileAchievements(progress, achievementContext());
     inventory.achievementBook.update(entries, progress.achievements.earned.at(-1));
-    if (announce && fresh.length) notices.show(entries.filter(entry => fresh.includes(entry.id)));
+    if (announce && fresh.length) notices.showAchievements(entries.filter(entry => fresh.includes(entry.id)));
     return fresh.length > 0;
   };
   world.onAchievementEvent = event => {

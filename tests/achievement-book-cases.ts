@@ -67,8 +67,10 @@ export async function verifyAchievementBook(world: World, log: (message: string)
   const notice = document.querySelector<HTMLElement>(".achievement-flash")!;
   check(!notice.hidden && notice.textContent?.includes("成就已解锁"), "新成就缺少页面提示");
   const corner = notice.getBoundingClientRect();
-  check(corner.top >= 0 && corner.top <= 20 && innerWidth - corner.right <= 25, "成就提示没有定位在网页右上角");
   const rect = world.canvas.getBoundingClientRect();
+  check(corner.top >= rect.top && corner.bottom <= rect.bottom &&
+    corner.top < rect.top + rect.height / 2 && corner.left >= rect.left &&
+    corner.right <= rect.right && rect.right - corner.right <= 20, "成就提示没有定位在游戏画面右上角");
   check(Math.abs(rect.width - frame.width) < 1 && Math.abs(rect.width / rect.height - 1.5) < .01, "翻册改变游戏画幅");
   check(document.documentElement.scrollWidth <= innerWidth + 1, "徽章册把页面撑宽");
   log(`新档 0/${achievementDefinitions.length}，五章齐全，逐枚翻阅仍在原地，亲手拆礼物后获得第一枚徽章。`);
@@ -112,4 +114,22 @@ export async function verifyAchievementBook(world: World, log: (message: string)
     OscillatorNode.prototype.start = originalStart;
     audioButtons.forEach((control, index) => set(control, originalSettings[index]));
   }
+
+  await world.prepareScene("garden");
+  world.switchScene("garden");
+  for (const [index, id] of ["prism-rose", "prism-calendula"].entries()) {
+    const flower = world.config.spots.find(spot => spot.id === id)!;
+    world.switchScene("garden", flower.approach);
+    world.interact();
+    await wait(() => readProgress(localStorage.getItem(SAVE_KEY)).rainbowFlowers.includes(id), "采花未记入花谱");
+    if (index === 0) {
+      await wait(() => !notice.hidden && notice.dataset.reward === "keepsake", "首次领取花谱缺少纪念物提示");
+      check(notice.querySelector("strong")?.textContent === "七色花谱" && !!notice.querySelector(".bag-flower-cover"),
+        "纪念物提示缺少七色花谱的名称或封面");
+      await wait(() => notice.hidden, "纪念物提示未收起");
+    } else {
+      check(notice.hidden, "增加第二枚花标本时重复发放了花谱");
+    }
+  }
+  log("首次采花时收到七色花谱提示，采下第二朵花后只更新已有花谱。");
 }

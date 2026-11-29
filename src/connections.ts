@@ -2,7 +2,7 @@ import type { SceneId } from "./maps";
 import { townGates, gateSignFoot, type TownGate } from "./gate-layout";
 
 function waymark(c: CanvasRenderingContext2D,g: TownGate) {
-  const p=gateSignFoot(g), standalone=g.kind!=="wicket";
+  const p=gateSignFoot(g), standalone=g.kind==="bridge" || g.kind==="stairs";
   c.save(); c.translate(Math.round(p.x),Math.round(p.y));
   if (standalone) {
     c.fillStyle="#34291f45"; c.beginPath(); c.ellipse(1,0,6,2,0,0,Math.PI*2); c.fill();

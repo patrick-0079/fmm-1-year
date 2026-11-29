@@ -58,7 +58,7 @@ export class Elders {
   private giftingBook = false;
 
   constructor(private world: World, private activities: Activities,
-    private progress: () => Pick<Progress, "astrolabe" | "residents">, private save: () => void,
+    private progress: () => Pick<Progress, "astrolabe" | "residents">, private receiveNotebook: () => void,
     private openNotebook: () => void) {
     const depth = world.getDepthLayers, tick = world.onTick;
     let artScene: string | undefined;
@@ -124,11 +124,7 @@ export class Elders {
     if (line.showNotebook) choices.push({ title: actionOption("翻开遗迹手记"), run: this.openNotebook });
     this.display(scene, page, text, choices, givingBook);
     if (page === "gardenWish" || page === "solved") this.world.chats.introduce(elderPlaces[scene].id);
-    if (givingBook) {
-      residents.guardianInvited = true;
-      this.save();
-      this.world.onToast("获得《遗迹手记》 · 已收入背包");
-    }
+    if (givingBook) this.receiveNotebook();
   }
 
   private display(scene: ElderScene, page: ElderPage, text: string, choices: Choice[], givingBook = false) {
