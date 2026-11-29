@@ -678,7 +678,7 @@ export class World {
     this.path = [];
     this.targetEvent = null;
   }
-  switchScene(scene: SceneId, arrival?: Point, facing: Facing = 0) {
+  switchScene(scene: SceneId, arrival?: Point, facing: Facing = 0, finishArrival?: () => void) {
     if (this.busy || !this.canEnter(scene)) return;
     if (!this.images.has(art[scene])) return;
     this.clearInput();
@@ -697,6 +697,7 @@ export class World {
     this.updateCamera();
     this.onNearby(null);
     this.onScene(scene);
+    finishArrival?.();
     // Paint the arrival while the transition still owns input and is on screen.
     this.draw();
     this.last = 0;
@@ -795,11 +796,10 @@ export class World {
         const { trap, scene } = this.stumble;
         this.stumble = null;
         this.immunity = 2;
-        this.onReturnHome(() => {
-          this.switchScene("room");
+        this.onReturnHome(() => this.switchScene("room", undefined, 0, () => {
           this.lieDown();
           this.onRespawn({ trap, scene });
-        });
+        }));
       }
       return;
     }
