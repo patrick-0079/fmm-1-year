@@ -162,6 +162,7 @@ export async function verifyFullBadgeRoute(world: World, log: (line: string) => 
   await choose("点燃一朵烟花");
   await wait(() => earned("fireworks"), "三朵烟花未盖章");
   await interactAt("garden", "wreath");
+  await wait(() => el(".activity-status").textContent?.includes("捡到一顶花环") === true, "捡起花环后未收到采集回执");
   closeActivity();
   expect(!earned("wreath"), "捡到花环后、戴上前提前盖章");
   el(".bag-toggle").click();
