@@ -371,7 +371,7 @@ export class Nature {
       dawn: "晨露花醒来了",
       day: "",
       dusk: "溪边漂来一只纸船",
-      night: "萤火心愿悄悄出现",
+      night: "愿温暖始终陪伴",
     }[clock.phase];
     document.querySelector(".day-hint")!.textContent = isTownInterior(this.world.scene) ? "走回门垫，从南门回小镇街道。" :
       ruins ? "石廊里的三块铭文，记着一段遗忘的晚安。" : meadow ? "草间有落星，营火旁有一只收着星光的玻璃瓶。" :
