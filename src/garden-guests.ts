@@ -28,4 +28,4 @@ export const gardenGuests = [
   },
 ] as const;
 export type GardenGuest = typeof gardenGuests[number];
-export const peachSpot = {x:gardenGuests[1].x+33,y:gardenGuests[1].y-5};
+export const peachSpot = {x:gardenGuests[1].x+27,y:gardenGuests[1].y+9};

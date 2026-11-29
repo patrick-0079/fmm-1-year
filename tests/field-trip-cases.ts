@@ -27,7 +27,8 @@ export async function verifyFieldTrip(world:World, log:(text:string)=>void) {
   log("从广场沿东北街自动寻路入洞，遗迹南阶返回废轨前");
   const florist=await arriveOnShift(world,"town","npc-florist");
   world.interact();assert(!hud.hidden,"镇民没有开口");
-  await walk("ArrowRight",()=>hud.hidden && world.player.x>florist.x+85);
+  // Leave along the open shopfront to the west. The flower stand borders the east side.
+  await walk("ArrowLeft",()=>hud.hidden && world.player.x<florist.x-85);
   log("持续按方向键走远后小镇对白自动收起，移动仍在继续");
   await world.prepareScene("garden");
   const star=await arriveOnShift(world,"garden","garden-guest-balloon-friend");

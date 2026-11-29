@@ -21,9 +21,9 @@ export interface GardenPerformer {
 const home = Object.fromEntries([...gardenGuests, { ...suyanSpot, id: "suyan" }].map(n => [n.id,{x:n.x,y:n.y}])) as Record<GuestKey,Point>;
 const routes = {
   "balloon-friend": { phases:["dawn","day"], near:home["balloon-friend"], door:{x:256,y:343}, pause:12, wall:"庭院来宾 · 星星" },
-  "picnic-friend": { phases:["day","dusk"], near:{x:617,y:395}, door:{x:560,y:276}, pause:11, wall:"庭院来宾 · 晴糖" },
+  "picnic-friend": { phases:["day","dusk"], near:{x:617,y:395}, door:{x:570,y:282}, pause:11, wall:"庭院来宾 · 晴糖" },
   decorator: { phases:["night","dawn"], near:{x:317,y:413}, door:{x:270,y:344}, pause:9, wall:"庭院来宾 · 霉霉" },
-  suyan: { phases:["dawn","day","dusk","night"], near:{x:635,y:175}, door:{x:558,y:169}, pause:15, wall:"来宾 · 苏颜" },
+  suyan: { phases:["dawn","day","dusk","night"], near:{x:suyanSpot.x+5,y:suyanSpot.y-12}, door:{x:635,y:130}, pause:15, wall:"来宾 · 苏颜" },
 };
 const keys = Object.keys(routes) as GuestKey[];
 const gap=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);

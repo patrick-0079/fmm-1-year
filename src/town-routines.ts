@@ -22,21 +22,21 @@ type Shift = { shift: Schedule; stops: Point[]; doorway?: Point[] };
 export const townLives: Record<TownResidentId, Shift> = {
   post: { shift:"always", stops:[p(239,624)] },
   welcome: { shift:"always", stops:[] },
-  florist: { shift:"morning", stops:[p(448,303)] },
+  florist: { shift:"morning", stops:[p(270,232)] },
   baker: { shift:"morning", stops:[p(766,310)] },
   "flight-keeper": { shift:"morning", stops:[p(785,488)], doorway:[p(789,484)] },
   maker: { shift:"morning", stops:[p(1164,423)] },
-  "blocks-keeper": { shift:"afternoon", stops:[p(1065,551)], doorway:[p(1172,500),p(1166,448),p(1161,422),p(1151,408)] },
+  "blocks-keeper": { shift:"afternoon", stops:[p(1065,551)], doorway:[p(954,474),p(950,470),p(954,434),p(986,406),p(1078,410),p(1146,410),p(1151,408)] },
   walker: { shift:"afternoon", stops:[p(558,718)], doorway:[p(474,815)] },
   xiaoyou: { shift:"always", stops:[p(451,905)], doorway:[p(448,925)] },
   cat: { shift:"afternoon", stops:[p(1184,127)], doorway:[p(1128,157)] },
   bunny: { shift:"evening", stops:[], doorway:[p(755,523)] },
-  guli: { shift:"always", stops:[p(948,332),p(968,352)], doorway:[p(820,324),p(780,316),p(777,289),p(772,270),p(756,252),p(747,252),p(733,252),p(726,250),p(718,246),p(715,245)] },
+  guli: { shift:"always", stops:[p(884,294),p(927,303),p(966,342),p(968,352)], doorway:[p(820,324),p(780,316),p(777,289),p(772,270),p(756,252),p(747,252),p(733,252),p(726,250),p(718,246),p(715,245)] },
   qianxiao: { shift:"always", stops:[p(1198,522)], doorway:[p(1170,469),p(1166,448),p(1161,422),p(1151,408)] },
   "radio-host": { shift:"always", stops:[] },
   "hop-keeper": { shift:"late", stops:[p(514,613)], doorway:[p(497,605)] },
   books: { shift:"late", stops:[p(839,803)] },
-  "snake-keeper": { shift:"late", stops:[p(516,406)], doorway:[p(516,406),p(368,396)] },
+  "snake-keeper": { shift:"late", stops:[p(516,406)], doorway:[p(516,406),p(398,398)] },
   "photo-visitor": { shift:"late", stops:[p(927,464),p(914,480)] },
 };
 export const worksInTown = (id: TownResidentId, shift: TownShift) =>
@@ -64,7 +64,13 @@ export function residentTownScene(id: TownResidentId, phase: TownShift) {
   return station(id, phase)?.scene;
 }
 const streetGeometry = { ...townScene, walls: townScene.walls.filter(w => !w.yieldsOnArrival) };
-const geometry = (scene: TownArea) => scene === "town" ? streetGeometry : townInteriors[scene].scene;
+const bookshop = townInteriors["town-books"].scene;
+// The two shelves leave a gap behind the reading display. 墨桃 takes the visible aisle in front.
+const bookshopAisles = { ...bookshop, walls: [...bookshop.walls, { x: 338, y: 157, w: 36, h: 52 }] };
+function geometry(scene: TownArea) {
+  if (scene === "town") return streetGeometry;
+  return scene === "town-books" ? bookshopAisles : townInteriors[scene].scene;
+}
 const doorIn = (house: TownInterior, scene: TownArea) => scene === "town" ? house.exterior : house.exit;
 const threshold = (house: TownInterior, scene: TownArea) => {
   const door = doorIn(house, scene);

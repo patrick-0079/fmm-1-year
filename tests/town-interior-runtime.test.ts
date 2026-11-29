@@ -121,6 +121,29 @@ test("a departing shopkeeper can walk around a stationary player in the corridor
   }
 });
 
+test("the bookseller crosses in front of the short shelf on her way to the window chair", () => {
+  const room = townInteriors["town-books"];
+  const desk = room.shifts.dusk!.foot, chair = room.shifts.night!.foot;
+  const shelf = room.art.props.find(prop => prop.name === "阅读角短架")!;
+  const [, , width, , left] = shelf.variants.night;
+  assert.ok(canTravelBetween(desk, chair, room.scene), "the player can still walk behind the display");
+  for (const player of [empty, { x: 354, y: 217 }]) {
+    const cast = new TownRoutines("dusk"), bookseller = cast.people.get("books")!;
+    let crossedDisplay = false;
+    for (let frame = 0; frame < 600; frame++) {
+      cast.tick(1 / 30, "night", player, view, null, undefined, false, "town-books");
+      if (bookseller.x >= left && bookseller.x <= left + width / room.art.scale) {
+        crossedDisplay = true;
+        assert.ok(bookseller.y >= shelf.depth, "the display must be drawn behind the bookseller");
+      }
+      if (bookseller.status === "present") break;
+    }
+    assert.ok(crossedDisplay);
+    assert.deepEqual(feet(bookseller), chair);
+    assert.deepEqual(bookseller.approach, room.shifts.night!.approach);
+  }
+});
+
 test("indoor props sort at their supporting footprint and all actions stay reachable", () => {
   for (const room of Object.values(townInteriors)) {
     const id = townInteriorId(room.key);

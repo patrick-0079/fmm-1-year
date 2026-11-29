@@ -99,7 +99,7 @@ test("every authored approach, subject centre and highlight selects its own obje
 
 test("the taller garden screen leaves the neighbouring guests clickable", () => {
   const spots = scenes.garden.spots;
-  assert.equal(clickedInteraction({ x: 665, y: 173 }, spots)?.id, "garden-guest-suyan");
+  assert.equal(clickedInteraction({ x: 625, y: 144 }, spots)?.id, "garden-guest-suyan");
   assert.equal(clickedInteraction({ x: 710, y: 145 }, spots)?.id, "visitor-pigeon");
   assert.equal(clickedInteraction({ x: 780, y: 163 }, spots), undefined);
 });

@@ -46,6 +46,12 @@ test("every trunk in the courage garden stands on painted lawn clear of the stre
   }
 });
 
+test("the southeast lawn is clear across the former birch while the daisies keep their roots", () => {
+  assert.ok(canTravelBetween({ x: 620, y: 454 }, { x: 659, y: 454 }, garden));
+  assert.ok(canTravelBetween({ x: 644, y: 468 }, { x: 644, y: 468 }, garden));
+  assert.ok(garden.walls.some(wall => wall.label === "高花丛根部" && obstacleContainsFoot({ x: 619, y: 473 }, wall)));
+});
+
 test("players can follow the bends in the painted path and pass either end of the stream bridge", () => {
   // Trace the paving from the entrance mat to the flower at the northern bend.
   const stonePath = [
