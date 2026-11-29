@@ -50,7 +50,7 @@ const daily: Definition[] = [
   { id: "bass", chapter: "daily", name: "把晚安弹给你", difficulty: "普通", description: "在白色贝斯上跟着提示亲手弹完 16 个音，静音也可以。" },
   { id: "memories", chapter: "daily", name: "这一年有画面", difficulty: "简单", description: "在小屋相册里点开任意一张照片，并在周年花园装入录像带、打开放映界面。两件事顺序不限，影片还在载入也算。" },
   { id: "fox", chapter: "daily", name: "嗷～嗷呜", difficulty: "简单", description: "摸摸小屋狐狸，让她舒服地眯起眼睛。" },
-  { id: "fox-peace", chapter: "daily", name: "尾巴终于松开了", difficulty: "普通", description: "连续三次没摸小狐狸就离开小屋，她会生闷气。她躲开你的手时，留在屋里再摸一次，就能和好。", hint: "有时候，伸出去的手要再试一次。" },
+  { id: "fox-peace", chapter: "daily", name: "尾巴终于松开了", difficulty: "普通", description: "连续至少三次回到小屋，每次都不摸小狐狸就离开。之后回屋时，点「摸摸小狐狸」。她第一次会躲开，留在屋里再点一次，就能和好。", hint: "连续三次或更多次没摸小狐狸就离开小屋，她会生闷气。再回家时，要是她躲开你的手，就留下来再摸一次。" },
   { id: "companions", chapter: "daily", name: "旅伴有两位", difficulty: "普通", description: "在周年花园找星星带上桃桃，找霉霉带上棉棉。两位旅伴都邀请过就能获得徽章，顺序不限。" },
   { id: "friends", chapter: "daily", name: "小路尽头都是朋友", difficulty: "挑战", description: "和下方名单里的每位朋友打过招呼。遇到小叶子时，陪他抱一会儿，等他松开才算相遇。" },
   { id: "bed-note", chapter: "daily", name: "床头留了一张便签", difficulty: "简单", description: "触发勇气花园的陷阱，回到小屋床上，看到小叶子的便签。", hint: "遇到小挫折回家时，看看枕边有没有人给你留话。" },
