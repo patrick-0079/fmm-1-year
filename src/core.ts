@@ -36,6 +36,8 @@ export type Obstacle = (Rect | { points: Point[] }) & {
   label?: string;
   /** This actor yields when a player resumes or arrives at its current mark. */
   yieldsOnArrival?: boolean;
+  /** Nearby landing for an older save inside this obstacle's footprint. */
+  resumeAt?: Point;
 };
 export interface Geometry {
   bounds: Rect;

@@ -27,7 +27,8 @@ export function clickedInteraction(
   for (const spot of spots) {
     const top = markerY(spot);
     const dy = Math.max(Math.min(top, spot.y) - point.y, point.y - Math.max(top, spot.y), 0);
-    const distance = Math.hypot(spot.x - point.x, dy);
+    const dx = (spot.x - point.x) * (28 / (spot.hitRadiusX ?? 28));
+    const distance = Math.hypot(dx, dy);
     const areas = spot.hitAreas;
     if (areas) {
       if (areas.some(a => point.x >= a.x && point.x <= a.x + a.w && point.y >= a.y && point.y <= a.y + a.h))

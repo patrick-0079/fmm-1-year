@@ -24,7 +24,7 @@ import { drawItem } from "./item-art";
 import { emptyInventory, type Equipped } from "./items";
 import { bedRest, benchRest, type RestState } from "./rest";
 import { artScale, avatarPose } from "./costume-frames";
-import { courageActorScale } from "./courage-actors";
+import { courageActorBounds, courageActorScale } from "./courage-actors";
 import { avatarUrls, drawAvatar } from "./avatar";
 import type { CampAvatarPose } from "./camp-costumes";
 import type { Facing } from "./equipment";
@@ -227,6 +227,7 @@ export class World {
   private secondaryPressed = false;
   onAction: (pressed: boolean) => boolean = () => false;
   actorHidden = false;
+  get actorScale() { return this.scene === "challenge" ? courageActorScale : 1; }
   drawPlayerSprite(c: CanvasRenderingContext2D) {
     // Read after movement so a walking frame releases any idle presentation immediately.
     const presentation = !this.restState && !this.busy && !this.paused &&
@@ -235,8 +236,7 @@ export class World {
     const lean = presentation?.lean;
     c.save();
     c.translate(Math.round(this.player.x), Math.round(this.player.y));
-    const scale = this.scene === "challenge" ? courageActorScale : 1;
-    c.scale(scale, scale);
+    c.scale(this.actorScale, this.actorScale);
     if (typeof lean === "number" && Number.isFinite(lean))
       c.rotate(Math.max(-0.12, Math.min(0.12, lean)));
     if (this.stumble) {
@@ -914,7 +914,7 @@ export class World {
         y = Math.round(this.player.y);
       c.fillStyle = "#53496045";
       c.beginPath();
-      const shadow = this.scene === "challenge" ? courageActorScale : 1;
+      const shadow = this.actorScale;
       c.ellipse(x, y, 11 * shadow, 3.5 * shadow, 0, 0, Math.PI * 2);
       c.fill();
       if (sight) sight.draw(c);
@@ -934,8 +934,9 @@ export class World {
     if (this.layerOutlines && outlines) {
       if (isTownInterior(this.scene) && this.sceneryArtwork)
         outlines.push(...interiorWindowLayers(this.sceneryArtwork, this.scene, this.currentPhase, this.townInteriorEffect()));
+      const bounds = this.scene === "challenge" ? courageActorBounds : { x: -62, y: -75, w: 124, h: 104 };
       this.layerOutlines.draw(c, this.scene, view, outlines, actor,
-        { x: this.player.x - 62, y: this.player.y - 75, w: 124, h: 104 });
+        { ...bounds, x: this.player.x + bounds.x, y: this.player.y + bounds.y });
     }
     if (this.debug) this.drawDebug();
     c.restore();
@@ -1036,6 +1037,6 @@ export class World {
     c.stroke();
     c.restore();
     if (this.debugOutput)
-      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height ${Math.round(43 * (this.scene === "challenge" ? courageActorScale : 1))} / exact crop · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
+      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height ${Math.round(43 * this.actorScale)} / exact crop · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
   }
 }

@@ -261,7 +261,9 @@ export class Companion {
     const id=this.world.equipment.pet;
     if(id!=="petBunny" && id!=="petCat"){ this.id=null; this.welcome=null; return; }
     if(this.scene!==this.world.scene || this.id!==id) {
-      this.scene=this.world.scene; this.id=id; this.motion.join(this.world.player,this.world.config,this.world.facing);
+      this.scene=this.world.scene; this.id=id;
+      this.motion = new CompanionMotion(this.world.actorScale);
+      this.motion.join(this.world.player,this.world.config,this.world.facing);
       this.gait.reset();
       if(id==="petCat" && !sceneArt.peachWalk.naturalWidth) void prepareProp("peachWalk").catch(()=>{});
     }
@@ -287,6 +289,13 @@ export class Companion {
     const id=this.id;
     if (!id || id!==this.world.equipment.pet || this.world.restState?.kind==="lying" || this.world.actorHidden) return [];
     const p=this.motion.position, bob=id==="petCat" || reduced() || this.world.paused ? 0 : Math.sin(this.time*6)*.4;
-    return [{y:p.y+1,draw:c=>drawPet(c,id,p.x,p.y+bob,this.catPetted,0,this.motion.mirrored,id==="petCat"?this.gait:undefined)}];
+    return [{y:p.y+1,draw:c=>{
+      c.save();
+      c.translate(p.x,p.y);
+      const scale=this.world.actorScale;
+      c.scale(scale,scale);
+      drawPet(c,id,0,bob,this.catPetted,0,this.motion.mirrored,id==="petCat"?this.gait:undefined);
+      c.restore();
+    }}];
   }
 }

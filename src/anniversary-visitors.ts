@@ -135,7 +135,8 @@ export class AnniversaryVisitors {
         layers.push({y, draw: c => {
           c.save();
           c.fillStyle = "#4a424134";
-          c.beginPath(); c.ellipse(x, y, visitor.footWidth * .75, 2.3, 0, 0, Math.PI * 2); c.fill();
+          const scale = world.actorScale;
+          c.beginPath(); c.ellipse(x, y, visitor.footWidth * .75 * scale, 2.3 * scale, 0, 0, Math.PI * 2); c.fill();
           c.translate(x,y);c.rotate(tilt+direction*.15*bow);c.scale(1,1-.12*bow);
           drawVisitor(c, visitor, frameFor(visitor, this.active, world.ambientTime), 0, 0,
             visitor.size, (pet || bow>0) && near && direction > 0);

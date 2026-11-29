@@ -1,4 +1,4 @@
-import { canArriveAt, touchingHazard, type Point } from "./core.ts";
+import { canArriveAt, obstacleContainsFoot, touchingHazard, type Point } from "./core.ts";
 import { scenes, type SceneId } from "./maps.ts";
 import { meadowOpen } from "./rainbow-flowers.ts";
 
@@ -26,9 +26,15 @@ export function readJourney(raw: string | null, flowers: readonly string[]): Jou
     const unlocked = meadowOpen(flowers);
     const scene = value.scene === "meadow" && !unlocked ? "garden" : value.scene;
     const map = scenes[scene];
-    const safe = scene === value.scene && canArriveAt(value, map) &&
-      !touchingHazard(value, map.hazards);
-    const {x, y} = safe ? value : map.spawn;
+    let landing = map.spawn;
+    if (scene === value.scene && !touchingHazard(value, map.hazards)) {
+      if (canArriveAt(value, map)) landing = value;
+      else {
+        const nearby = map.walls.find(w => w.resumeAt && obstacleContainsFoot(value, w))?.resumeAt;
+        if (nearby && canArriveAt(nearby, map) && !touchingHazard(nearby, map.hazards)) landing = nearby;
+      }
+    }
+    const {x, y} = landing;
     return {scene, x, y, savedAt: value.savedAt};
   } catch { return null; }
 }
