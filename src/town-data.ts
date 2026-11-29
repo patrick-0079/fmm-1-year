@@ -111,7 +111,7 @@ export const TOWN_NPCS: TownNpc[] = [
     role: "花店店主",
     x: 275,
     y: 240,
-    approach: { x: 275, y: 256 },
+    approach: { x: 260, y: 260 },
     sprite: 0,
   },
   {
@@ -154,7 +154,7 @@ export const TOWN_NPCS: TownNpc[] = [
     role: "相册书屋店主",
     x: 838,
     y: 798,
-    approach: { x: 851, y: 804 },
+    approach: { x: 858, y: 798 },
     sprite: 5,
   },
   {
@@ -193,7 +193,7 @@ export const TOWN_NPCS: TownNpc[] = [
     role: "晚安飞行员",
     x: 765,
     y: 500,
-    approach: { x: 760, y: 515 },
+    approach: { x: 740, y: 505 },
     sprite: 9,
     game: "flight",
   },
