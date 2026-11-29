@@ -67,7 +67,7 @@ test("switching full → invitation → full cleans the deployed directory", asy
   assert.ok(explicit.files.some(name => name.startsWith("assets/anniversary-town-hd-v13-")));
   assert.ok(explicit.files.some(name => name.startsWith("assets/town-playground-animation-")));
   const gameArt = ["town-work-poses", "garden-guest-routines", "gardener-hat", "guardian-moonstone", "meadow-jelly-bells",
-    "anniversary-garden-tree-free", "apple-basket", "courage-tall-flowers", "garden-creek-props", "anniversary-visitors"];
+    "anniversary-garden-tree-free", "apple-basket", "courage-canopy", "courage-hollyhock", "courage-paper-scenes", "garden-creek-props", "anniversary-visitors"];
   const walkSheets = await readdir(new URL("../src/assets/resident-walk/", import.meta.url));
   for (const sheet of walkSheets) {
     const prefix = "assets/" + sheet.slice(0, -5) + "-";
@@ -138,7 +138,8 @@ test("switching full → invitation → full cleans the deployed directory", asy
     assert.deepEqual(groups, ["meadow"], sheet);
   }
   assert.deepEqual(entries.find(([file]) => file.startsWith("assets/rainbow-flowers-v15-"))?.[2], ["*"]);
-  for (const prefix of ["apple-tree", "garden-bench"])
+  assert.deepEqual(entries.find(([file]) => file.startsWith("assets/courage-paper-scenes-"))?.[2], ["*"]);
+  for (const prefix of ["courage-garden", "courage-canopy", "courage-hollyhock"])
     assert.deepEqual(entries.find(([file]) => file.startsWith("assets/" + prefix + "-"))?.[2], ["challenge"]);
   const npcScenes = entries.find(([file]) => file.startsWith("assets/town-npcs-"))?.[2];
   assert.ok(npcScenes?.includes("town") && !npcScenes.includes("town-radio"));
@@ -286,7 +287,7 @@ test("content aliases retain their map owners even when shared with the homepage
   const pairs = [
     ["src/assets/room-interactive.webp", "src/assets/anniversary-garden-tree-free.webp", "shared-garden-room"],
     ["src/assets/journal-letter.webp", "src/assets/xiaoye-note.webp", "room"],
-    ["src/assets/journal-celestial-paper.webp", "src/assets/garden-bench.webp", "challenge"],
+    ["src/assets/journal-celestial-paper.webp", "src/assets/courage-canopy.webp", "challenge"],
     ["src/assets/fufu-footwear.webp", "src/assets/white-bass-v18.webp", "common"],
     ["src/assets/fufu-cursor-arrow.png", "ref/花海星星/this-is-a-custom-credited-star.png", "common"],
     ["src/assets/fufu-cursor-play.png", "src/launch/icon.png", "loose"],

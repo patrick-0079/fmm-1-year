@@ -1,3 +1,4 @@
+import { courageBloomHitAreas, courageLandmarks } from "./courage-layout.ts";
 import type { Hotspot, SceneId } from "./maps.ts";
 
 export const rainbowFlowers = [
@@ -6,9 +7,9 @@ export const rainbowFlowers = [
   { id: "prism-calendula", name: "橙光晚霞金盏菊", shortName: "金盏菊", meaning: "珍藏", verse: "放映散场了，草尖还留着晚霞。想把我们一起笑过的那一幕，夹进这一年。",
     scene: "garden", place: "周年花园 · 放映草坪南缘", color: "#db963d", x: 676, y: 376, approach: {x:700,y:385} },
   { id: "prism-lily", name: "金黄星愿百合", shortName: "百合", meaning: "勇气", verse: "走上石桥的时候，脚步有点抖也没关系。你肯迈出的那一步，已经在发光。",
-    scene: "challenge", place: "勇气花园 · 石桥东边的草地", color: "#b5913f", x: 370, y: 287, approach: {x:393,y:294} },
+    scene: "challenge", place: "勇气花园 · 石桥东边的草地", color: "#b5913f", ...courageLandmarks.lily, approach: {x:1053,y:549} },
   { id: "prism-peony", name: "碧绿四叶芍药", shortName: "芍药", meaning: "分享", verse: "捡到四叶的幸运，也捡到树下最甜的苹果。我们一人一半，好运就有了两份。",
-    scene: "challenge", place: "勇气花园 · 苹果树西边", color: "#4f956f", x: 650, y: 361, approach: {x:674,y:371} },
+    scene: "challenge", place: "勇气花园 · 苹果树西边", color: "#4f956f", ...courageLandmarks.peony, approach: {x:1191,y:409} },
   { id: "prism-bell", name: "天青溪语风铃", shortName: "风铃", meaning: "倾听", verse: "池边的风歇了，你慢慢说。再小的心事，我都愿意从头听完。",
     scene: "town", place: "周年小镇 · 南岸池塘边", color: "#4f9fae", x: 685, y: 949, approach: {x:710,y:966} },
   { id: "prism-iris", name: "靛蓝月影鸢尾", shortName: "鸢尾", meaning: "重新开始", verse: "积木塔倒在了月影里。来，你扶住这一块，我捡起那一块，我们再搭一次。",
@@ -35,7 +36,8 @@ export function pickRainbow(found: string[], scene: SceneId, id: string) {
 }
 export function rainbowSpot(flower: typeof rainbowFlowers[number]): Hotspot {
   // The blossom is its own marker; keep the generous reach for touch and keyboard.
-  return { ...flower, title: "采下" + flower.name, markerOffset: 8, radius: 37, selfMarked: true };
+  return { ...flower, title: "采下" + flower.name, markerOffset: 8, radius: 37, selfMarked: true,
+    hitAreas: flower.scene === "challenge" ? courageBloomHitAreas[flower.id] : undefined };
 }
 // The open lawn between the balloon stand and the check-in sign, southwest of Xiaoye.
 const circleCenter = { x: 220, y: 365 };

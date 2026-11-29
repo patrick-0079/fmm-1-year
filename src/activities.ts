@@ -531,6 +531,9 @@ export class Activities {
     this.menu(text, options);
     this.activityLocation = { scene: this.world.scene, spot };
   }
+  showingLocalMenu(spot: Hotspot) {
+    return this.activityLocation?.spot === spot && this.activityLocation.scene === this.world.scene;
+  }
   openQianxiaoDuel() {
     this.begin("qianxiao-duel", "");
     this.world.paused = true;

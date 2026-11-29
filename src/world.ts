@@ -37,7 +37,8 @@ import { meadowGate } from "./rainbow-flowers";
 import { surfaceOutline } from "./collision";
 import { trapFootprint } from "./trap-art";
 import { drawGardenHazard } from "./garden-hazards";
-import { courageFlowerLayers, courageFlowerUrl } from "./courage-flower-art";
+import courageCanopyUrl from "./assets/courage-canopy.webp";
+import courageHollyhockUrl from "./assets/courage-hollyhock.webp";
 import { drawDoorRug } from "./door-rug";
 import {
   advancePath,
@@ -53,6 +54,7 @@ import {
   type Point,
 } from "./core";
 import { scenes, type BaseSceneId, type Hotspot, type Scene, type SceneId } from "./maps";
+import { courageLanternLayers } from "./courage-lanterns";
 import { isTownInterior, type TownInteriorId } from "./town-interior-id";
 import { crossedInteriorDoor } from "./town-interiors";
 import { interiorWindowLayers, paintTownInterior, paintTownInteriorLight, townInteriorArt } from "./town-interior-art";
@@ -75,7 +77,7 @@ const art = {
 const sceneTextures: Record<BaseSceneId, string[]> = {
   room: [roomUrl],
   garden: [gardenUrl, appleBasketUrl, orchardAtlasUrl, creekPropsUrl],
-  challenge: [challengeUrl, orchardAtlasUrl, trapsUrl, courageFlowerUrl, creekPropsUrl],
+  challenge: [challengeUrl, orchardAtlasUrl, trapsUrl, courageCanopyUrl, courageHollyhockUrl],
   town: [townUrl, townDetailUrl], meadow: [meadowUrl, meadowAtlasUrl], ruins: [ruinsUrl, wellUrl],
 };
 export interface DepthLayer {
@@ -528,6 +530,8 @@ export class World {
   get orchardSprites() { return this.images.get(orchardAtlasUrl); }
   get appleBasket() { return this.images.get(appleBasketUrl); }
   get creekProps() { return this.images.get(creekPropsUrl); }
+  get courageCanopy() { return this.images.get(courageCanopyUrl); }
+  get courageHollyhock() { return this.images.get(courageHollyhockUrl); }
   private paintMap(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
     const background = this.sceneryArtwork;
     if (!background) return;
@@ -904,7 +908,7 @@ export class World {
     };
     const layers: DepthLayer[] = [
       ...this.getDepthLayers(),
-      ...(this.scene === "challenge" ? courageFlowerLayers(this.images.get(courageFlowerUrl)) : []),
+      ...(this.scene === "challenge" ? courageLanternLayers : []),
       ...connectionLayers(this.scene),
     ];
     const actor = { y: this.player.y, draw: drawPlayer };

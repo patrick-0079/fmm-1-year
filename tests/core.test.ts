@@ -26,6 +26,7 @@ test("corrupt or unexpected saved data cannot break a new visit", () => {
       echoes: {found: [], played: 0, listened: false},
       astrolabe: readAstrolabe(),
       rainbowFlowers: [],
+      courageDiscoveries: {},
       creditStars: [],
       arcadeBests: {},
     });
@@ -58,6 +59,7 @@ test("corrupt or unexpected saved data cannot break a new visit", () => {
       echoes: {found: [], played: 0, listened: false},
       astrolabe: readAstrolabe(),
       rainbowFlowers: [],
+      courageDiscoveries: {},
       creditStars: [],
       arcadeBests: {},
     },

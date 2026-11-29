@@ -17,12 +17,14 @@ test("anniversary guests have reachable feet and distinct keyboard and pointer t
   }
 });
 
-test("the planted edge beside Rabe stops feet before the lamp and leaves the south gate open", () => {
+test("the north garden path connects Rabe, the courage flower and the south exit", () => {
   const map = scenes.challenge;
-  for (const p of [{x:530,y:500}, {x:534,y:496}])
-    assert.equal(canStand(p, map.walls, map.bounds, map.floor, map.surfaces), false);
   const guest = anniversaryVisitors.find(v => v.key === "rabe")!.spot;
+  const flower = map.spots.find(s => s.id === "courage")!;
   const gate = map.spots.find(s => s.id === "return-gate")!;
-  assert.ok(canTravelBetween(guest.approach, gate.approach, map));
-  assert.ok(canTravelBetween(gate.approach, guest.approach, map));
+  for (const start of [flower.approach, gate.approach]) {
+    assert.deepEqual(findPath(start, guest.approach, map, map.hazards)?.at(-1), guest.approach);
+    assert.deepEqual(findPath(guest.approach, start, map, map.hazards)?.at(-1), start);
+  }
+  assert.ok(!canTravelBetween({x:1255,y:129},{x:1197,y:129},map), "the northeast fence stops feet");
 });

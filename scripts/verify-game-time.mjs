@@ -226,6 +226,7 @@ try {
   await Promise.all([approach(first, "garden", "apple"), approach(second, "challenge", "apple")]);
   await Promise.all([use(first), use(second)]);
   await Promise.all([apples(first, 5), apples(second, 5)]);
+  await second.locator(".activity-status").filter({ hasText: "今天还能摘 2 颗" }).waitFor();
   await approach(first, "garden", "firefly");
   await use(first);
   await second.locator(".bag-count").filter({ hasText: "星屑 2" }).waitFor({ state: "attached" });

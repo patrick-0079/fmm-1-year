@@ -11,19 +11,13 @@ import type { Inventory } from "./inventory";
 import type { World } from "./world";
 import type { Hotspot } from "./maps";
 import { courageBorder } from "./courage-border";
-import { challengeTrees } from "./landscape";
-import { drawGardenTree } from "./landscape-renderer";
+import { courageSceneryLayers } from "./courage-scenery";
 import { creekDepthLayers, drawCreek } from "./creek-art";
-import benchUrl from "./assets/garden-bench.webp";
-import treeUrl from "./assets/apple-tree.webp";
-import oakUrl from "./assets/courage-tree-oak.webp";
-import birchUrl from "./assets/courage-tree-birch.webp";
-import crabappleUrl from "./assets/courage-tree-crabapple.webp";
 import dewUrl from "./assets/morning-dew-flower.webp";
 import roomArtUrl from "./assets/room-interactive.webp";
 import { sceneImage } from "./texture-cache";
 import { drawRoomWindow } from "./window-sky";
-import { drawCurtainBreeze, drawFabricGround, fruitShift, windLevel } from "./scenery-wind";
+import { drawCurtainBreeze, drawFabricGround } from "./scenery-wind";
 import { drawKeepsake } from "./scene-art";
 import { drawWildSprite } from "./wild-art";
 import { drawFirefly, fireflyDrift } from "./firefly-art";
@@ -43,10 +37,6 @@ const roomFloralCovers = prepareMapCovers(roomFlowers);
 
 export { NATURE_KEY } from "./nature-save";
 export class Nature {
-  private treeImages = {
-    apple: sceneImage(treeUrl), oak: sceneImage(oakUrl), birch: sceneImage(birchUrl), crabapple: sceneImage(crabappleUrl),
-  };
-  private benchImage = sceneImage(benchUrl);
   private dewImage = sceneImage(dewUrl);
   private windowImage = sceneImage(roomArtUrl);
   private timeline = { origin: Date.now(), shift: 0 };
@@ -269,11 +259,12 @@ export class Nature {
       sfx("flip");
       this.save();
     }
-    this.activities.localMenu(spot,
-      remaining > 0
-        ? `${basket ? "拿到" : "摘到"}一颗甜苹果！${basket ? "果篮里" : "树上"}还剩 ${remaining - 1} 颗`
-        : basket ? "果篮里的苹果拿完啦 · 明天还会补上"
-          : "今天树上的苹果摘完啦 · 明天会重新长出来",
+    const receipt = basket
+      ? `拿到一颗甜苹果！果篮里还剩 ${remaining - 1} 颗`
+      : remaining > 1 ? `摘到一颗甜苹果！今天还能摘 ${remaining - 1} 颗`
+        : "摘到今天的第三颗甜苹果啦，明天再来吧！";
+    const finished = basket ? "果篮里的苹果拿完啦 · 明天还会补上" : "今天已经摘过三颗甜苹果啦，明天再来吧！";
+    this.activities.localMenu(spot, remaining > 0 ? receipt : finished,
       remaining > 1 ? [{ title: basket ? "再拿一颗" : "再摘一颗", run: () => this.interact("apple") }] : [],
     );
   }
@@ -377,9 +368,6 @@ export class Nature {
     drawCreek(c, this.world.creekProps, this.world.scene, t, light);
     drawGardenSurfaceLight(c, this.world.scene, light);
     const atlas = this.world.orchardSprites;
-    if (this.world.scene === "challenge") {
-      drawWildSprite(c, atlas, 2, 450, 110, 25);
-    }
     const flowers = this.world.config.spots.find((s) => s.id === "flowers")!;
     const picked = this.picked("flowers");
     const tufts = [[9, -2, 15], [-11, 4, 17], [3, 7, 19]];
@@ -420,8 +408,7 @@ export class Nature {
     if (this.world.scene !== "garden" && this.world.scene !== "challenge")
       return [];
     const scene = this.world.scene,
-      apple = this.world.config.spots.find((s) => s.id === "apple")!,
-      bench = this.world.config.spots.find((s) => s.id === "rest");
+      apple = this.world.config.spots.find((s) => s.id === "apple")!;
     const creek = creekDepthLayers(scene, this.world.creekProps);
     if (scene === "garden") {
       return [
@@ -450,41 +437,9 @@ export class Nature {
     return [
       ...creek,
       ...courageBorder.map(({y,points}) => ({y, outline:mapFragment(points).mask, draw:(c:CanvasRenderingContext2D) => this.world.drawMapFragment(c,points)})),
-      ...challengeTrees.map((tree) => ({
-        y: tree.y + 23 * tree.scale,
-        draw: (c: CanvasRenderingContext2D) =>
-          drawGardenTree(c, this.treeImages[tree.species], tree, this.treeBreeze(tree.x,tree.y)),
-      })),
-      {
-        y: apple.y + 23,
-        draw: (c: CanvasRenderingContext2D) => {
-          const breeze=this.reduce.matches ? 0 : windLevel(this.world,.95);
-          drawGardenTree(c, this.treeImages.apple, {
-            x: apple.x,
-            y: apple.y,
-            scale: 1,
-            species: "apple",
-          },breeze);
-          for (let i = this.picked("apple"); i < 3; i++) {
-            const x = apple.x + [-19, 17, -1][i], y = apple.y + [-3, -8, -23][i];
-            const stem=fruitShift(x-apple.x+36,y-apple.y+43,breeze);
-            drawWildSprite(c, this.world.orchardSprites, 0, x+stem.x, y+stem.y, [14, 15, 13][i], i === 1);
-          }
-        },
-      },
-      ...(bench ? [{
-        y: this.world.restState?.kind === "sitting" ? bench.y : bench.y + 17,
-        draw: (c: CanvasRenderingContext2D) => {
-          if (this.benchImage.complete && this.benchImage.naturalWidth)
-            c.drawImage(this.benchImage, bench.x - 38, bench.y - 25, 76, 46);
-        },
-      }] : []),
+      ...courageSceneryLayers(this.world.courageCanopy, this.world.visibleArea, this.world.player,
+        this.picked("apple"), this.world.restState?.kind === "sitting"),
     ];
-  }
-  private treeBreeze(x:number,y:number) {
-    if (this.reduce.matches) return 0;
-    if (x!==153 && x!==143 && x!==278) return 0;
-    return windLevel(this.world,Math.max(0,(y-145)/300));
   }
   private lighting(c: CanvasRenderingContext2D) {
     const scene = this.world.scene;

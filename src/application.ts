@@ -34,6 +34,8 @@ import { FlowerTrail } from "./flower-trail";
 import { NightMeadow } from "./night-meadow";
 import { EchoRuins } from "./echo-ruins";
 import { Elders } from "./elders";
+import { CourageDiscoveries } from "./courage-discoveries";
+import { advanceCourageDiscovery, discoveryFinished, finishedDiscoveries } from "./courage-discovery-state";
 import { collectHandedLetter, grantDebugLetters, handedLetters, hasHandedLetter, mailboxLetters, markLetterRead, mergeResidentStory, mailSummary, postLetter,
   unreadLetterIds, type LetterHandoff } from "./resident-story";
 import { AstrolabeQuest } from "./astrolabe-quest";
@@ -212,6 +214,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   function mergeLiveCollections(other: ReturnType<typeof readProgress>) {
     const flowers = progress.rainbowFlowers.length, visited = progress.visited.length;
+    const discoveries = finishedDiscoveries(progress.courageDiscoveries).length;
     const tape = progress.gardenTape;
     const { items, radioTrack } = progress.townKeepsakes;
     const flower = townKeepsakeChoice(progress.townKeepsakes, "florist"), postcard = townKeepsakeChoice(progress.townKeepsakes, "post");
@@ -224,6 +227,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       update();
     }
     if (progress.gardenTape !== tape) refreshGardenTapeViews();
+    if (discoveries !== finishedDiscoveries(progress.courageDiscoveries).length) inventory.refreshStoryKeepsakes();
     if (flowers !== progress.rainbowFlowers.length) {
       flowerTrail.refresh();
       inventory.refreshStoryKeepsakes();
@@ -283,6 +287,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   const getGardenTape = () => progress.gardenTape;
   const inventory = new Inventory(world, toast);
+  inventory.gardenDiscoveries = () => finishedDiscoveries(progress.courageDiscoveries);
   inventory.onKeepsakeCollected = save;
   inventory.gardenTape = getGardenTape;
   inventory.canSave = canSaveReceipts;
@@ -428,6 +433,19 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   const ruins = new EchoRuins(world, activities, () => progress.echoes, () => { save(); starQuest.refresh(); });
   const elders = new Elders(world, activities, () => progress, save, () => starQuest.openNotebook());
   const anniversaryVisitors = new AnniversaryVisitors(world, activities, mail);
+  const discoveries = new CourageDiscoveries(world, activities, () => progress.courageDiscoveries, (id, step) => {
+    if (resetInProgress || sharedResetPending) return;
+    let acquired = false;
+    persist(true, () => {
+      acquired = advanceCourageDiscovery(progress.courageDiscoveries, id, step) && discoveryFinished(progress.courageDiscoveries, id);
+    });
+    if (acquired) {
+      inventory.refreshStoryKeepsakes();
+      const count = finishedDiscoveries(progress.courageDiscoveries).length;
+      toast(count === 1 ? "获得古树花园立体卡 · 可以在背包的纪念物中展开" : `古树花园立体卡 · 亮起了第 ${count} 处风景`);
+      sfx("match");
+    }
+  });
   const bass = new RoomBass(world, () => progress.bassSongPlayed, () => {
     if (!progress.bassSongPlayed) { progress.bassSongPlayed = true; save(); }
   }, () => ({ enabled: progress.bassSound, volume: progress.volume, muted: progress.muted }), () => {
@@ -647,6 +665,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     revealMapIfOffscreen();
   };
   world.onScene = (scene) => {
+    if (scene !== "challenge") discoveries.leave();
     if (worldReady) cinema.prepare();
     nature.refreshClock();
     if (scene !== "garden") gardenLife.residents.leave();
@@ -694,6 +713,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     dismissRevive();
     prompt.update(null);
     if (interiorActivities.interact(spot)) return;
+    if (discoveries.interact(spot)) return;
     if (flowerTrail.interact(id) || meadow.interact(id) || ruins.interact(id) || starQuest.interact(id)) return;
     if (id === foxNook.id) { activities.close(); fox.pet(); return; }
     if (id.startsWith("arcade-")) {
@@ -997,6 +1017,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     notices.clear();
     progress = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
     elders.reset();
+    discoveries.leave();
     xiaoye.reset();
     cinema.reset();
     activities.reset();

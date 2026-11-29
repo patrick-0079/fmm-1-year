@@ -50,7 +50,7 @@ test("the anniversary garden has no seat interaction or invisible bench obstacle
       "the removed bench footprint must allow continuous walking");
   }
 });
-test("stream water is solid while each wooden bridge permits a crossing", () => {
+test("stream water is solid while each bridge permits a crossing", () => {
   for (const name of ["garden", "challenge"] as const) {
     const b = creeks[name].bridge,
       scene = scenes[name];
@@ -63,7 +63,7 @@ test("stream water is solid while each wooden bridge permits a crossing", () => 
       true,
       `${name} bridge must be open`,
     );
-    const water = name === "garden" ? { x: 590, y: 310 } : { x: 225, y: 245 };
+    const water = name === "garden" ? { x: 590, y: 310 } : { x: 1047, y: 406 };
     assert.equal(
       canStand(water, scene.walls, scene.bounds, scene.floor),
       false,

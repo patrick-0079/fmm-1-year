@@ -3,8 +3,8 @@ import type { Point, Rect } from "./core.ts";
 export type CreekScene = "garden" | "challenge";
 type Bend = readonly [x: number, y: number, halfWidth: number];
 
-// The narrower ends are springs among the bank stones. The challenge stream
-// stops on the lawn, north of the tree line and white fence in the map painting.
+// The narrower ends are springs among the bank stones. The breaks match
+// the bridge deck, so the same banks constrain feet and carry floating leaves.
 const reaches: Record<CreekScene, readonly (readonly Bend[])[]> = {
   garden: [
     [[585,156,0],[585,161,9],[587,172,12],[593,195,13],
@@ -13,17 +13,20 @@ const reaches: Record<CreekScene, readonly (readonly Bend[])[]> = {
       [589,342,13],[585,350,10],[585,356,0]],
   ],
   challenge: [
-    [[232,110,0],[232,116,11],[231,136,12],[232,168,12],
-      [226,187,13],[219,209,13],[221,232,12],[224,255,13],
-      [232,275,12],[241,296,14],[242,306,14]],
-    [[242,334,14],[240,352,12],[239,369,12],[226,391,13],
-      [218,408,12],[223,434,12],[222,452,13],[218,470,15],
-      [215,482,11],[215,487,0]],
+    [[1096,241,4],[1105,253,22],[1104,272,30],[1084,292,33],
+      [1050,311,39],[1031,325,37],[1040,350,35],[1050,376,35],
+      [1057,404,37],[1031,425,42],[998,443,50],[965,455,47],
+      [945,470,43],[925,488,41],[914,506,43]],
+    [[914,564,46],[911,581,43],[904,604,43],[908,620,61],
+      [904,632,62],[860,650,59],[840,667,65],[810,685,54],
+      [805,699,57],[795,717,65],[811,730,66],[852,741,56],
+      [889,751,54],[903,765,42],[914,778,34],[906,790,31],
+      [880,801,24],[872,807,8],[870,810,2]],
   ],
 };
 const decks: Record<CreekScene, Rect> = {
   garden: { x: 557, y: 245, w: 70, h: 28 },
-  challenge: { x: 202, y: 305, w: 80, h: 30 },
+  challenge: { x: 831, y: 506, w: 166, h: 58 },
 };
 
 export interface CreekRow { x: number; y: number; halfWidth: number }

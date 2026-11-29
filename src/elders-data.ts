@@ -1,10 +1,11 @@
+import { courageLandmarks } from "./courage-layout.ts";
 import type { Hotspot } from "./maps.ts";
 import { starLit, type AstrolabeState } from "./astrolabe.ts";
 
 export const elderPlaces = {
   challenge: {
-    id: "elder-gardener", title: "园丁爷爷", x: 386, y: 482,
-    approach: { x: 408, y: 484 }, radius: 42, markerOffset: 54, color: "#90a265",
+    id: "elder-gardener", title: "园丁爷爷", ...courageLandmarks.gardener,
+    approach: { x: 563, y: 811 }, radius: 42, markerOffset: 54, color: "#90a265",
   },
   ruins: {
     id: "elder-guardian", title: "遗迹守护者", x: 493, y: 383,

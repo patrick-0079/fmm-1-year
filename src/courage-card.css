@@ -1,0 +1,46 @@
+.inventory-panel[data-courage-card-open] {
+  left: 50%; top: 50%; right: auto; translate: -50% -50%;
+  width: min(93%, 640px); height: auto; max-height: 94%;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.inventory-panel[data-courage-card-open] > .bag-heading { display: none; }
+.courage-card {
+  min-height: 0; overflow: auto; padding: clamp(8px, 2cqw, 19px);
+  color: #4d4b35; border: 1px solid #c5ae82; border-radius: 6px;
+  background: radial-gradient(ellipse at 30% 14%, #fff9e7, #f6e4c3 76%, #e9d3a8);
+}
+.courage-card header { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.courage-card h4 { margin: 0; font: bold clamp(17px, 3.3cqw, 26px)/1.25 KaiTi, serif; color: #415638; }
+.courage-card p { margin: .3em 0; font-size: clamp(11px, 1.5cqw, 14px); }
+.courage-card header button { flex: none; font-size: clamp(11px, 1.5cqw, 14px); padding: .3em .7em; }
+.paper-garden { position: relative; width: 100%; aspect-ratio: 2.24; margin: 0 auto; isolation: isolate; }
+.paper-leaf { position: absolute; inset: 0; }
+.paper-leaf.left {
+  clip-path: polygon(2% 52%, 50% 37%, 50% 95%, 4% 81%);
+  background: repeating-linear-gradient(174deg, transparent 0 6px, #828c5624 7px, transparent 8px), linear-gradient(125deg,#ede9bd,#c1ce95 67%,#a2b27b);
+}
+.paper-leaf.right {
+  clip-path: polygon(50% 37%,98% 52%,96% 81%,50% 95%);
+  background: repeating-linear-gradient(6deg, transparent 0 6px,#828c5624 7px,transparent 8px), linear-gradient(70deg,#b3bc89,#d6dfac 45%,#f2e6c4);
+}
+.paper-cut {
+  position: absolute; display: block; aspect-ratio: 1.2;
+  background-image: url("./assets/courage-paper-scenes.webp"); background-size: 300% 200%;
+  transform-origin: 50% 94%; filter: drop-shadow(1px 2px 1px #4c49283d);
+}
+.paper-garden .paper-cut { animation: courage-unfold .65s ease-out backwards; }
+.paper-tree { width: 36%; left: 29%; bottom: 32%; background-position: 0 0; }
+.paper-birds { width: 22%; left: 4%; bottom: 31%; background-position: 100% 0; }
+.paper-theater { width: 20%; left: 59%; bottom: 34%; background-position: 0 100%; }
+.paper-hollyhock { width: 21%; left: 17%; bottom: 13%; background-position: 50% 0; }
+.paper-sluice { width: 23%; left: 43%; bottom: 10%; background-position: 50% 100%; }
+.paper-apple-run { width: 21%; left: 74%; bottom: 18%; background-position: 100% 100%; }
+.courage-card-cover {
+  display: inline-block; position: relative; width: clamp(35px, 5cqw, 50px); aspect-ratio: 1.25;
+  background: linear-gradient(80deg,#e5dbad 48%,#beae84 49%,#f3eac2 51%);
+  border: 1px solid #b2a376; border-radius: 2px; transform: rotate(-5deg);
+}
+.courage-card-cover .paper-tree { width: 89%; bottom: 6%; left: 5%; }
+.courage-card-note { text-align: center; line-height: 1.45; }
+@keyframes courage-unfold { from { transform: perspective(280px) rotateX(68deg); } to { transform: perspective(280px) rotateX(0); } }
+@media (prefers-reduced-motion: reduce) { .paper-garden .paper-cut { animation: none; } }

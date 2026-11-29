@@ -4,6 +4,7 @@ import { drawPrismCircle } from "./prism-circle";
 import { rainbowFlowers, rainbowIds, pickRainbow, meadowOpen, meadowGate, rainbowReminderStrength } from "./rainbow-flowers";
 import type { World, DepthLayer } from "./world";
 import { sfx } from "./sound";
+import { courageRainbowBloom } from "./courage-scenery";
 
 export class FlowerTrail {
   private art = sceneImage(flowerAtlas);
@@ -81,7 +82,8 @@ export class FlowerTrail {
       : 0;
     rainbowFlowers.forEach((flower,i) => {
       if (flower.scene !== this.world.scene || found.includes(flower.id)) return;
-      layers.push({y:flower.y, draw:c=>{
+      const painted = flower.scene === "challenge" ? courageRainbowBloom(flower.id, this.world.courageCanopy) : undefined;
+      layers.push({y:painted?.y ?? flower.y, draw:c=>{
         const size = [15,14,16,14,15,16,14][i];
         c.save();
         c.fillStyle = "#364d422e";
@@ -97,7 +99,8 @@ export class FlowerTrail {
           c.fillRect(flower.x - reach, centerY - reach, reach * 2, reach * 2);
         }
         c.globalAlpha = .91 + .09 * reminder;
-        this.stamp(c,i,flower.x,flower.y+1,size);
+        if (painted) painted.draw(c);
+        else this.stamp(c,i,flower.x,flower.y+1,size);
         const near = Math.hypot(this.world.player.x-flower.x,this.world.player.y-flower.y) < 44;
         const flicker = this.reduce.matches ? 0 : Math.max(0, Math.sin(this.time*1.6+i*2.4)) ** 5;
         c.globalAlpha = Math.max((near ? .52 : .18) + flicker*.39, reminder);

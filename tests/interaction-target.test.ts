@@ -110,6 +110,6 @@ test("the garden screen and bedside furniture accept clicks across the illustrat
     ["room","gifts",568,318], ["room","cake",326,231], ["garden","balloons",154,210],
     ["garden","danmaku",650,233], ["garden","danmaku",779,233],
     ["garden","danmaku",678,164], ["garden","danmaku",752,170],
-    ["challenge","prism-lily",370,282], ["challenge","firefly",420,305],
+    ["challenge","prism-lily",1032,530], ["challenge","firefly",1035,745],
   ] as const) assert.equal(clickedInteraction({ x, y }, scenes[scene].spots)?.id, id);
 });

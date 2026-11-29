@@ -28,7 +28,7 @@ export function benchRest(
   return {
     kind: "sitting",
     scene,
-    anchor: { x: anchor.x, y: anchor.y + 12 },
+    anchor: { x: anchor.x, y: anchor.y + (scene === "challenge" ? 0 : 12) },
     exit: { ...exit },
   };
 }

@@ -3,6 +3,7 @@ import type { Phase } from "./day.ts";
 import type { DaylightMix } from "./daylight-mix.ts";
 import { sceneLights } from "./lights.ts";
 import { creeks } from "./creek-layout.ts";
+import { scenes } from "./maps.ts";
 
 type Scene = "room" | "garden" | "challenge";
 type Palette = readonly [sky: string, middle: string, shade: string, lamp: number];
@@ -46,9 +47,9 @@ function grade(scene: Scene, phase: Phase) {
   const cached = grades.get(key);
   if (cached) return cached;
   const sheet = document.createElement("canvas");
-  const w = scene === "room" ? 600 : 900, h = scene === "room" ? 400 : 600;
-  sheet.width = w / 2;
-  sheet.height = h / 2;
+  const {width: w, height: h} = scenes[scene];
+  sheet.width = Math.ceil(w / 2);
+  sheet.height = Math.ceil(h / 2);
   const c = sheet.getContext("2d")!;
   c.scale(.5, .5);
   const [sky, mid, shade, lamps] = palettes[scene][phase];
@@ -70,7 +71,7 @@ function grade(scene: Scene, phase: Phase) {
 /** Each stop is rasterized once, at half size: only its smooth atmospheric light is cached. */
 export function drawSceneDaylight(c: CanvasRenderingContext2D, scene: Scene, light: DaylightMix) {
   const first = grade(scene, light.from);
-  const w = first.width * 2, h = first.height * 2;
+  const {width: w, height: h} = scenes[scene];
   c.save();
   c.imageSmoothingEnabled = true;
   drawLightTransition(c, first, light.mix > 0 ? grade(scene, light.to) : first, light.mix, w, h);
@@ -166,9 +167,9 @@ export function drawGardenSurfaceLight(c: CanvasRenderingContext2D, scene: "gard
       c.rotate(east ? -.16 : .17);
       c.drawImage(sun, -21, -42, 42, 84);
     } else {
-      // Follow the stone path as it turns southwest, clear of the moss-stone trap.
-      c.translate(east ? 407 : 393, east ? 299 : 305);
-      c.rotate(-.36);
+      // The central path follows the west bank into the bridge mouth.
+      c.translate(b.x - (east ? 40 : 52), b.y + b.h * .65);
+      c.rotate(-.62);
       c.drawImage(sun, -43, -14, 86, 28);
     }
     c.restore();

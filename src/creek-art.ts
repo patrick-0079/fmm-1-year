@@ -124,19 +124,11 @@ function movingWater(c: CanvasRenderingContext2D, reach: Reach, time: number, in
 
 // All props use foot positions. Lilies and small stones stay at the outer bank.
 type BankProp = readonly [index: number, x: number, y: number, width: number, flip?: boolean];
-const props: Record<CreekScene, readonly BankProp[]> = {
-  garden: [
-    [1,583,160,22],[2,599,175,13],[1,576,204,11],[3,600,210,12],
-    [2,574,233,14,true],[1,601,236,13],[1,580,293,12],[2,606,292,14],
-    [3,591,310,13],[1,603,333,10],[2,575,345,14,true],[1,585,356,23,true],
-  ],
-  challenge: [
-    [1,232,117,24],[2,242,130,16],[1,222,153,11],[2,241,179,13,true],
-    [3,213,211,12],[1,232,237,13],[2,213,261,17],[1,246,279,15,true],
-    [2,227,295,14],[1,254,357,13],[2,228,369,15,true],[1,239,390,11],
-    [3,214,404,12],[1,231,421,13],[2,211,440,17,true],[1,234,460,14],[1,214,488,23],
-  ],
-};
+const gardenProps: readonly BankProp[] = [
+  [1,583,160,22],[2,599,175,13],[1,576,204,11],[3,600,210,12],
+  [2,574,233,14,true],[1,601,236,13],[1,580,293,12],[2,606,292,14],
+  [3,591,310,13],[1,603,333,10],[2,575,345,14,true],[1,585,356,23,true],
+];
 const frames = [[0,0,160,88],[168,0,84,60],[257,0,84,63],[168,64,64,45]];
 
 function drawBankProp(c: CanvasRenderingContext2D, atlas: HTMLImageElement, [index,x,y,width,flip]: BankProp) {
@@ -167,15 +159,19 @@ function bridgeGround(c: CanvasRenderingContext2D, bridge: Rect) {
 export function drawCreek(
   c: CanvasRenderingContext2D, atlas: HTMLImageElement | undefined, scene: CreekScene, time: number, light: DaylightMix,
 ) {
-  const first = waterSheet(scene, light.from);
-  const { x,y,w,h } = first.rect;
   c.save();
-  c.drawImage(first.image,x,y,w,h);
-  if (light.mix > 0) {
-    c.globalAlpha = light.mix;
-    c.drawImage(waterSheet(scene, light.to).image,x,y,w,h);
-    c.globalAlpha = 1;
+  if (scene === "garden") {
+    const first = waterSheet(scene, light.from);
+    const { x,y,w,h } = first.rect;
+    c.drawImage(first.image,x,y,w,h);
+    if (light.mix > 0) {
+      c.globalAlpha = light.mix;
+      c.drawImage(waterSheet(scene, light.to).image,x,y,w,h);
+      c.globalAlpha = 1;
+    }
   }
+  // The courage garden already includes the stones, water and bridge in its
+  // painting. Only ripples and the wandering leaf move across that surface.
   const floating = creekDrift(scene,time);
   for (const reach of channels[scene]) {
     c.save();
@@ -185,8 +181,8 @@ export function drawCreek(
     for (const floater of floating) drawDrift(c,floater);
     c.restore();
   }
-  if (atlas?.naturalWidth) {
-    for (const prop of props[scene]) if (prop[0] === 3) drawBankProp(c, atlas, prop);
+  if (scene === "garden" && atlas?.naturalWidth) {
+    for (const prop of gardenProps) if (prop[0] === 3) drawBankProp(c, atlas, prop);
     const bridge = creeks[scene].bridge;
     bridgeGround(c, bridge);
     drawDeck(c, atlas, bridgeImage(bridge));
@@ -199,23 +195,23 @@ const railProfiles = [
   [[0,0],[1,0],[1,.53],[.889,.53],[.889,.38],[.76,.335],[.58,.30],[.42,.30],[.24,.335],[.112,.39],[.112,.53],[0,.53]],
   [[0,.53],[.115,.53],[.115,.685],[.24,.646],[.42,.619],[.58,.619],[.76,.646],[.886,.685],[.886,.53],[1,.53],[1,1],[0,1]],
 ];
-const rails = Object.fromEntries((["garden","challenge"] as const).map(scene => {
-  const bridge = creeks[scene].bridge, rect = bridgeImage(bridge);
-  const masks = railProfiles.map(poly => polygon(poly.map(([x,y]) => ({x:rect.x+x*rect.w,y:rect.y+y*rect.h}))));
-  return [scene, { rect, masks, depths:[bridge.y+3,bridge.y+bridge.h-3] }];
-})) as Record<CreekScene, { rect: Rect; masks: Path2D[]; depths: number[] }>;
+const gardenBridge = creeks.garden.bridge;
+const gardenDeck = bridgeImage(gardenBridge);
+const gardenRails = railProfiles.map(poly => polygon(poly.map(([x,y]) => ({
+  x:gardenDeck.x+x*gardenDeck.w, y:gardenDeck.y+y*gardenDeck.h,
+}))));
+const gardenRailDepths = [gardenBridge.y+3, gardenBridge.y+gardenBridge.h-3];
 
 export function creekDepthLayers(scene: CreekScene, atlas: HTMLImageElement | undefined): DepthLayer[] {
-  if (!atlas?.naturalWidth) return [];
-  const { rect, masks, depths } = rails[scene];
+  if (scene !== "garden" || !atlas?.naturalWidth) return [];
   return [
-    ...props[scene].filter(([index]) => index !== 3).map(prop => ({
+    ...gardenProps.filter(([index]) => index !== 3).map(prop => ({
       y: prop[2], draw: (c: CanvasRenderingContext2D) => drawBankProp(c,atlas,prop),
     })),
-    ...masks.map((mask, i): DepthLayer => ({y:depths[i], draw(c) {
+    ...gardenRails.map((mask, i): DepthLayer => ({y:gardenRailDepths[i], draw(c) {
       c.save();
       c.clip(mask);
-      drawDeck(c,atlas,rect);
+      drawDeck(c,atlas,gardenDeck);
       c.restore();
     }})),
   ];
