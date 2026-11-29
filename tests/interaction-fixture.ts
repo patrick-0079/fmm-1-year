@@ -549,7 +549,7 @@ await check("小游戏退出后焦点回到画布，不跳页，也不会抢走�
   outside.remove();
 });
 
-await check("夜空替我说只计算在烟花摊同一次互动内成功发出的烟花", async () => {
+await check("夜空花火只计算在烟花摊同一次互动内成功发出的烟花", async () => {
   await world.prepareScene("garden");
   world.switchScene("garden");
   const stand = world.config.spots.find(spot => spot.id === "fireworks")!;

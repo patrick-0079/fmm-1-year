@@ -27,15 +27,23 @@ export async function verifyAchievementBook(world: World, log: (message: string)
   check(root.querySelector(".achievement-count strong")?.textContent === "0 / " + achievementDefinitions.length, "新档的徽章数不正确");
   const position = { ...world.player };
   for (const chapter of ["daily", "letters", "games", "explore", "advanced"] as const) {
-    const count = achievementDefinitions.filter(entry => entry.chapter === chapter).length;
+    const entries = achievementDefinitions.filter(entry => entry.chapter === chapter);
     button(`[data-book-chapter="${chapter}"]`).click();
-    check(root.querySelectorAll(".achievement-grid [data-book-pick]").length === count, chapter + " 徽章数量错误");
+    check(root.querySelectorAll(".achievement-grid [data-book-pick]").length === entries.length, chapter + " 徽章数量错误");
     check(document.activeElement === button(`[data-book-chapter="${chapter}"]`),
       "章节切换后键盘焦点丢失");
-    for (const stamp of root.querySelectorAll<HTMLButtonElement>(".achievement-grid [data-book-pick]")) {
-      button(`[data-book-pick="${stamp.dataset.bookPick}"]`).click();
-      const detail = root.querySelector(".achievement-detail");
+    for (const entry of entries) {
+      const stamp = button(`[data-book-pick="${entry.id}"]`);
+      check(stamp.textContent?.trim() === entry.name &&
+        stamp.getAttribute("aria-label") === entry.name + "，" + entry.difficulty, entry.id + " 的列表或读屏名称不正确");
+      stamp.click();
+      const detail = root.querySelector<HTMLElement>(".achievement-detail");
       check(detail && !detail.querySelector("button, a"), "徽章详情应只展示条件、线索和进度");
+      const heading = detail?.querySelector("h4");
+      check(heading?.textContent === entry.name && detail?.getAttribute("aria-labelledby") === heading.id,
+        entry.id + " 的详情未用徽章名作为标题和读屏名称");
+      check(detail?.querySelector("p")?.textContent === (entry.hint ?? entry.description), entry.id + " 的获取提示不正确");
+      check(!!detail?.querySelector("[data-stamp-veiled]") === !!entry.hint, entry.id + " 的未收集印章状态不正确");
     }
     check(world.scene === "room" && position.x === world.player.x && position.y === world.player.y,
       "翻阅徽章移动了玩家");
@@ -44,7 +52,7 @@ export async function verifyAchievementBook(world: World, log: (message: string)
   button('[data-book-pick="camp"]').click();
   const detail = root.querySelector<HTMLElement>(".achievement-detail")!;
   check(document.activeElement === detail, "选择徽章后焦点没有进入线索");
-  check(detail.textContent?.includes("这里的火") && !/派大星|30 秒/.test(detail.textContent), "未到访就揭开了营火彩蛋");
+  check(!/派大星|30 秒/.test(detail.textContent ?? ""), "未到访就揭开了营火彩蛋");
   check(!detail.querySelector("[data-book-go]"), "隐藏章提供了直达入口");
   button('[data-book-pick="camp"]').click();
   check(document.activeElement === button('[data-book-pick="camp"]'), "收起线索后，焦点没有回到同一枚章");
@@ -114,6 +122,21 @@ export async function verifyAchievementBook(world: World, log: (message: string)
     OscillatorNode.prototype.start = originalStart;
     audioButtons.forEach((control, index) => set(control, originalSettings[index]));
   }
+
+  button(".bag-toggle").click();
+  button('.bag-tabs [data-tab="keepsakes"]').click();
+  button("[data-achievement-book]").click();
+  button('[data-book-chapter="daily"]').click();
+  const fox = achievementDefinitions.find(entry => entry.id === "fox-peace")!;
+  const stamp = button('[data-book-pick="fox-peace"]');
+  check(stamp.textContent?.trim() === fox.name && stamp.getAttribute("aria-label") === fox.name + "，已盖章",
+    "和好后列表或读屏名称不正确");
+  stamp.click();
+  const foxDetail = document.querySelector(".achievement-detail");
+  check(foxDetail?.querySelector("h4")?.textContent === fox.name && foxDetail.querySelector("p")?.textContent === fox.description &&
+    !foxDetail.querySelector("[data-stamp-veiled]"), "和好后未展开完整的徽章详情和印章");
+  button(".achievement-back").click();
+  button(".bag-close").click();
 
   await world.prepareScene("garden");
   world.switchScene("garden");

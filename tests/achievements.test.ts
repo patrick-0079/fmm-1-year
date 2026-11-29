@@ -72,6 +72,7 @@ test("the book starts with 69 unique stamps in five chapters and seals unopened 
   const p = newGame(), { entries, fresh } = reconcileAchievements(p, empty);
   assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 13, 21, 6]);
   assert.equal(new Set(entries.map(e => e.id)).size, 69);
+  assert.equal(new Set(entries.map(e => e.name)).size, entries.length);
   assert.deepEqual(fresh, []);
   assert.ok(entries.every(e => !e.earned && e.current === 0 && e.progressLabel));
   const mail = entries.filter(e => e.chapter === "letters");

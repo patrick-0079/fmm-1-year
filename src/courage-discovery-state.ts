@@ -4,6 +4,14 @@ export const courageDiscoveries = [
 export type CourageDiscoveryId = typeof courageDiscoveries[number];
 export type CourageDiscoveryState = Partial<Record<CourageDiscoveryId, number>>;
 
+export const courageStampNames: Readonly<Record<CourageDiscoveryId, string>> = {
+  "courage-hollyhock": "蜀葵花结",
+  "courage-birds": "枝头双雀",
+  "courage-theater": "幕上花开",
+  "courage-sluice": "鸢尾饮水",
+  "courage-apple-run": "木苹果到站",
+};
+
 const finalStep: Record<CourageDiscoveryId, number> = {
   "courage-hollyhock": 2, "courage-birds": 2, "courage-theater": 1,
   "courage-sluice": 3, "courage-apple-run": 2,

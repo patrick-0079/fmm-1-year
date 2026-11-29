@@ -1,4 +1,4 @@
-import type { CourageDiscoveryId } from "./courage-discovery-state";
+import { courageStampNames, type CourageDiscoveryId } from "./courage-discovery-state";
 import "./courage-card.css";
 
 const paperScenes: readonly [CourageDiscoveryId, string, string][] = [
@@ -19,9 +19,9 @@ export function renderCourageCard(found: readonly CourageDiscoveryId[]) {
   const unfolded = paperScenes.filter(([id]) => found.includes(id));
   const labels = unfolded.map(([, , name]) => name).join("、");
   const cuts = unfolded.map(([, key]) => `<i aria-hidden="true" class="paper-cut paper-${key}"></i>`).join("");
-  const checklist = paperScenes.map(([id, , name]) => {
+  const checklist = paperScenes.map(([id]) => {
     const earned = found.includes(id);
-    return `<li class="${earned ? "garden-stamped" : "garden-pending"}"><strong>${name}</strong>
+    return `<li class="${earned ? "garden-stamped" : "garden-pending"}"><strong>${courageStampNames[id]}</strong>
       <span><i aria-hidden="true"></i>${earned ? "已盖章" : "待完成"}</span></li>`;
   }).join("");
   return `<article class="courage-card" tabindex="-1" data-count="${unfolded.length}" aria-label="古树花园立体卡">
