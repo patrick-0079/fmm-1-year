@@ -99,33 +99,40 @@ export class Nature {
   private picked(id: string) {
     return this.state.picked[this.key(id, this.clock.day)] ?? 0;
   }
-  /** Take one and return the quantity available before this pickup. */
-  private claim(id: string, limit: number) {
+  /** Return the previous stock count, or null when the pickup could not be saved. */
+  private claim(id: string, limit: number, item: "apple" | "flower" | "star") {
     const { day, phase } = this.clock;
     const key = this.key(id, day), count = this.state.picked[key] ?? 0;
     if (count >= limit || !eggAvailable(id, phase)) return 0;
-    this.state.picked[key] = count + 1;
+    const next = { ...this.state, picked: { ...this.state.picked, [key]: count + 1 } };
+    next[item]++;
+    if (item === "flower") next.wreath = true;
+    if (!this.save(next)) return null;
     return limit - count;
   }
-  private syncGarden() {
-    if (!this.storage) return;
+  private syncGarden(forAction = false) {
+    if (!this.storage) return true;
     let clock;
     try {
       // A queued storage event may already have been superseded by another write.
       clock = readWorldClock(this.storage.getItem(WORLD_CLOCK_KEY), Date.now());
       this.state = readGardenBag(this.storage.getItem(NATURE_KEY));
-    } catch { this.storage = null; return; }
+    } catch {
+      if (forAction) this.toast("暂时读不到花园存档，请稍后重试。");
+      return false;
+    }
     const jumped = clock && (clock.origin !== this.timeline.origin || clock.shift !== this.timeline.shift);
     if (clock) this.timeline = clock;
+    else if (forAction && !this.saveClock(this.timeline)) return false;
     this.refreshClock();
     if (jumped) this.onTimeJump();
+    return true;
   }
   private changeGarden(action: () => void) {
     const scene = this.world.scene;
     const apply = () => {
       if (this.world.scene !== scene || !this.canSave()) return;
-      this.syncGarden();
-      action();
+      if (this.syncGarden(true)) action();
     };
     // A bench jump and a harvest must agree on the day, including the final fruit
     // picked from two windows at once. Keep the lock only for the synchronous change.
@@ -139,20 +146,30 @@ export class Nature {
       apply();
     });
   }
-  private saveClock() {
-    try { this.storage?.setItem(WORLD_CLOCK_KEY, JSON.stringify(this.timeline)); }
-    catch { this.storage = null; }
+  private saveClock(next: typeof this.timeline) {
+    try { this.storage?.setItem(WORLD_CLOCK_KEY, JSON.stringify(next)); }
+    catch {
+      this.toast("花园时钟未能保存，请检查浏览器存储空间后重试。");
+      return false;
+    }
+    this.timeline = next;
+    return true;
   }
-  private save() {
+  private save(next: typeof this.state) {
     // Only today's and yesterday's scenery state is needed; the bag is cumulative.
-    for (const key of Object.keys(this.state.picked))
+    for (const key of Object.keys(next.picked))
       if (Number(key.split(":")[0]) < this.clock.day - 1)
-        delete this.state.picked[key];
+        delete next.picked[key];
     try {
-      this.storage?.setItem(NATURE_KEY, JSON.stringify(this.state));
-    } catch { this.storage = null; }
+      this.storage?.setItem(NATURE_KEY, JSON.stringify(next));
+    } catch {
+      this.toast("这次采集未能保存，请检查浏览器存储空间后重试。");
+      return false;
+    }
+    this.state = next;
     this.lastUi = 0;
     this.tick();
+    return true;
   }
   reset() {
     this.state = readGardenBag();
@@ -160,8 +177,8 @@ export class Nature {
     this.previewPhase=null;
     this.oldPhase = "";
     this.lastUi = 0;
-    this.saveClock();
-    this.save();
+    this.saveClock(this.timeline);
+    this.save(this.state);
     this.tick();
   }
   private available(spot: Hotspot) {
@@ -187,12 +204,17 @@ export class Nature {
     )
       return false;
     if (id === "wreath") {
-      this.inventory.grant("wreath");
-      this.changeGarden(() => { this.state.wreath = true; this.save(); });
-      sfx("match");
-      this.activities.note(
-        "捡到一顶花环 · 打开背包，在「头饰」里为芙芙戴上它",
-      );
+      this.changeGarden(() => {
+        if (this.inventory.has("wreath")) return;
+        if (this.state.wreath) {
+          this.inventory.grant("wreath", false);
+          return;
+        }
+        if (!this.save({ ...this.state, picked: { ...this.state.picked }, wreath: true })) return;
+        this.inventory.grant("wreath");
+        sfx("match");
+        this.activities.note("捡到一顶花环 · 打开背包，在「头饰」里为芙芙戴上它");
+      });
       return true;
     }
     if (id === "rest") {
@@ -237,12 +259,12 @@ export class Nature {
       this.pickFlower(spot);
       return;
     }
-    if (!this.claim(id, 1)) {
+    const remaining = this.claim(id, 1, "star");
+    if (remaining === null) return;
+    if (!remaining) {
       this.toast("这份小惊喜正在等另一个时刻。去勇气花园的长椅歇一会，也许会有新发现。");
       return;
     }
-    this.state.star++;
-    this.save();
     if (id === "dew" || id === "sunset" || id === "firefly") this.world.onAchievementEvent(id);
     sfx("match");
     const words: Record<string, string> = {
@@ -254,13 +276,10 @@ export class Nature {
     this.activities.note(words[id]);
   }
   private pickApple(spot: Hotspot) {
-    const remaining = this.claim("apple", 3);
+    const remaining = this.claim("apple", 3, "apple");
+    if (remaining === null) return;
     const basket = this.world.scene === "garden";
-    if (remaining > 0) {
-      this.state.apple++;
-      sfx("flip");
-      this.save();
-    }
+    if (remaining > 0) sfx("flip");
     const receipt = basket
       ? `拿到一颗甜苹果！果篮里还剩 ${remaining - 1} 颗`
       : remaining > 1 ? `摘到一颗甜苹果！今天还能摘 ${remaining - 1} 颗`
@@ -271,13 +290,11 @@ export class Nature {
     );
   }
   private pickFlower(spot: Hotspot) {
-    const remaining = this.claim("flowers", 3);
+    const remaining = this.claim("flowers", 3, "flower");
+    if (remaining === null) return;
     if (remaining > 0) {
-      this.state.flower++;
       this.inventory.grant("wreath");
-      this.state.wreath = true;
       sfx("match");
-      this.save();
     }
     this.activities.localMenu(spot,
       remaining > 0
@@ -297,16 +314,14 @@ export class Nature {
     return { title: label + phaseNames[worldTime(target).phase], run: () => {
       this.changeGarden(() => {
         if (!seat || this.world.restState !== seat) return;
-        seat = null;
-        this.rest(target);
+        if (this.rest(target)) seat = null;
       });
     } };
   }
   private rest(target: number) {
     // A second window may already have reached the boundary chosen on this bench.
     if (target > this.elapsed) {
-      this.timeline = { origin: Date.now(), shift: target };
-      this.saveClock();
+      if (!this.saveClock({ origin: Date.now(), shift: target })) return false;
     }
     this.previewPhase = null;
     this.refreshClock();
@@ -315,6 +330,7 @@ export class Nature {
       `伸个懒腰，现在是${phaseNames[this.clock.phase]}啦 · 去看看花园里新出现的小惊喜吧`,
     );
     sfx("portal");
+    return true;
   }
   private tick() {
     const clock = this.clock;

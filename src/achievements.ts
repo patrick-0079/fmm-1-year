@@ -95,7 +95,7 @@ games.push({ id: "qianxiao-duel-win", chapter: "games", name: "星牌首胜",
   difficulty: "普通", description: "和浅笑玩星牌，赢下任意一局。" });
 const gardenStampDescriptions: Record<CourageDiscoveryId, string> = {
   "courage-hollyhock": "在勇气花园扶正蜀葵，把棉绳绕过花茎和竹架，拉紧绳结。",
-  "courage-birds": "在勇气花园挂好籽食环，退到树墩旁，等第二只山雀也落上枝头。",
+  "courage-birds": "在勇气花园挂好籽食环，再走到鸟架左下方的矮树墩旁，让山雀飞来吃食。",
   "courage-theater": "转动花影小剧场的摇柄，让幕上的种子一路长到开花。",
   "courage-sluice": "接好勇气花园溪畔的两段木槽，提起闸板，让水流进鸢尾花床。",
   "courage-apple-run": "把木苹果送上滚道，选好岔道，推它滚进藤篮或敲响铜铃。",

@@ -1,5 +1,6 @@
 import { anniversary, collections, encouragements, type Memory } from "./content";
 import { EVENT_IDS, GAME_IDS, SAVE_KEY, readProgress } from "./core";
+import { resetStoredProgress, storedProgress, writeProgress } from "./progress-storage";
 import { mergeCollections } from "./shared-collections";
 import { mergeAchievementProgress, migrateAchievementFacts, reconcileAchievements, recordAchievementFact } from "./achievements";
 import { revealGame } from "./game-viewport";
@@ -77,7 +78,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (sharedResetPending) return false;
     if (!resetInProgress) {
       try {
-        if (readProgress(localStorage.getItem(SAVE_KEY)).generation !== progress.generation) {
+        const raw = storedProgress(localStorage);
+        if (raw !== undefined && readProgress(raw).generation !== progress.generation) {
           reloadAfterSharedReset();
           return false;
         }
@@ -135,20 +137,31 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   const enter = document.querySelector<HTMLButtonElement>(".enter-button")!;
   const saveStatus = document.querySelector<HTMLElement>(".save-status")!;
-  const showJourney = () => showJourneyStatus(saveStatus, journey);
+  let failedProgressRaw: string | null | undefined;
+  let failedLocation = false;
+  const showJourney = () => {
+    if (failedProgressRaw === undefined && !failedLocation) showJourneyStatus(saveStatus, journey);
+    else {
+      saveStatus.textContent = "浏览器未能保存本次进度";
+      saveStatus.removeAttribute("title");
+    }
+  };
   const saveLocation = () => {
     if (!started || !worldReady || resetInProgress || world.busy) return;
+    if (failedProgressRaw !== undefined) persist(false);
     if (world.scene==="meadow" && !meadowOpen(progress.rainbowFlowers)) return;
     const {x,y} = world.restState?.exit ?? world.player;
-    if (journey?.scene === world.scene && journey.x === x && journey.y === y) return;
+    if (!failedLocation && journey?.scene === world.scene && journey.x === x && journey.y === y) return;
     const next = {scene: world.scene, x, y, savedAt: Date.now()};
     try {
       // pagehide can run before the other tab's reset notification is dispatched.
-      if (readProgress(localStorage.getItem(SAVE_KEY)).generation !== progress.generation) return;
+      const raw = storedProgress(localStorage);
+      if (raw !== undefined && readProgress(raw).generation !== progress.generation) return;
       localStorage.setItem(JOURNEY_KEY, JSON.stringify(next));
       journey = next;
-      showJourney();
-    } catch { saveStatus.textContent = "浏览器未能保存本次进度"; }
+      failedLocation = false;
+    } catch { failedLocation = true; }
+    showJourney();
   };
   showJourney();
   window.addEventListener("pagehide", () => saveLocation());
@@ -167,10 +180,12 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   };
   function persist(announce = true, editLatest?: () => void) {
     if (sharedResetPending) return;
+    let raw: string | null = null;
     if (!resetInProgress) {
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (raw) {
+        raw = storedProgress(localStorage) ?? null;
+        // After a failed write, the unchanged disk version predates the in-memory edits.
+        if (raw && raw !== failedProgressRaw) {
           const other = readProgress(raw);
           if (other.generation !== progress.generation) { reloadAfterSharedReset(); return; }
           mergeLiveCollections(other);
@@ -182,17 +197,23 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       refreshAchievements?.(announce);
     }
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+      writeProgress(localStorage, JSON.stringify(progress), resetInProgress);
+      if (failedProgressRaw !== undefined) {
+        failedProgressRaw = undefined;
+        showJourney();
+      }
     } catch {
-      /* playable without storage */
+      failedProgressRaw = raw;
+      showJourney();
     }
   }
   // Both windows can write before they receive each other's storage event.
   // Converge permanent receipts without replacing a newer puzzle move or setting.
   function persistSharedCollections() {
     if (resetInProgress) return;
+    if (failedProgressRaw !== undefined) { persist(false); return; }
     try {
-      const saved = readProgress(localStorage.getItem(SAVE_KEY));
+      const saved = readProgress(storedProgress(localStorage) ?? null);
       if (saved.generation !== progress.generation) { reloadAfterSharedReset(); return; }
       const before = JSON.stringify(saved);
       mergeCollections(saved, progress);
@@ -200,7 +221,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       mergeAchievementProgress(saved, progress);
       saved.achievements.legacyPending = progress.achievements.legacyPending;
       const next = JSON.stringify(saved);
-      if (next !== before) localStorage.setItem(SAVE_KEY, next);
+      if (next !== before) writeProgress(localStorage, next);
     } catch { /* Source records remain playable in memory. */ }
   }
   function save() {
@@ -218,7 +239,17 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     const { items, radioTrack } = progress.townKeepsakes;
     const flower = townKeepsakeChoice(progress.townKeepsakes, "florist"), postcard = townKeepsakeChoice(progress.townKeepsakes, "post");
     const souvenirs = items.length;
-    mergeCollections(progress, other, true);
+    let useSavedPuzzle = true;
+    if (failedProgressRaw !== undefined) {
+      const before = readProgress(failedProgressRaw);
+      // A different tab may have saved an unrelated change during a local quota failure.
+      function keepLocal<K extends keyof typeof progress>(key: K) {
+        if (other[key] === before[key]) other[key] = progress[key];
+      }
+      (["muted", "sound", "bgm", "bassSound", "volume"] as const).forEach(keepLocal);
+      useSavedPuzzle = JSON.stringify(before.astrolabe) !== JSON.stringify(other.astrolabe);
+    }
+    mergeCollections(progress, other, useSavedPuzzle);
     if (progress.muted !== other.muted || progress.sound !== other.sound || progress.bgm !== other.bgm ||
         progress.bassSound !== other.bassSound || progress.volume !== other.volume) {
       const { muted, sound, bgm, bassSound, volume } = other;
@@ -347,7 +378,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     // Recheck the shared receipt before collecting. A player in another tab
     // may have finished this activity while the workbench was open.
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = storedProgress(localStorage);
       if (raw) {
         const other = readProgress(raw);
         if (other.generation !== progress.generation) { reloadAfterSharedReset(); return false; }
@@ -971,7 +1002,9 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       if (refreshAchievements?.(false)) persistSharedCollections();
       return;
     }
-    const other = readProgress(event.newValue);
+    const raw = storedProgress(localStorage);
+    if (raw === undefined || raw !== event.newValue) { persist(false); return; }
+    const other = readProgress(raw);
     if (other.generation !== progress.generation) { reloadAfterSharedReset(); return; }
     mergeLiveCollections(other);
     if (mergeResidentStory(progress.residents, other.residents)) {
@@ -1038,18 +1071,35 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       catch { toast("小屋未能载入，原存档没有更改。"); return false; }
       finally { hideSceneTransition(); transitioning = false; world.paused = !started; afterCrossing = undefined; }
     }
-    closePanels();
+    const { muted, sound, bgm, bassSound, volume } = progress;
+    const next = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
+    let storage: Storage | undefined;
+    try { storage = window.localStorage; } catch { /* A storage-disabled game can restart in memory. */ }
     resetInProgress = true;
+    if (storage) {
+      try { resetStoredProgress(storage, next); }
+      catch {
+        resetInProgress = false;
+        try {
+          const raw = storage.getItem(SAVE_KEY);
+          if (raw && readProgress(raw).generation === next.generation) {
+            reloadAfterSharedReset();
+            return false;
+          }
+        } catch { /* The old in-memory adventure stays open if the reset could not start. */ }
+        toast("浏览器未能完成清档，请恢复存储空间后重试。");
+        return false;
+      }
+    }
+    closePanels();
     if (freshStart) {
       started = false;
       document.querySelector(".intro-screen")!.classList.remove("dismissed");
     }
     journey = null;
-    try { localStorage.removeItem(JOURNEY_KEY); } catch { /* optional storage */ }
-    const { muted, sound, bgm, bassSound, volume } = progress;
     inventory.achievementBook.reset();
     notices.clear();
-    progress = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
+    progress = next;
     elders.reset();
     discoveries.leave();
     xiaoye.reset();

@@ -96,7 +96,7 @@ const cases:DepthCase[]=[
   {id:"sill-west-flowers",scene:"room",depth:83,solid:[{x:245,y:66},{x:242,y:74}],clear:[{x:235,y:60}]},
   {id:"wicker-basket",scene:"room",depth:324,solid:[{x:37,y:267},{x:26,y:263}],clear:[{x:51,y:257}]},
   {id:"bedside-bouquet",scene:"room",depth:218,solid:[{x:572,y:181},{x:574,y:212}],clear:[{x:555,y:187}]},
-  {id:"table",scene:"room",depth:249,solid:[{x:322,y:181},{x:327,y:190}],clear:[{x:304,y:186}]},
+  {id:"table",scene:"room",depth:249,solid:[{x:322,y:181},{x:327,y:190}],clear:[{x:334,y:186}]},
   {id:"cinema-east-bridge-back-rail",scene:"garden",depth:197,solid:[{x:878,y:186},{x:864,y:193}],clear:[{x:880,y:190}]},
   {id:"cinema-west-lower-rail",scene:"garden",depth:226,solid:[{x:607,y:222}],clear:[{x:585,y:222},{x:607,y:216}]},
   {id:"cinema-west-tall-lantern",scene:"garden",depth:256,
@@ -199,10 +199,10 @@ const cases:DepthCase[]=[
     actorOverlap:{feet:{x:514,y:540.2},facing:0,covered:[gp(878,875),gp(878,888),gp(878,902)],visible:{x:507,y:516}}},
   {id:"south-gate-east-lantern-pier",scene:"garden",depth:577,
     solid:[gp(877,920),gp(876,948),gp(870,975)],clear:[gp(866,911),gp(858,945),gp(888,976)]},
-  // The painted fence shares the wicket's sorting plane so the wooden leaf stays in front.
+  // The mounted direction sign covers the left heart. The right opening and both outer slats remain visible.
   {id:"south-gate-east-heart-fence",scene:"garden",depth:555,
-    solid:[gp(897,935),gp(917,946),gp(911,949)],clear:[gp(901.5,946.4),gp(897,926)],
-    frontProp:[gp(930,938),gp(915,935)]},
+    solid:[gp(897,935),{x:524,y:557},{x:548.5,y:550}],clear:[{x:547,y:554},gp(897,926)],
+    frontProp:[gp(930,938),gp(915,935),gp(901.5,946.4),gp(917,946),gp(911,949)]},
   {id:"south-gate-east-fence-post",scene:"garden",depth:555,
     solid:[gp(943.4,921),gp(943.5,954)],clear:[gp(951.9,955),gp(954,966)],frontProp:[gp(941,929)]},
   {id:"northwest-path-lamp",scene:"garden",depth:418*gardenScale,solid:[gp(670,345)],clear:[gp(710,365),gp(670,433)],edges:{

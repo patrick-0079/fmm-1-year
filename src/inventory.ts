@@ -55,6 +55,9 @@ export class Inventory {
   readonly achievementBook = mountAchievementBook();
   private earned: InventoryState;
   private fittingRoom: InventoryState | null = null;
+  private pendingSlots = new Set<EquipSlot>();
+  private pendingReset = false;
+  private retryTimer: number | undefined;
   get state() { return this.fittingRoom ?? this.earned; }
   onEquip: () => void = () => {};
   onKeepsakeCollected: () => void = () => {};
@@ -100,6 +103,9 @@ export class Inventory {
       legacy = this.storage?.getItem(NATURE_KEY) ?? null;
     } catch {}
     this.earned = readInventory(raw, legacy);
+    window.addEventListener("pagehide", () => {
+      if (this.retryTimer !== undefined) this.save();
+    });
     whenWardrobeReady(() => this.drawIcons());
     whenAvatarLayersReady(() => this.drawPreview());
     this.trigger.setAttribute("aria-expanded", "false");
@@ -401,27 +407,41 @@ export class Inventory {
       if (receipt?.reset === true || (!receipt?.owned?.length && receipt?.bouquet !== true && receipt?.flowerMap !== true)) return;
     } catch { return; }
     const latest = readInventory(raw);
-    if (mergeInventoryReceipts(latest, this.earned)) {
-      try { this.storage?.setItem(INVENTORY_KEY, JSON.stringify(latest)); } catch {}
+    const hasLocalReceipts = mergeInventoryReceipts(latest, this.earned);
+    if (this.retryTimer !== undefined) this.save();
+    else {
+      this.earned = latest;
+      if (hasLocalReceipts) this.save();
     }
-    this.earned = latest;
     this.sync();
     if (this.journalPage === null && this.townPage === null && this.keepsakeDetail !== "flower-map") this.render();
   }
   private save(change?: EquipSlot | "reset") {
-    if (!this.canSave()) return;
+    if (!this.canSave() || !this.storage) return;
+    if (change === "reset") {
+      this.pendingReset = true;
+      this.pendingSlots.clear();
+    } else if (change) this.pendingSlots.add(change);
     try {
-      const raw = change !== "reset" && this.storage?.getItem(INVENTORY_KEY);
+      const raw = !this.pendingReset && this.storage.getItem(INVENTORY_KEY);
       if (raw) {
         const latest = readInventory(raw);
         mergeInventoryReceipts(this.earned, latest);
-        if (change) latest.equipped[change] = this.earned.equipped[change];
+        for (const slot of this.pendingSlots) latest.equipped[slot] = this.earned.equipped[slot];
         this.earned.equipped = latest.equipped;
         this.sync();
       }
-      const receipt = change === "reset" ? {...this.earned, reset:true} : this.earned;
-      this.storage?.setItem(INVENTORY_KEY, JSON.stringify(receipt));
-    } catch {}
+      const receipt = this.pendingReset ? {...this.earned, reset:true} : this.earned;
+      this.storage.setItem(INVENTORY_KEY, JSON.stringify(receipt));
+      this.pendingSlots.clear();
+      this.pendingReset = false;
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    } catch {
+      if (this.retryTimer === undefined) this.toast("背包暂时无法保存，请保留此页，稍后会自动重试。");
+      window.clearTimeout(this.retryTimer);
+      this.retryTimer = window.setTimeout(() => this.save(), 5000);
+    }
   }
   private togglePanel() {
     if (!this.root.hidden) {

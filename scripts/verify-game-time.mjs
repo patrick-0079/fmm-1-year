@@ -16,6 +16,50 @@ async function simultaneousGardenActions(page, actions) {
   finally { await page.evaluate(() => window.qaReleaseGarden()); }
 }
 
+async function rejectGardenWrite(page, key, act, message) {
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem;
+    window.qaQuotaReached = false;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key) {
+        Storage.prototype.setItem = write;
+        window.qaQuotaReached = true;
+        throw new DOMException("Browser storage quota reached", "QuotaExceededError");
+      }
+      return write.call(this, name, value);
+    };
+  }, key);
+  await act();
+  await page.waitForFunction(() => window.qaQuotaReached);
+  await page.locator(".toast.visible").filter({ hasText: message }).waitFor();
+}
+
+async function verifyMemoryGarden(browser, url) {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  try {
+    await page.route(/^https:\/\//, route => route.abort());
+    await page.addInitScript(() => {
+      window.qaUseBrowserStorage = true;
+      Object.defineProperty(window, "localStorage", {
+        get() { throw new DOMException("Storage is disabled", "SecurityError"); },
+      });
+    });
+    await page.goto(url);
+    await page.waitForFunction(() => window.contentQA?.ready());
+    await page.locator(".enter-button").click();
+    await page.evaluate(() => window.contentQA.visit("garden", "apple"));
+    await page.locator("#world").press("e");
+    await page.locator(".activity-status").filter({ hasText: "果篮里还剩 2 颗" }).waitFor();
+    assert.equal(await page.locator(".bag-count").textContent(), "苹果 1 · 花朵 0 · 星屑 0");
+    await page.locator(".activity-close").click();
+    await page.evaluate(() => window.contentQA.visit("challenge", "rest"));
+    await page.locator("#world").press("e");
+    await page.getByRole("button", { name: "⌈坐在长椅上等到黄昏⌋" }).click();
+    await page.locator(".activity-status").filter({ hasText: "伸个懒腰，现在是黄昏啦" }).waitFor();
+    console.log("浏览器从启动起禁用存储时，内存模式仍可采集苹果并休息到黄昏");
+  } finally { await page.close(); }
+}
+
 async function verifyFlowerReminder(browser, url, epoch) {
   const page = await browser.newPage({ reducedMotion: "reduce" });
   try {
@@ -226,6 +270,14 @@ try {
   }
 
   const first = await open(), second = await open();
+  for (const spot of ["apple", "flowers", "wreath"]) {
+    await approach(first, "garden", spot);
+    await rejectGardenWrite(first, "fufu-garden-bag-v1", () => use(first), "这次采集未能保存");
+    assert.equal(await first.locator(".activity-status").isVisible(), false);
+    assert.equal(await first.locator(".bag-count").textContent(), "苹果 0 · 花朵 0 · 星屑 0");
+    assert.equal(await bag(second), null);
+    assert.equal(await first.evaluate(() => JSON.parse(localStorage.getItem("fufu-souvenirs-v1"))?.owned.includes("wreath") ?? false), false);
+  }
   await Promise.all([approach(first, "garden", "apple"), approach(second, "garden", "apple")]);
   await use(first);
   await Promise.all([apples(first, 1), apples(second, 1)]);
@@ -236,6 +288,10 @@ try {
   await approach(second, "garden", "apple");
   assert.notEqual(await second.evaluate(() => window.contentQA.snapshot().activeCue), "apple");
   await approach(second, "garden", "firefly");
+  await rejectGardenWrite(second, "fufu-garden-bag-v1", () => use(second), "这次采集未能保存");
+  assert.deepEqual((await bag(first)).picked, { "1:garden:apple": 3 });
+  assert.equal(await second.evaluate(() => window.contentQA.snapshot().progress.achievements.facts.includes("firefly")), false);
+  assert.equal(await second.locator(".activity-status").isVisible(), false);
   await use(second);
   await first.locator(".bag-count").filter({ hasText: "星屑 1" }).waitFor({ state: "attached" });
   assert.deepEqual((await bag(second)).picked, { "1:garden:apple": 3, "1:garden:firefly": 1 });
@@ -257,8 +313,14 @@ try {
   await approach(second, "town-radio", "town-radio-extra");
   await approach(first, "challenge", "rest");
   await use(first);
-  await first.getByRole("button", { name: /^⌈坐在长椅上等到(?:白昼|黄昏|星夜|清晨)⌋$/ }).evaluate(button => { button.click(); button.click(); });
+  const waitButton = first.getByRole("button", { name: /^⌈坐在长椅上等到(?:白昼|黄昏|星夜|清晨)⌋$/ });
+  const oldClock = await second.evaluate(() => localStorage.getItem("fufu-world-clock-v2"));
+  await rejectGardenWrite(first, "fufu-world-clock-v2", () => waitButton.click(), "花园时钟未能保存");
+  assert.equal(await second.evaluate(() => localStorage.getItem("fufu-world-clock-v2")), oldClock);
+  await Promise.all([clock(first, "night", "00:00"), clock(second, "night", "00:00")]);
+  await waitButton.evaluate(button => { button.click(); button.click(); });
   await Promise.all([clock(first, "dawn", "05:00"), clock(second, "dawn", "05:00")]);
+  console.log("采集与时钟配额故障均有明确提示，苹果、小花、花环及萤火没有虚假回执；两页在重试后同步收获与时间");
   await use(second);
   await second.locator(".activity-status").filter({ hasText: "已收播" }).waitFor();
   await second.reload();
@@ -322,6 +384,7 @@ try {
   await verifyForeground(context, first, second);
   assert.deepEqual(errors, []);
   await context.close();
+  await verifyMemoryGarden(browser, server.resolvedUrls.local[0] + "tests/exploration-fixture.html");
   await verifyActiveTime(browser, server.resolvedUrls.local[0] + "tests/exploration-fixture.html", epoch);
   await verifyFlowerReminder(browser, server.resolvedUrls.local[0] + "tests/exploration-fixture.html", epoch);
 } finally {

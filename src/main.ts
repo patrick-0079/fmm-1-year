@@ -24,6 +24,7 @@ import { mailSummary } from "./resident-story";
 import meadowCover from "./assets/meadow-postcard.webp";
 import { anniversary, collections } from "./content";
 import { EVENT_IDS, SAVE_KEY, readProgress } from "./core";
+import { finishStoredReset, storedProgress } from "./progress-storage";
 import { JOURNEY_KEY, readJourney, showJourneyStatus } from "./journey";
 import { scenes } from "./maps";
 import { icon } from "./icons";
@@ -38,7 +39,7 @@ import { mountJournalStarlight } from "./journal-starlight";
 function journalCover(src: string, fallback: string) {
   return `<span class="memory-cover"><img src="${src}" width="720" height="480" alt="" loading="eager" decoding="async" fetchpriority="high"/>${icon(fallback, "cover-fallback")}</span>`;
 }
-const initialProgress = readProgress(stored(SAVE_KEY));
+const initialProgress = readStoredProgress();
 const initialMail = mailSummary(initialProgress.residents);
 
 document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
@@ -162,6 +163,9 @@ const meter = document.querySelector<HTMLProgressElement>(".entry-progress")!;
 function stored(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
+function readStoredProgress() {
+  return readProgress(storedProgress({ getItem: stored }) ?? null);
+}
 let pageLoaded = 0;
 showResourceCount(meter, pageLoaded, pageArt.length);
 const pageReady = Promise.allSettled([
@@ -178,7 +182,7 @@ async function start(): Promise<void> {
   void registerResourceCache();
   meter.setAttribute("aria-label", "公共资源与初始地图");
   document.querySelector(".intro-screen small")!.textContent = "正在准备背包、信笺和地图画面…";
-  const progress = readProgress(stored(SAVE_KEY));
+  const progress = readStoredProgress();
   const journey = readJourney(stored(JOURNEY_KEY), progress.rainbowFlowers);
   const scene = journey?.scene ?? "room", title = scenes[scene].title;
   document.querySelector("#location-name")!.textContent = title;
@@ -196,7 +200,9 @@ async function start(): Promise<void> {
   enter.textContent = "正在布置" + title + "…";
   try {
     const { mountGame } = await import("./application");
-    const latest = readProgress(stored(SAVE_KEY));
+    const raw = stored(SAVE_KEY);
+    if (raw) finishStoredReset(localStorage, raw);
+    const latest = readStoredProgress();
     const latestJourney = readJourney(stored(JOURNEY_KEY), latest.rainbowFlowers);
     if ((latestJourney?.scene ?? "room") !== scene) return start();
     for (const button of startupButtons) button.disabled = false;
