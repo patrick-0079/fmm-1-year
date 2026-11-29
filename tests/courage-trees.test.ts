@@ -63,10 +63,10 @@ test("the painted creek blocks its spring, rock seams and shallow southern bend 
 });
 
 test("Rabe's heels block a directly overlapping player while her front and sides remain open", () => {
-  for (const [x,y] of [[1316,168],[1317,168],[1318,168],[1316,169],[1317,169],[1318,169]]) {
-    assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),false);
-  }
-  for (const [x,y] of [[1317,167],[1306,170],[1328,170],[1317,186],[1279,186]]) {
+  for (let x = 1314; x <= 1319; x++) for (let y = 165; y <= 169; y++)
+    assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),false, "behind Rabe at " + [x,y]);
+  for (const x of [1316,1318]) assert.equal(canStand({x,y:164},map.walls,map.bounds,map.floor),false);
+  for (const [x,y] of [[1317,160],[1300,176],[1334,176],[1317,190],[1279,186]]) {
     assert.ok(canStand({x,y},map.walls,map.bounds,map.floor));
   }
 });

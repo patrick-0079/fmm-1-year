@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { CompanionMotion, COMPANION_GAP, companionJoinPoint } from "../src/companion-motion.ts";
 import { findPath, advancePath, canStand, canTravelBetween } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
+import { courageActorScale } from "../src/courage-actors.ts";
 
 for (const [id, scene] of Object.entries(scenes)) {
   test(`companion follows real footsteps in ${id} without blocking travel or crossing solids`, () => {
-    const follower = new CompanionMotion();
+    const scale = id === "challenge" ? courageActorScale : 1;
+    const follower = new CompanionMotion(scale);
     follower.reset(scene.spawn);
     let player = { ...scene.spawn };
     let path = findPath(player, scene.spots[0].approach, scene, scene.hazards)!;
@@ -22,9 +24,26 @@ for (const [id, scene] of Object.entries(scenes)) {
     }
     assert.equal(path.length, 0);
     for (let i = 0; i < 60; i++) follower.update(player, scene, 0.05, true);
-    assert.ok(Math.hypot(player.x - follower.position.x, player.y - follower.position.y) < COMPANION_GAP+8);
+    assert.ok(Math.hypot(player.x - follower.position.x, player.y - follower.position.y) < COMPANION_GAP*scale+8);
   });
 }
+
+test("the larger garden companions keep a proportional gap on an open path and can join in narrow pockets", () => {
+  const geometry = { bounds:{x:0,y:0,w:360,h:240}, walls:[] };
+  const follower = new CompanionMotion(courageActorScale);
+  let player = {x:110,y:120};
+  follower.join(player,geometry,2);
+  for (let i=0; i<100; i++) {
+    player = {x:player.x+1,y:120};
+    follower.update(player,geometry,.05,true,2);
+  }
+  assert.ok(Math.abs(player.x-follower.position.x-COMPANION_GAP*courageActorScale)<.01);
+  const pocket = { bounds:{x:0,y:0,w:44,h:32}, walls:[] };
+  const inside = {x:22,y:16};
+  follower.join(inside,pocket,2);
+  assert.ok(canTravelBetween(inside,follower.position,pocket));
+  assert.ok(Math.hypot(inside.x-follower.position.x,inside.y-follower.position.y)>=12);
+});
 
 test("paused, suspended and sleeping companions do no movement or collision work", () => {
   const follower = new CompanionMotion();

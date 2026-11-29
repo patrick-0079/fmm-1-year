@@ -1,13 +1,16 @@
 import { courageLandmarks } from "./courage-layout.ts";
+import { courageActorScale } from "./courage-actors.ts";
 import type { Hotspot } from "./maps.ts";
 import { starLit, type AstrolabeState } from "./astrolabe.ts";
 
 export const elderPlaces = {
   challenge: {
     id: "elder-gardener", title: "园丁爷爷", ...courageLandmarks.gardener,
-    approach: { x: 576, y: 811 }, radius: 42, markerOffset: 58, color: "#90a265",
+    approach: { x: 576, y: 811 }, radius: 42, markerOffset: 46 * courageActorScale, color: "#90a265",
+    hitRadiusX: 25 * courageActorScale,
     cue: {kind:"talk", action:"与园丁爷爷交谈", verb:"交谈", natural:false,
-      anchor:{x:16,y:-55}, objectBox:{x:-22,y:-55,w:44,h:58}},
+      anchor:{x:13*courageActorScale,y:-44*courageActorScale},
+      objectBox:{x:-18*courageActorScale,y:-44*courageActorScale,w:43*courageActorScale,h:46*courageActorScale}},
   },
   ruins: {
     id: "elder-guardian", title: "遗迹守护者", x: 493, y: 383,

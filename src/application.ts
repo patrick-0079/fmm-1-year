@@ -570,7 +570,9 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       note: inRange ? town.doorNote(spot) : undefined,
       anchor: cuePoint({x:spot.x+cue.anchor.x,y:spot.y+cue.anchor.y}),
       objectBox: cueBox(spot,cue.objectBox),
-      playerBox: cueBox(world.player,{x:-16,y:-44,w:32,h:46}),
+      playerBox: cueBox(world.player,{
+        x:-16 * world.actorScale, y:-44 * world.actorScale, w:32 * world.actorScale, h:46 * world.actorScale,
+      }),
       nearbyTargets,
     });
   };

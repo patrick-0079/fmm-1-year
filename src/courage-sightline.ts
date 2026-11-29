@@ -11,6 +11,21 @@ export const courageSightlineNames: ReadonlySet<string> = new Set([
 export const courageFaceSamples = [-31, -26, -21].flatMap(y =>
   [-9, -4.5, 0, 4.5, 9].map(x => ({ x: x * courageActorScale, y: y * courageActorScale })));
 
+export const courageFaceSampleBounds = {
+  left: Math.floor(Math.min(...courageFaceSamples.map(p => p.x))),
+  right: Math.ceil(Math.max(...courageFaceSamples.map(p => p.x))),
+  top: Math.floor(Math.min(...courageFaceSamples.map(p => p.y))),
+  bottom: Math.ceil(Math.max(...courageFaceSamples.map(p => p.y))),
+};
+
+const faceCenterY = -27 * courageActorScale;
+const radiusX = 27 * courageActorScale, radiusY = 31 * courageActorScale;
+export const courageFaceBrushBounds = {
+  halfWidth: Math.ceil(radiusX),
+  top: Math.floor(faceCenterY - radiusY),
+  bottom: Math.ceil(faceCenterY + radiusY),
+};
+
 function smooth(value: number) {
   const t = Math.max(0, Math.min(1, value));
   return t * t * (3 - 2 * t);
@@ -26,6 +41,6 @@ export function courageSightlineStrength(feetX: number, feetY: number, readAlpha
 
 // The face shows through thick foliage. The shoulder edges and feet gradually disappear into it.
 export function courageSightlineOpacity(dx: number, dy: number) {
-  const radius = Math.hypot(dx / (27 * courageActorScale), (dy / courageActorScale + 27) / 31);
+  const radius = Math.hypot(dx / radiusX, (dy - faceCenterY) / radiusY);
   return smooth((1 - radius) / .50);
 }

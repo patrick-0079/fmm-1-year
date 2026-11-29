@@ -1,5 +1,6 @@
 import type { Geometry, Hazard, Point } from "./core.ts";
 import { courageActivities, courageBloomHitAreas, courageFloor, courageHazards, courageLandmarks, courageSize, courageWalls } from "./courage-layout.ts";
+import { courageActorScale } from "./courage-actors.ts";
 import { creeks } from "./creek-layout.ts";
 import { courageLampFootprints } from "./courage-lanterns.ts";
 import { townScene } from "./town-map.ts";
@@ -37,6 +38,8 @@ export interface Hotspot {
   markerOffset?: number;
   /** The illustrated object is itself the click target. */
   selfMarked?: boolean;
+  /** Horizontal reach of the rounded click target on sprites without explicit hit areas. */
+  hitRadiusX?: number;
   /** Parts of a wide or offset illustrated entrance that can be clicked directly. */
   hitAreas?: {x:number;y:number;w:number;h:number}[];
 }
@@ -429,9 +432,11 @@ for (const {key, scene, spot, footWidth} of anniversaryVisitors) {
   scenes[scene].spots.push(spot);
   const label = "周年来宾 · " + spot.title;
   const shoes = visitorShoeOutlines[key];
-  scenes[scene].walls.push(shoes
-    ? polygon(label, shoes.map(([x,y]) => [spot.x+x, spot.y+y]))
-    : {label, x: spot.x - footWidth / 2, y: spot.y - 3, w: footWidth, h: 5});
+  const scale = scene === "challenge" ? courageActorScale : 1;
+  const wall = shoes
+    ? polygon(label, shoes.map(([x,y]) => [spot.x+x*scale, spot.y+y*scale]))
+    : {label, x: spot.x - footWidth / 2, y: spot.y - 3, w: footWidth, h: 5};
+  scenes[scene].walls.push(key === "rabe" ? {...wall, resumeAt: spot.approach} : wall);
 }
 for (const scene of ["challenge", "ruins"] as const) {
   const elder = elderPlaces[scene];

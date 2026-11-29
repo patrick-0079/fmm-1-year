@@ -9,7 +9,31 @@ import {
   fitSprite,
 } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
+import { courageActorScale } from "../src/courage-actors.ts";
+import { mapCamera } from "../src/map-camera.ts";
 import { readFileSync } from "node:fs";
+
+test("the same walking sprite has the same projected size on every map", () => {
+  for (const [id, scene] of Object.entries(scenes)) {
+    const scale = id === "challenge" ? courageActorScale : 1;
+    const { zoom } = mapCamera(scene, scene.spawn, scale);
+    assert.equal(43 * scale * zoom, 43, id);
+    assert.ok(600 / zoom <= scene.width && 400 / zoom <= scene.height, id);
+  }
+});
+
+test("camera limits cover the painting up to its last pixel, including during a close-up", () => {
+  const scene = scenes.challenge;
+  for (const magnification of [1, 1.7]) {
+    const northwest = mapCamera(scene, {x:0, y:0}, courageActorScale, magnification);
+    assert.equal(northwest.x, 0);
+    assert.equal(northwest.y, 0);
+    const southeast = mapCamera(scene, {x:scene.width, y:scene.height}, courageActorScale, magnification);
+    assert.equal(southeast.zoom, magnification / courageActorScale);
+    assert.equal(southeast.x + 600 / southeast.zoom, scene.width);
+    assert.equal(southeast.y + 400 / southeast.zoom, scene.height);
+  }
+});
 
 for (const [name, scene] of Object.entries(scenes)) {
   test(`${name}: every interaction approach and map spawn is on clear ground`, () => {

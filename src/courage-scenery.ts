@@ -1,6 +1,7 @@
 import type { Point, Rect } from "./core";
 import type { DepthLayer } from "./world";
-import { courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "./courage-sightline";
+import { courageFaceBrushBounds, courageFaceSampleBounds, courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "./courage-sightline";
+import { courageActorBounds, courageActorScale } from "./courage-actors";
 import { courageRareBloomBounds } from "./courage-layout";
 import { courageBloomFrames, couragePlantingFrames, couragePropFrames, type AtlasEntry } from "./courage-planting-frames";
 
@@ -104,7 +105,8 @@ function getStampAlpha(atlas: HTMLImageElement, stamp: Stamp) {
 }
 function coversNearFace(stamp: Stamp, x: number, y: number) {
   const r = stamp.rect;
-  return x + 12 >= r.x && x - 12 <= r.x + r.w && y - 25 >= r.y && y - 40 <= r.y + r.h;
+  const { left, right, top, bottom } = courageFaceSampleBounds;
+  return x + right >= r.x && x + left <= r.x + r.w && y + bottom >= r.y && y + top <= r.y + r.h;
 }
 
 const sightBuffers = new WeakMap<HTMLCanvasElement, { actor: CanvasRenderingContext2D, mask: CanvasRenderingContext2D }>();
@@ -112,11 +114,12 @@ let sightBrush: HTMLCanvasElement | undefined;
 function faceBrush() {
   if (sightBrush) return sightBrush;
   const brush = document.createElement("canvas");
-  brush.width = 96; brush.height = 104;
+  const { halfWidth, top, bottom } = courageFaceBrushBounds;
+  brush.width = 2 * halfWidth; brush.height = bottom - top;
   const c = brush.getContext("2d")!, pixels = c.createImageData(brush.width, brush.height);
   for (let y = 0; y < brush.height; y++) {
     for (let x = 0; x < brush.width; x++)
-      pixels.data[(y * brush.width + x) * 4 + 3] = Math.round(255 * courageSightlineOpacity(x + .5 - 48, y + .5 - 84));
+      pixels.data[(y * brush.width + x) * 4 + 3] = Math.round(255 * courageSightlineOpacity(x + .5 - halfWidth, y + .5 + top));
   }
   c.putImageData(pixels, 0, 0);
   sightBrush = brush;
@@ -126,7 +129,8 @@ function faceBrush() {
 export function courageActorSightline(c: CanvasRenderingContext2D, atlas: HTMLImageElement | undefined,
   layers: readonly DepthLayer[], player: Point, seated: boolean, drawSprite: (surface: CanvasRenderingContext2D) => void) {
   if (!atlas?.naturalWidth) return;
-  const px = Math.round(player.x), py = Math.round(player.y), faceBaseline = py + (seated ? 4 : 0);
+  const px = Math.round(player.x), py = Math.round(player.y);
+  const faceBaseline = py + (seated ? Math.round(3 * courageActorScale) : 0);
   const covers: Stamp[] = [];
   for (const layer of layers) {
     if (layer.y <= player.y || !layer.outline || !("frame" in layer.outline)) continue;
@@ -156,8 +160,9 @@ export function courageActorSightline(c: CanvasRenderingContext2D, atlas: HTMLIm
   }
   const { actor, mask } = buffers;
   const t = c.getTransform();
-  const left = Math.floor((px - 55) * t.a + t.e), top = Math.floor((py - 86) * t.d + t.f);
-  const width = Math.ceil(110 * t.a) + 2, height = Math.ceil(106 * t.d) + 2;
+  const bounds = courageActorBounds;
+  const left = Math.floor((px + bounds.x) * t.a + t.e), top = Math.floor((py + bounds.y) * t.d + t.f);
+  const width = Math.ceil(bounds.w * t.a) + 2, height = Math.ceil(bounds.h * t.d) + 2;
   for (const surface of [actor, mask]) {
     if (surface.canvas.width !== width || surface.canvas.height !== height) {
       surface.canvas.width = width;
@@ -172,7 +177,7 @@ export function courageActorSightline(c: CanvasRenderingContext2D, atlas: HTMLIm
   for (const stamp of covers) paint(mask, atlas, stamp);
   mask.globalCompositeOperation = "destination-in";
   mask.imageSmoothingEnabled = true;
-  mask.drawImage(faceBrush(), px - 48, faceBaseline - 84);
+  mask.drawImage(faceBrush(), px - courageFaceBrushBounds.halfWidth, faceBaseline + courageFaceBrushBounds.top);
   mask.resetTransform();
   mask.globalCompositeOperation = "source-in";
   mask.drawImage(actor.canvas, 0, 0);

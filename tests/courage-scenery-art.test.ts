@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "../src/courage-sightline.ts";
+import { courageFaceBrushBounds, courageFaceSampleBounds, courageFaceSamples, courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "../src/courage-sightline.ts";
+import { courageActorBounds, courageActorScale } from "../src/courage-actors.ts";
 import { courageBloomFrames, couragePlantingFrames, couragePropFrames, type AtlasEntry } from "../src/courage-planting-frames.ts";
 import { canStand } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
@@ -158,6 +159,24 @@ test("the two collectible garden flowers keep their original roots while the gro
   }
 });
 
+test("courage characters keep the anniversary garden proportions and their face fits the foreground buffers", () => {
+  assert.equal(courageActorScale, scenes.challenge.width / scenes.garden.width);
+  assert.equal(courageActorScale, scenes.challenge.height / scenes.garden.height);
+  const { halfWidth, top, bottom } = courageFaceBrushBounds;
+  const samples = courageFaceSampleBounds;
+  for (const {x, y} of courageFaceSamples) {
+    assert.ok(Math.round(x) >= samples.left && Math.round(x) <= samples.right);
+    assert.ok(Math.round(y) >= samples.top && Math.round(y) <= samples.bottom);
+  }
+  // Check all nontransparent brush pixels, including the hairline above the old 84px crop.
+  for (let y = -110; y <= 20; y++) for (let x = -65; x <= 65; x++) {
+    if (courageSightlineOpacity(x + .5, y + .5) <= 0) continue;
+    assert.ok(x >= -halfWidth && x < halfWidth && y >= top && y < bottom);
+    assert.ok(x >= courageActorBounds.x && x < courageActorBounds.x + courageActorBounds.w);
+    assert.ok(y >= courageActorBounds.y && y < courageActorBounds.y + courageActorBounds.h);
+  }
+});
+
 test("dense crowns, the bird perch, the puppet stage and the rolling track leave the actor's face visible", async () => {
   const { data, info: { width } } = await decoded;
   const scale = 15 / 16;
@@ -173,9 +192,9 @@ test("dense crowns, the bird perch, the puppet stage and the rolling track leave
       return ix >= 0 && iy >= 0 && ix < w && iy < h ? data[(sy + iy) * width + sx + ix] : 0;
     });
     assert.ok(strength > .45, id + " " + x + ", " + y);
-    assert.ok(strength * courageSightlineOpacity(0, -33) > .45);
+    assert.ok(strength * courageSightlineOpacity(0, -27 * courageActorScale) > .45);
     assert.ok(strength * courageSightlineOpacity(0, 1) < .12);
-    assert.equal(courageSightlineOpacity(40, -33), 0);
+    assert.equal(courageSightlineOpacity(32 * courageActorScale, -27 * courageActorScale), 0);
   }
   assert.equal(courageSightlineStrength(200, 160, () => 0), 0);
   assert.equal(courageSightlineStrength(200, 160, x => x === 200 ? 255 : 0), 0);

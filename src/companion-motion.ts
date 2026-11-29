@@ -9,13 +9,14 @@ const angles = [0, Math.PI, Math.PI/2, -Math.PI/2,
 const behindFacing: readonly Point[] = [{x:0,y:-1}, {x:1,y:0}, {x:-1,y:0}, {x:0,y:1}];
 
 /** A local, reachable resting place; never spawn a pet on the player's feet. */
-export function companionJoinPoint(player: Point, geometry: Geometry, from = player, facing?: Facing): Point {
+export function companionJoinPoint(player: Point, geometry: Geometry, from = player, facing?: Facing, scale = 1): Point {
   if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) return { ...from };
   const preferred = facing === undefined ? {x:from.x-player.x, y:from.y-player.y} : behindFacing[facing];
   const score = (angle: number) => Math.cos(angle)*preferred.x + Math.sin(angle)*preferred.y;
   const sorted = [...angles].sort((a,b) => score(b)-score(a));
   const fans = facing === undefined ? [sorted] : [sorted.filter(a => score(a) > .1), sorted.filter(a => score(a) <= .1)];
-  for (const directions of fans) for (const radius of [32, 30, 28, 24, 20, 16, 12]) {
+  // Keep short fallback steps available even when larger sprites prefer more space.
+  for (const directions of fans) for (const radius of [32*scale, 30*scale, 28*scale, 24*scale, 20*scale, 16, 12]) {
     for (const angle of directions) {
       const at = { x: player.x + Math.cos(angle)*radius, y: player.y + Math.sin(angle)*radius };
       if (canStand(at, geometry.walls, geometry.bounds, geometry.floor, geometry.surfaces) &&
@@ -32,6 +33,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.y-b.y);
 
 /** Follow a point one pet-length back along the player's walk, including corners. */
 export class CompanionMotion {
+  private readonly scale: number;
   position: Point = { x: 0, y: 0 };
   mirrored = false;
   private lastPlayer: Point = { x: 0, y: 0 };
@@ -41,6 +43,10 @@ export class CompanionMotion {
   private resting: Point | null = null;
   private detour: Point[] = [];
   private retryIn = 0;
+
+  constructor(scale = 1) {
+    this.scale = scale;
+  }
 
   reset(point: Point, player = point) {
     this.position = { ...point };
@@ -53,7 +59,7 @@ export class CompanionMotion {
   }
 
   join(player: Point, geometry: Geometry, facing?: Facing) {
-    this.reset(companionJoinPoint(player, geometry, player, facing), player);
+    this.reset(companionJoinPoint(player, geometry, player, facing, this.scale), player);
     this.mirrored = player.x < this.position.x;
   }
 
@@ -65,7 +71,7 @@ export class CompanionMotion {
       // At the start of a walk or a U-turn, the older footprints run ahead of
       // the player. Seed only as much space behind the turn as the map allows.
       this.trail = [{ ...from, walked: 0 }];
-      for (const gap of [COMPANION_GAP, 22, 14, 7]) {
+      for (const gap of [COMPANION_GAP*this.scale, 22*this.scale, 14, 7]) {
         const rear = { x: from.x-direction.x*gap, y: from.y-direction.y*gap };
         if (canTravelBetween(from, rear, geometry)) {
           this.trail.unshift({ ...rear, walked: -gap });
@@ -90,7 +96,7 @@ export class CompanionMotion {
   }
 
   private rear() {
-    const walked = this.trail.at(-1)!.walked - COMPANION_GAP;
+    const walked = this.trail.at(-1)!.walked - COMPANION_GAP*this.scale;
     let i = this.trail.length-1;
     while (i > 0 && this.trail[i-1].walked > walked) i--;
     const end = this.trail[i];
@@ -106,12 +112,12 @@ export class CompanionMotion {
     if (this.passing && (distance(this.position, this.passing) < .1 || ahead < -10 ||
         !canTravelBetween(this.position, this.passing, geometry))) this.passing = null;
     if (this.passing) return this.passing;
-    if (ahead <= 0 || ahead > 44 || Math.abs(lateral) >= 28 || !canTravelBetween(this.position, player, geometry)) return null;
+    if (ahead <= 0 || ahead > 44*this.scale || Math.abs(lateral) >= 28*this.scale || !canTravelBetween(this.position, player, geometry)) return null;
     // Both actors may move during the pass. First clear the lane sideways,
     // then go around the player's shoulder to reach the rear footprint.
     const side = Math.abs(lateral) > 2 ? Math.sign(lateral) : normal.y < 0 ? -1 : 1;
     for (const width of [24, 17]) for (const sign of [side, -side]) {
-      const offset = width*sign;
+      const offset = width*this.scale*sign;
       const stride = Math.abs(lateral) < 15 ? ahead : -6;
       const via = { x: player.x+direction.x*stride+normal.x*offset,
         y: player.y+direction.y*stride+normal.y*offset };
@@ -160,8 +166,8 @@ export class CompanionMotion {
       if (distance(this.position, target) < .001) return;
       destination = this.passPlayer(player, target, geometry) ?? this.nextFootstep(target, index, geometry);
     } else {
-      if (!this.resting && distance(this.position, player) < 24)
-        this.resting = companionJoinPoint(player, geometry, this.position, facing);
+      if (!this.resting && distance(this.position, player) < 24*this.scale)
+        this.resting = companionJoinPoint(player, geometry, this.position, facing, this.scale);
       if (!this.resting) return;
       destination = this.resting;
     }

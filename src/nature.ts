@@ -1,6 +1,7 @@
 import { NATURE_KEY, WORLD_CLOCK_KEY, loadWorldClock, pickedGardenEggs, readGardenBag, readWorldClock } from "./nature-save";
 import { REAL_MINUTES_PER_DAY, completedWorldDays, eggAvailable, phaseNames, untilNextPhase, worldTime } from "./day";
 import type { Phase } from "./day";
+import { sceneDayHints } from "./day-hints";
 import { drawTownLight } from "./town-light";
 import { isTownInterior } from "./town-interior-id";
 import { daylightMix } from "./daylight-mix";
@@ -367,9 +368,10 @@ export class Nature {
     document.querySelector(".bag-count")!.textContent =
       `苹果 ${this.state.apple} · 花朵 ${this.state.flower} · 星屑 ${this.state.star}`;
     this.state.wearing = this.inventory.wearingWreath;
-    document.querySelector(".day-hint")!.textContent = isTownInterior(this.world.scene) ? "走回门垫，从南门回小镇街道。" :
-      ruins ? "石廊里的三块铭文，记着一段遗忘的晚安。" : meadow ? "草间有落星，营火旁有一只收着星光的玻璃瓶。" :
-      `第 ${clock.day} 天 · ${REAL_MINUTES_PER_DAY} 分钟一昼夜 · ${clock.phase === "dawn" ? "晨露花醒来了" : clock.phase === "dusk" ? "溪边漂来一只纸船" : clock.phase === "night" ? "萤火心愿悄悄出现" : "去勇气花园的长椅休息，等一场黄昏和星夜"}`;
+    const hint = sceneDayHints[this.world.scene][clock.phase];
+    document.querySelector(".day-hint")!.textContent = meadow || ruins || isTownInterior(this.world.scene)
+      ? hint
+      : `第 ${clock.day} 天 · ${REAL_MINUTES_PER_DAY} 分钟一昼夜 · ${hint}`;
   }
   refreshClock() {
     this.lastUi = 0;
