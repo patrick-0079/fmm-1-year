@@ -3,6 +3,10 @@ export const DAY_SECONDS = REAL_MINUTES_PER_DAY * 60;
 const MINUTES_PER_WORLD_DAY = 24 * 60;
 const worldMinutesPerSecond = MINUTES_PER_WORLD_DAY / DAY_SECONDS;
 
+export function completedWorldDays(elapsed: number) {
+  return Number.isFinite(elapsed) ? Math.floor(Math.max(0, elapsed) / DAY_SECONDS) : 0;
+}
+
 function clockMinutes(elapsed: number) {
   const seconds = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
   return 8 * 60 + seconds * worldMinutesPerSecond;

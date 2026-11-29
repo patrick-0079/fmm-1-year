@@ -1,3 +1,5 @@
+import { readGardenBag } from "./nature-save.ts";
+
 export type ItemId =
   | "wreath"
   | "candyClip"
@@ -202,7 +204,7 @@ export function readInventory(
   const state = emptyInventory();
   try {
     const p = JSON.parse(raw || "null");
-    if (p && typeof p === "object") {
+    if (p && typeof p === "object" && !Array.isArray(p)) {
       state.bouquet = p.bouquet === true;
       state.flowerMap = p.flowerMap === true;
       if (Array.isArray(p.owned)) {
@@ -234,13 +236,11 @@ export function readInventory(
       return state;
     }
   } catch {}
-  try {
-    const p = JSON.parse(legacy || "null");
-    if (p && (p.wreath === true || p.wearing === true || p.flower > 0)) {
-      state.owned.push("wreath");
-      if (p.wearing === true) state.equipped.head = "wreath";
-    }
-  } catch {}
+  const garden = readGardenBag(legacy);
+  if (garden.wreath) {
+    state.owned.push("wreath");
+    if (garden.wearing) state.equipped.head = "wreath";
+  }
   return state;
 }
 export function grantItem(state: InventoryState, id: ItemId): boolean {

@@ -1,5 +1,6 @@
 import { canStand, canTravelBetween } from "./collision.ts";
 import { rainbowIds } from "./rainbow-flowers.ts";
+import { readCourageDiscoveries, type CourageDiscoveryState } from "./courage-discovery-state.ts";
 import { readEchoMemory, type EchoMemory } from "./echoes.ts";
 import { readAstrolabe, type AstrolabeState } from "./astrolabe.ts";
 import { readFoxMemory, type FoxMemory } from "./fox-memory.ts";
@@ -83,6 +84,7 @@ export interface Progress {
   echoes: EchoMemory;
   astrolabe: AstrolabeState;
   rainbowFlowers: string[];
+  courageDiscoveries: CourageDiscoveryState;
   creditStars: string[];
   arcadeBests: Partial<Record<GameId, number>>;
 }
@@ -124,6 +126,7 @@ export function readProgress(raw: string | null): Progress {
     echoes: readEchoMemory(),
     astrolabe: readAstrolabe(),
     rainbowFlowers: [],
+    courageDiscoveries: {},
     creditStars: [],
     arcadeBests: {},
   };
@@ -161,6 +164,7 @@ export function readProgress(raw: string | null): Progress {
       rabbitIntroduced: p.decoratorMet === true && p.rabbitIntroduced === true,
       echoes: readEchoMemory(p.echoes),
       astrolabe: readAstrolabe(p.astrolabe),
+      courageDiscoveries: readCourageDiscoveries(p.courageDiscoveries),
       rainbowFlowers: valid(Array.isArray(p.rainbowFlowers)
         ? p.rainbowFlowers.map(id => id === "prism-poppy" ? "prism-calendula" : id)
         : [], rainbowIds),

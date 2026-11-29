@@ -1,16 +1,17 @@
 import { DAY_SECONDS } from "./day.ts";
 
 export const WORLD_CLOCK_KEY = "fufu-world-clock-v2";
-const legacyClockKey = "fufu-world-clock-v1";
+export const legacyClockKey = "fufu-world-clock-v1";
 const legacyDaySeconds = 10 * 60;
 type WorldClock = { origin: number; shift: number };
+const validShift = (shift: number) => typeof shift === "number" && shift >= 0 && Number.isSafeInteger(Math.trunc(shift * 1000));
 
 export function readWorldClock(raw: string | null, now: number): WorldClock | null {
   if (!raw) return null;
   try {
     const clock = JSON.parse(raw);
     if (clock && Number.isFinite(clock.origin) && clock.origin > 0 && clock.origin <= now &&
-        Number.isFinite(clock.shift) && clock.shift >= 0) {
+        validShift(clock.shift)) {
       return { origin: clock.origin, shift: clock.shift };
     }
   } catch { /* A damaged clock can start again independently of the garden bag. */ }
@@ -28,7 +29,7 @@ export function loadWorldClock(storage: Pick<Storage, "getItem" | "setItem">, no
       // Include bench jumps and offline time at the old rate up to this first visit.
       const elapsed = (now - old.origin) / 1000 + old.shift;
       const shift = elapsed * (DAY_SECONDS / legacyDaySeconds);
-      if (Number.isFinite(shift)) clock.shift = shift;
+      if (validShift(shift)) clock.shift = shift;
     }
   }
   try { storage.setItem(WORLD_CLOCK_KEY, JSON.stringify(clock)); } catch { /* Continue with the recovered in-memory clock. */ }

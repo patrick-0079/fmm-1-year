@@ -136,12 +136,23 @@ export class TownResidentMap {
         { x: spot.x + 18, y: spot.y },
         { x: spot.x, y: spot.y - 18 },
       ];
-      spot.approach =
-        candidates.find(
-          (p) =>
-            Math.hypot(p.x - spot.x, p.y - spot.y) < (spot.radius ?? 48) &&
-            canStand(p, walls, bounds, floor, surfaces),
-        ) ?? home.approach;
+      const canApproach = (p: Point) =>
+        Math.hypot(p.x - spot.x, p.y - spot.y) < (spot.radius ?? 48) &&
+        canStand(p, walls, bounds, floor, surfaces);
+      let approach = candidates.find(canApproach);
+      // On a narrow switchback the clear paving can be diagonal to the moving
+      // feet. Start on the player's side, so the resident never blocks that path.
+      if (!approach && this.area === "town") {
+        const from = player ?? this.scene.spawn;
+        const toward = Math.atan2(from.y-spot.y,from.x-spot.x);
+        for (let step=0;step<32 && !approach;step++) {
+          const turn = Math.ceil(step/2) * (step%2 ? 1 : -1);
+          const angle = toward + turn*Math.PI/16;
+          const p = { x:spot.x+18*Math.cos(angle), y:spot.y+18*Math.sin(angle) };
+          if (canApproach(p)) approach=p;
+        }
+      }
+      spot.approach = approach ?? home.approach;
     }
   }
 }

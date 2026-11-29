@@ -24,6 +24,7 @@ import { drawItem } from "./item-art";
 import { emptyInventory, type Equipped } from "./items";
 import { bedRest, benchRest, type RestState } from "./rest";
 import { artScale, avatarPose } from "./costume-frames";
+import { courageActorScale } from "./courage-actors";
 import { avatarUrls, drawAvatar } from "./avatar";
 import type { CampAvatarPose } from "./camp-costumes";
 import type { Facing } from "./equipment";
@@ -37,7 +38,8 @@ import { meadowGate } from "./rainbow-flowers";
 import { surfaceOutline } from "./collision";
 import { trapFootprint } from "./trap-art";
 import { drawGardenHazard } from "./garden-hazards";
-import { courageFlowerLayers, courageFlowerUrl } from "./courage-flower-art";
+import courageCanopyUrl from "./assets/courage-canopy.webp";
+import courageHollyhockUrl from "./assets/courage-hollyhock.webp";
 import { drawDoorRug } from "./door-rug";
 import {
   advancePath,
@@ -53,6 +55,8 @@ import {
   type Point,
 } from "./core";
 import { scenes, type BaseSceneId, type Hotspot, type Scene, type SceneId } from "./maps";
+import { courageLanternLayers } from "./courage-lanterns";
+import { courageActorSightline } from "./courage-scenery";
 import { isTownInterior, type TownInteriorId } from "./town-interior-id";
 import { crossedInteriorDoor } from "./town-interiors";
 import { interiorWindowLayers, paintTownInterior, paintTownInteriorLight, townInteriorArt } from "./town-interior-art";
@@ -75,7 +79,7 @@ const art = {
 const sceneTextures: Record<BaseSceneId, string[]> = {
   room: [roomUrl],
   garden: [gardenUrl, appleBasketUrl, orchardAtlasUrl, creekPropsUrl],
-  challenge: [challengeUrl, orchardAtlasUrl, trapsUrl, courageFlowerUrl, creekPropsUrl],
+  challenge: [challengeUrl, orchardAtlasUrl, trapsUrl, courageCanopyUrl, courageHollyhockUrl],
   town: [townUrl, townDetailUrl], meadow: [meadowUrl, meadowAtlasUrl], ruins: [ruinsUrl, wellUrl],
 };
 export interface DepthLayer {
@@ -231,6 +235,8 @@ export class World {
     const lean = presentation?.lean;
     c.save();
     c.translate(Math.round(this.player.x), Math.round(this.player.y));
+    const scale = this.scene === "challenge" ? courageActorScale : 1;
+    c.scale(scale, scale);
     if (typeof lean === "number" && Number.isFinite(lean))
       c.rotate(Math.max(-0.12, Math.min(0.12, lean)));
     if (this.stumble) {
@@ -528,6 +534,8 @@ export class World {
   get orchardSprites() { return this.images.get(orchardAtlasUrl); }
   get appleBasket() { return this.images.get(appleBasketUrl); }
   get creekProps() { return this.images.get(creekPropsUrl); }
+  get courageCanopy() { return this.images.get(courageCanopyUrl); }
+  get courageHollyhock() { return this.images.get(courageHollyhockUrl); }
   private paintMap(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
     const background = this.sceneryArtwork;
     if (!background) return;
@@ -892,25 +900,31 @@ export class World {
     this.onEnvironment(c, this.time);
     if (this.scene === "room") drawDoorRug(c);
     this.drawHazards();
+    const layers: DepthLayer[] = [
+      ...this.getDepthLayers(),
+      ...(this.scene === "challenge" ? courageLanternLayers : []),
+      ...connectionLayers(this.scene),
+    ];
+    const sight = this.scene === "challenge" && !this.actorHidden
+      ? courageActorSightline(c, this.courageCanopy, layers, this.player, this.restState?.kind === "sitting", context => this.drawPlayerSprite(context))
+      : undefined;
     const drawPlayer = (c: CanvasRenderingContext2D) => {
       if (this.actorHidden) return;
       const x = Math.round(this.player.x),
         y = Math.round(this.player.y);
       c.fillStyle = "#53496045";
       c.beginPath();
-      c.ellipse(x, y, 11, 3.5, 0, 0, Math.PI * 2);
+      const shadow = this.scene === "challenge" ? courageActorScale : 1;
+      c.ellipse(x, y, 11 * shadow, 3.5 * shadow, 0, 0, Math.PI * 2);
       c.fill();
-      this.drawPlayerSprite(c);
+      if (sight) sight.draw(c);
+      else this.drawPlayerSprite(c);
     };
-    const layers: DepthLayer[] = [
-      ...this.getDepthLayers(),
-      ...(this.scene === "challenge" ? courageFlowerLayers(this.images.get(courageFlowerUrl)) : []),
-      ...connectionLayers(this.scene),
-    ];
     const actor = { y: this.player.y, draw: drawPlayer };
     const outlines = this.layerOutlines ? layers.slice() : undefined;
     layers.push(actor);
     layers.sort((a, b) => a.y - b.y).forEach(layer => layer.draw(c));
+    sight?.reveal();
     this.onDraw(c, this.time);
     this.onLighting(c);
     if (isTownInterior(this.scene) && this.sceneryArtwork)
@@ -1022,6 +1036,6 @@ export class World {
     c.stroke();
     c.restore();
     if (this.debugOutput)
-      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height 43 / exact crop · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
+      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height ${Math.round(43 * (this.scene === "challenge" ? courageActorScale : 1))} / exact crop · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
   }
 }

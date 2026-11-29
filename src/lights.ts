@@ -1,5 +1,6 @@
 import { lightEnergyAt, lightExposure, outdoorLightReach } from "./light-falloff.ts";
 import type { BaseSceneId } from "./maps";
+import { courageLanterns } from "./courage-lanterns.ts";
 import { townGates, southStreetLamp } from "./gate-layout.ts";
 import { blockBoard, flightRings, rabbitPlatforms, wishPairs } from "./town-attraction-layout.ts";
 export interface Light {
@@ -71,18 +72,9 @@ export const sceneLights: Record<BaseSceneId, Light[]> = {
     ]),
   ],
   challenge: [
-    // Pillar lamps around the streams and either side of the south gate.
-    [384, 499, 38], [517, 499, 38], [66, 162, 25], [5, 358, 24], [215, 500, 25],
-    [835, 217, 25], [826, 241, 23], [887, 274, 23], [894, 352, 25],
-    // Each visible bulb follows the sag of its strand. Partly hidden bulbs cast a smaller glow.
-    [8, 97, 17], [31, 91, 16], [47, 83, 16], [67, 67, 17], [85, 44, 16],
-    [107, 27, 8], [122, 34, 16], [139, 31, 9], [159, 26, 12], [175, 20, 14], [192, 13, 8],
-    [714, 14, 10], [728, 25, 14], [743, 27, 8], [757, 35, 15], [780, 48, 16],
-    [801, 65, 16], [824, 72, 17], [845, 78, 15], [857, 95, 16], [889, 108, 17], [889, 120, 10],
-    [110, 492, 17], [135, 508, 16], [150, 515, 7], [172, 516, 12], [188, 511, 15],
-    [687, 493, 16], [709, 508, 15], [724, 514, 15], [749, 514, 15], [773, 504, 15],
-    [796, 492, 17], [889, 483, 15],
-  ].map(([x, y, r]) => warm(x, y, r)),
+    ...courageLanterns.map(lamp => warm(lamp.x, lamp.y, 34)),
+    warm(748, 112, 30), // The lamp behind the shadow theatre's paper screen.
+  ],
   town: [
     // Glass centers on the HD street painting. The southern gate owns its lamp below.
     ...bulbs(54, [

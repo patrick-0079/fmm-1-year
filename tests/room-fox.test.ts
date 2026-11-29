@@ -5,7 +5,7 @@ import { readProgress, findPath } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
 import { foxNook, foxDoor } from "../src/room-props.ts";
 
-test("only three completed untouched return visits trigger the fourth quiet welcome",()=>{
+test("three completed untouched return visits trigger the fourth quiet welcome",()=>{
   const fox=readFoxMemory();
   leaveHome(fox,true);
   assert.equal(fox.missed,0);
@@ -22,6 +22,18 @@ test("only three completed untouched return visits trigger the fourth quiet welc
   assert.equal(petFox(resumed),"content");
   leaveHome(resumed,true);
   assert.deepEqual(resumed,readFoxMemory());
+});
+test("the fox rebuffs a first pet after three or more consecutive untouched visits", () => {
+  for (const visits of [2, 3, 4, 6]) {
+    const fox = readFoxMemory();
+    for (let visit = 0; visit < visits; visit++) {
+      arriveHome(fox, false);
+      leaveHome(fox, true);
+    }
+    arriveHome(fox, false);
+    assert.equal(petFox(fox), visits < 3 ? "content" : "cross", `after ${visits} visits`);
+    assert.equal(petFox(fox), "content");
+  }
 });
 test("petting between misses restarts the streak; walking out after a rebuff restarts soothing",()=>{
   const fox=readFoxMemory();

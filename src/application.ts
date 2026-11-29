@@ -1,16 +1,17 @@
 import { anniversary, collections, encouragements, type Memory } from "./content";
 import { EVENT_IDS, GAME_IDS, SAVE_KEY, readProgress } from "./core";
+import { resetStoredProgress, storedProgress, writeProgress } from "./progress-storage";
 import { mergeCollections } from "./shared-collections";
 import { mergeAchievementProgress, migrateAchievementFacts, reconcileAchievements, recordAchievementFact } from "./achievements";
 import { revealGame } from "./game-viewport";
-import { mountAchievementNotices } from "./achievement-notice";
+import { mountRewardNotices } from "./achievement-notice";
 import { ForegroundPlayClock } from "./playtime";
 import { icon } from "./icons";
 import { World, scenes, type SceneId } from "./world";
 import { isTownInterior } from "./town-interior-id";
 import { townInteriors } from "./town-interiors";
 import { TownInteriorActivities } from "./town-interior-activities";
-import { collectTownKeepsake, mergeTownKeepsakes, townKeepsakeChoice, townKeepsakeInfo } from "./town-keepsakes";
+import { collectTownKeepsake, mergeTownKeepsakes, townKeepsakeChoice } from "./town-keepsakes";
 import { ResidentChats } from "./resident-chats";
 import { InteractionPrompt } from "./interaction-prompt";
 import { resolveCue } from "./interaction-cues";
@@ -34,6 +35,8 @@ import { FlowerTrail } from "./flower-trail";
 import { NightMeadow } from "./night-meadow";
 import { EchoRuins } from "./echo-ruins";
 import { Elders } from "./elders";
+import { CourageDiscoveries } from "./courage-discoveries";
+import { advanceCourageDiscovery, courageDiscoveries, discoveryFinished, finishedDiscoveries } from "./courage-discovery-state";
 import { collectHandedLetter, grantDebugLetters, handedLetters, hasHandedLetter, mailboxLetters, markLetterRead, mergeResidentStory, mailSummary, postLetter,
   unreadLetterIds, type LetterHandoff } from "./resident-story";
 import { AstrolabeQuest } from "./astrolabe-quest";
@@ -41,7 +44,7 @@ import { RoomBass } from "./room-bass";
 import { bassStand, foxNook } from "./room-props";
 import { RoomFox } from "./room-fox";
 import { mountDebugPanel } from "./debug-panel";
-import { meadowOpen } from "./rainbow-flowers";
+import { meadowOpen, pickRainbow } from "./rainbow-flowers";
 import { JOURNEY_KEY, showJourneyStatus, type Journey } from "./journey";
 import { prepareGameResources } from "./texture-cache";
 import { showResourceCount } from "./loading-meter";
@@ -64,9 +67,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   let refreshAchievements: ((announce?: boolean) => boolean) | undefined;
   let updateActiveTime: (() => void) | undefined;
   const activeClock = new ForegroundPlayClock(() => updateActiveTime?.(), undefined, "active");
-  const playClock = new ForegroundPlayClock(() => {
-    if (!resetInProgress && refreshAchievements?.()) persistSharedCollections();
-  }, reloadAfterSharedReset);
+  const playClock = new ForegroundPlayClock(undefined, reloadAfterSharedReset);
   function reloadAfterSharedReset() {
     if (resetInProgress) return;
     sharedResetPending = true;
@@ -77,7 +78,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (sharedResetPending) return false;
     if (!resetInProgress) {
       try {
-        if (readProgress(localStorage.getItem(SAVE_KEY)).generation !== progress.generation) {
+        const raw = storedProgress(localStorage);
+        if (raw !== undefined && readProgress(raw).generation !== progress.generation) {
           reloadAfterSharedReset();
           return false;
         }
@@ -90,6 +92,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   let afterCrossing: (() => void) | undefined;
   const chats = new ResidentChats(() => progress.residents.chats, save);
   const world = new World(document.querySelector("#world")!, chats);
+  const notices = mountRewardNotices(world.canvas);
   const revealMapIfOffscreen = () => {
     const board=world.canvas.parentElement!, rect=board.getBoundingClientRect();
     if (rect.bottom<=0 || rect.top>=window.innerHeight) revealGame(world.canvas);
@@ -134,20 +137,31 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   const enter = document.querySelector<HTMLButtonElement>(".enter-button")!;
   const saveStatus = document.querySelector<HTMLElement>(".save-status")!;
-  const showJourney = () => showJourneyStatus(saveStatus, journey);
+  let failedProgressRaw: string | null | undefined;
+  let failedLocation = false;
+  const showJourney = () => {
+    if (failedProgressRaw === undefined && !failedLocation) showJourneyStatus(saveStatus, journey);
+    else {
+      saveStatus.textContent = "浏览器未能保存本次进度";
+      saveStatus.removeAttribute("title");
+    }
+  };
   const saveLocation = () => {
     if (!started || !worldReady || resetInProgress || world.busy) return;
+    if (failedProgressRaw !== undefined) persist(false);
     if (world.scene==="meadow" && !meadowOpen(progress.rainbowFlowers)) return;
     const {x,y} = world.restState?.exit ?? world.player;
-    if (journey?.scene === world.scene && journey.x === x && journey.y === y) return;
+    if (!failedLocation && journey?.scene === world.scene && journey.x === x && journey.y === y) return;
     const next = {scene: world.scene, x, y, savedAt: Date.now()};
     try {
       // pagehide can run before the other tab's reset notification is dispatched.
-      if (readProgress(localStorage.getItem(SAVE_KEY)).generation !== progress.generation) return;
+      const raw = storedProgress(localStorage);
+      if (raw !== undefined && readProgress(raw).generation !== progress.generation) return;
       localStorage.setItem(JOURNEY_KEY, JSON.stringify(next));
       journey = next;
-      showJourney();
-    } catch { saveStatus.textContent = "浏览器未能保存本次进度"; }
+      failedLocation = false;
+    } catch { failedLocation = true; }
+    showJourney();
   };
   showJourney();
   window.addEventListener("pagehide", () => saveLocation());
@@ -166,10 +180,12 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   };
   function persist(announce = true, editLatest?: () => void) {
     if (sharedResetPending) return;
+    let raw: string | null = null;
     if (!resetInProgress) {
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (raw) {
+        raw = storedProgress(localStorage) ?? null;
+        // After a failed write, the unchanged disk version predates the in-memory edits.
+        if (raw && raw !== failedProgressRaw) {
           const other = readProgress(raw);
           if (other.generation !== progress.generation) { reloadAfterSharedReset(); return; }
           mergeLiveCollections(other);
@@ -181,17 +197,23 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       refreshAchievements?.(announce);
     }
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+      writeProgress(localStorage, JSON.stringify(progress), resetInProgress);
+      if (failedProgressRaw !== undefined) {
+        failedProgressRaw = undefined;
+        showJourney();
+      }
     } catch {
-      /* playable without storage */
+      failedProgressRaw = raw;
+      showJourney();
     }
   }
   // Both windows can write before they receive each other's storage event.
   // Converge permanent receipts without replacing a newer puzzle move or setting.
   function persistSharedCollections() {
     if (resetInProgress) return;
+    if (failedProgressRaw !== undefined) { persist(false); return; }
     try {
-      const saved = readProgress(localStorage.getItem(SAVE_KEY));
+      const saved = readProgress(storedProgress(localStorage) ?? null);
       if (saved.generation !== progress.generation) { reloadAfterSharedReset(); return; }
       const before = JSON.stringify(saved);
       mergeCollections(saved, progress);
@@ -199,7 +221,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       mergeAchievementProgress(saved, progress);
       saved.achievements.legacyPending = progress.achievements.legacyPending;
       const next = JSON.stringify(saved);
-      if (next !== before) localStorage.setItem(SAVE_KEY, next);
+      if (next !== before) writeProgress(localStorage, next);
     } catch { /* Source records remain playable in memory. */ }
   }
   function save() {
@@ -212,11 +234,22 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   function mergeLiveCollections(other: ReturnType<typeof readProgress>) {
     const flowers = progress.rainbowFlowers.length, visited = progress.visited.length;
+    const discoveries = finishedDiscoveries(progress.courageDiscoveries).length;
     const tape = progress.gardenTape;
     const { items, radioTrack } = progress.townKeepsakes;
     const flower = townKeepsakeChoice(progress.townKeepsakes, "florist"), postcard = townKeepsakeChoice(progress.townKeepsakes, "post");
     const souvenirs = items.length;
-    mergeCollections(progress, other, true);
+    let useSavedPuzzle = true;
+    if (failedProgressRaw !== undefined) {
+      const before = readProgress(failedProgressRaw);
+      // A different tab may have saved an unrelated change during a local quota failure.
+      function keepLocal<K extends keyof typeof progress>(key: K) {
+        if (other[key] === before[key]) other[key] = progress[key];
+      }
+      (["muted", "sound", "bgm", "bassSound", "volume"] as const).forEach(keepLocal);
+      useSavedPuzzle = JSON.stringify(before.astrolabe) !== JSON.stringify(other.astrolabe);
+    }
+    mergeCollections(progress, other, useSavedPuzzle);
     if (progress.muted !== other.muted || progress.sound !== other.sound || progress.bgm !== other.bgm ||
         progress.bassSound !== other.bassSound || progress.volume !== other.volume) {
       const { muted, sound, bgm, bassSound, volume } = other;
@@ -224,6 +257,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       update();
     }
     if (progress.gardenTape !== tape) refreshGardenTapeViews();
+    if (discoveries !== finishedDiscoveries(progress.courageDiscoveries).length) inventory.refreshStoryKeepsakes();
     if (flowers !== progress.rainbowFlowers.length) {
       flowerTrail.refresh();
       inventory.refreshStoryKeepsakes();
@@ -283,6 +317,8 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   }
   const getGardenTape = () => progress.gardenTape;
   const inventory = new Inventory(world, toast);
+  inventory.onSouvenir = receipt => notices.showKeepsake(receipt);
+  inventory.gardenDiscoveries = () => finishedDiscoveries(progress.courageDiscoveries);
   inventory.onKeepsakeCollected = save;
   inventory.gardenTape = getGardenTape;
   inventory.canSave = canSaveReceipts;
@@ -342,7 +378,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     // Recheck the shared receipt before collecting. A player in another tab
     // may have finished this activity while the workbench was open.
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = storedProgress(localStorage);
       if (raw) {
         const other = readProgress(raw);
         if (other.generation !== progress.generation) { reloadAfterSharedReset(); return false; }
@@ -356,21 +392,23 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     inventory.refreshTownKeepsakes();
     if (first) {
       sfx("match");
-      toast(`收到${townKeepsakeInfo[key].name}`);
+      notices.showKeepsake({kind:"town", id:key, choice:townKeepsakeChoice(book,key)});
     }
     return first;
   }, key => inventory.openTownKeepsakes(key));
   world.townInteriorEffect = () => interiorActivities.roomEffect;
+  function receiveLetter(collect: () => Memory | undefined) {
+    let letter: Memory | undefined;
+    persist(true, () => { letter = collect(); });
+    if (!letter) return false;
+    refreshMailboxViews();
+    sfx("starlight");
+    notices.showKeepsake({kind:"letter", id:letter.id, name:`${letter.author}的来信`});
+    return true;
+  }
   const mail: LetterHandoff = {
     received: id => hasHandedLetter(progress.residents, id),
-    collect: id => {
-      const letter = collectHandedLetter(progress.residents, id);
-      if (!letter) return false;
-      save();
-      sfx("starlight");
-      toast(`收到${letter.author}的来信`);
-      return true;
-    },
+    collect: id => receiveLetter(() => collectHandedLetter(progress.residents,id)),
     read: id => {
       if (!mail.received(id)) return;
       activities.close();
@@ -390,7 +428,12 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   const town = new Town(world, activities, inventory, id => visit(ARCADES[id].scene, "arcade-"+id),
     {
       canSave: canSaveReceipts,
-      story: () => progress.residents, mail, save, notify: toast,
+      story: () => progress.residents, mail, save,
+      deliverPost: () => receiveLetter(() => {
+        if (progress.residents.postDelivered) return;
+        progress.residents.postDelivered = true;
+        return postLetter;
+      }),
       keepsakes: () => progress.townKeepsakes,
       readPost: onReturn => {
         if (progress.residents.postDelivered) inventory.openMail(postLetter.id, onReturn);
@@ -404,7 +447,15 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   };
   const xiaoye = new Xiaoye(world, activities, mail, () => world.currentPhase, () => inventory.collectFlowerMap());
   const suyan = new Suyan(world, activities, mail, gardenLife.residents);
-  const flowerTrail = new FlowerTrail(world, () => progress.rainbowFlowers, save, toast);
+  const flowerTrail = new FlowerTrail(world, () => progress.rainbowFlowers, id => {
+    let flower: ReturnType<typeof pickRainbow>;
+    persist(true, () => { flower = pickRainbow(progress.rainbowFlowers,world.scene,id); });
+    if (flower) {
+      inventory.refreshStoryKeepsakes();
+      if (progress.rainbowFlowers.length === 1) notices.showKeepsake({kind:"keepsake", id:"flower-book"});
+    }
+    return flower;
+  }, toast);
   const campLetterButton = document.querySelector<HTMLButtonElement>(".camp-letter")!;
   const refreshCampLetter = () => {
     campLetterButton.hidden =
@@ -412,12 +463,17 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   };
   const meadow = new NightMeadow(world, () => progress.creditStars, save, () => progress.residents,
     () => { mail.collect(handedLetters.patrick); refreshCampLetter(); }, getGardenTape, () => {
-      if (progress.gardenTape !== "missing" || !canSaveReceipts()) return;
-      progress.gardenTape = "carried";
-      save();
+      let found = false;
+      persist(true, () => {
+        if (progress.gardenTape !== "missing") return;
+        progress.gardenTape = "carried";
+        found = true;
+      });
+      if (!found) return;
       refreshGardenTapeViews();
       sfx("match");
-      toast("拾得周年录像带 · 带回周年花园，放进大屏前的放映机吧。");
+      notices.showKeepsake({kind:"keepsake", id:"garden-tape"});
+      toast("带回周年花园，把录像带放进大屏前的放映机吧。");
     });
   const starQuest = new AstrolabeQuest(world, activities, inventory, () => progress.astrolabe,
     () => progress.echoes.listened, move => {
@@ -426,8 +482,33 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       return changed;
     });
   const ruins = new EchoRuins(world, activities, () => progress.echoes, () => { save(); starQuest.refresh(); });
-  const elders = new Elders(world, activities, () => progress, save, () => starQuest.openNotebook());
+  const elders = new Elders(world, activities, () => progress, () => {
+    let received = false;
+    persist(true, () => {
+      if (progress.residents.guardianInvited) return;
+      progress.residents.guardianInvited = true;
+      received = true;
+    });
+    if (received) {
+      inventory.refreshStoryKeepsakes();
+      notices.showKeepsake({kind:"keepsake", id:"notebook"});
+    }
+  }, () => starQuest.openNotebook());
   const anniversaryVisitors = new AnniversaryVisitors(world, activities, mail);
+  const discoveries = new CourageDiscoveries(world, activities, () => progress.courageDiscoveries, (id, step) => {
+    if (resetInProgress || sharedResetPending) return;
+    let acquired = false;
+    persist(true, () => {
+      acquired = advanceCourageDiscovery(progress.courageDiscoveries, id, step) && discoveryFinished(progress.courageDiscoveries, id);
+    });
+    if (acquired) {
+      inventory.refreshStoryKeepsakes();
+      const count = finishedDiscoveries(progress.courageDiscoveries).length;
+      if (count === 1) notices.showKeepsake({kind:"keepsake", id:"courage-card"});
+      else toast(`古树花园立体卡 · 已完成 ${count} / ${courageDiscoveries.length} 处发现`);
+      sfx("match");
+    }
+  });
   const bass = new RoomBass(world, () => progress.bassSongPlayed, () => {
     if (!progress.bassSongPlayed) { progress.bassSongPlayed = true; save(); }
   }, () => ({ enabled: progress.bassSound, volume: progress.volume, muted: progress.muted }), () => {
@@ -647,6 +728,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     revealMapIfOffscreen();
   };
   world.onScene = (scene) => {
+    if (scene !== "challenge") discoveries.leave();
     if (worldReady) cinema.prepare();
     nature.refreshClock();
     if (scene !== "garden") gardenLife.residents.leave();
@@ -694,6 +776,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     dismissRevive();
     prompt.update(null);
     if (interiorActivities.interact(spot)) return;
+    if (discoveries.interact(spot)) return;
     if (flowerTrail.interact(id) || meadow.interact(id) || ruins.interact(id) || starQuest.interact(id)) return;
     if (id === foxNook.id) { activities.close(); fox.pet(); return; }
     if (id.startsWith("arcade-")) {
@@ -726,7 +809,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       else {
         const leave = { title: "先去逛逛", run: () => activities.close() };
         if (progress.gardenTape === "missing") {
-          activities.menu("放映机的带仓还空着。去问问花园里的小叶子，它知道周年录像带在哪儿。", [leave], spot, 2.4);
+          activities.menu("放映机的带仓还空着。去问问花园里的小叶子，他知道周年录像带在哪儿。", [leave], spot, 2.4);
         } else {
           activities.menu("放映机的带仓开着。把从花海带回来的周年录像带放进去吧。", [
             { title: "放入录像带", run: () => {
@@ -884,7 +967,6 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     world.canvas.focus({ preventScroll: true });
     revealMapIfOffscreen();
   };
-  const notices = mountAchievementNotices();
   const achievementContext = () => ({
     townTalked: town.talkedIds,
     owned: inventory.collectedItems,
@@ -892,13 +974,16 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     hasBouquet: inventory.hasBouquet(),
     hasFlowerMap: inventory.hasFlowerMap(),
     pickedEggs: nature.pickedEggs,
-    playSeconds: playClock.seconds,
+    elapsedWorldSeconds: nature.elapsed,
   });
   refreshAchievements = (announce = true) => {
     const {entries, fresh} = reconcileAchievements(progress, achievementContext());
     inventory.achievementBook.update(entries, progress.achievements.earned.at(-1));
-    if (announce && fresh.length) notices.show(entries.filter(entry => fresh.includes(entry.id)));
+    if (announce && fresh.length) notices.showAchievements(entries.filter(entry => fresh.includes(entry.id)));
     return fresh.length > 0;
+  };
+  nature.onElapsedDaysChange = () => {
+    if (!resetInProgress && refreshAchievements?.()) persistSharedCollections();
   };
   world.onAchievementEvent = event => {
     if (!resetInProgress && recordAchievementFact(progress, event)) save();
@@ -917,7 +1002,9 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       if (refreshAchievements?.(false)) persistSharedCollections();
       return;
     }
-    const other = readProgress(event.newValue);
+    const raw = storedProgress(localStorage);
+    if (raw === undefined || raw !== event.newValue) { persist(false); return; }
+    const other = readProgress(raw);
     if (other.generation !== progress.generation) { reloadAfterSharedReset(); return; }
     mergeLiveCollections(other);
     if (mergeResidentStory(progress.residents, other.residents)) {
@@ -984,19 +1071,37 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       catch { toast("小屋未能载入，原存档没有更改。"); return false; }
       finally { hideSceneTransition(); transitioning = false; world.paused = !started; afterCrossing = undefined; }
     }
-    closePanels();
+    const { muted, sound, bgm, bassSound, volume } = progress;
+    const next = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
+    let storage: Storage | undefined;
+    try { storage = window.localStorage; } catch { /* A storage-disabled game can restart in memory. */ }
     resetInProgress = true;
+    if (storage) {
+      try { resetStoredProgress(storage, next); }
+      catch {
+        resetInProgress = false;
+        try {
+          const raw = storage.getItem(SAVE_KEY);
+          if (raw && readProgress(raw).generation === next.generation) {
+            reloadAfterSharedReset();
+            return false;
+          }
+        } catch { /* The old in-memory adventure stays open if the reset could not start. */ }
+        toast("浏览器未能完成清档，请恢复存储空间后重试。");
+        return false;
+      }
+    }
+    closePanels();
     if (freshStart) {
       started = false;
       document.querySelector(".intro-screen")!.classList.remove("dismissed");
     }
     journey = null;
-    try { localStorage.removeItem(JOURNEY_KEY); } catch { /* optional storage */ }
-    const { muted, sound, bgm, bassSound, volume } = progress;
     inventory.achievementBook.reset();
     notices.clear();
-    progress = { ...readProgress(null), generation: crypto.randomUUID?.() ?? String(Date.now()), muted, sound, bgm, bassSound, volume };
+    progress = next;
     elders.reset();
+    discoveries.leave();
     xiaoye.reset();
     cinema.reset();
     activities.reset();

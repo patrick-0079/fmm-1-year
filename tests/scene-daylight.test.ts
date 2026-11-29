@@ -88,7 +88,7 @@ test("room and garden lighting reuses its raster, keeps real lamps warm and chan
       assert.equal(glow, dusk.draws[1].source);
       assert.ok(glow.data?.some((v, i, data) => i % 4 === 0 && v > data[i + 2] && data[i + 3] > 128));
       assert.notDeepEqual(dawn.stops, dusk.stops);
-      const w = scene === "room" ? 300 : 450;
+      const w = {room: 300, garden: 450, challenge: 720}[scene];
       assert.equal(night.width, w); assert.equal(night.height, w * 2 / 3);
       assert.equal(maps.length - n, 6);
       draw(scene, 17);

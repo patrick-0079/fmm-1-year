@@ -5,6 +5,7 @@ import { achievementChapters, achievementDefinitions, mergeAchievementProgress, 
   reconcileAchievements, recordAchievementFact, type AchievementContext } from "../src/achievements.ts";
 import { achievementEvents } from "../src/achievement-events.ts";
 import { campEncounterIds } from "../src/camp-encounters.ts";
+import { DAY_SECONDS } from "../src/day.ts";
 import { townInteriorKeys } from "../src/town-interior-id.ts";
 import { collectTownKeepsake, townKeepsakeBadge } from "../src/town-keepsakes.ts";
 import { createEngine, type GameId } from "../src/arcade-engines.ts";
@@ -14,8 +15,10 @@ import { collectHandedLetter, grantDebugLetters, markLetterRead } from "../src/r
 import { rainbowIds } from "../src/rainbow-flowers.ts";
 import { producers } from "../src/star-catalog.ts";
 import { rings } from "../src/astrolabe.ts";
+import { advanceCourageDiscovery, type CourageDiscoveryId } from "../src/courage-discovery-state.ts";
+import { mergeCollections } from "../src/shared-collections.ts";
 
-const empty: AchievementContext = { townTalked: [], owned: [], wearingWreath: false, hasBouquet: false, hasFlowerMap: false, playSeconds: 0 };
+const empty: AchievementContext = { townTalked: [], owned: [], wearingWreath: false, hasBouquet: false, hasFlowerMap: false, elapsedWorldSeconds: 0 };
 const newGame = () => readProgress(null);
 
 test("an existing badge book recovers a missing garden screening receipt but never guesses a single-photo view", () => {
@@ -65,10 +68,11 @@ test("two open books keep the highest single run and show the score that earned 
   }
 });
 
-test("the book starts with 64 unique stamps in five chapters and seals unopened public letters", () => {
+test("the book starts with 69 unique stamps in five chapters and seals unopened public letters", () => {
   const p = newGame(), { entries, fresh } = reconcileAchievements(p, empty);
-  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 8, 21, 6]);
-  assert.equal(new Set(entries.map(e => e.id)).size, 64);
+  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 13, 21, 6]);
+  assert.equal(new Set(entries.map(e => e.id)).size, 69);
+  assert.equal(new Set(entries.map(e => e.name)).size, entries.length);
   assert.deepEqual(fresh, []);
   assert.ok(entries.every(e => !e.earned && e.current === 0 && e.progressLabel));
   const mail = entries.filter(e => e.chapter === "letters");
@@ -187,8 +191,8 @@ test("the rabbit satchel stamp accepts any single doubled arcade goal or an exis
   assert.equal(restored.entries.find(e => e.id === stamp)?.progressLabel, "已收下花环兔斜挎包");
 });
 
-test("split visits, flowers, stars, clues and foreground time require distinct receipts and exact thresholds", () => {
-  const p = newGame(), pages = (playSeconds = 0) => reconcileAchievements(p, { ...empty, playSeconds });
+test("split visits, flowers, stars and clues require distinct receipts", () => {
+  const p = newGame(), pages = () => reconcileAchievements(p, empty);
   p.visited.push("album", "danmaku");
   recordAchievementFact(p, "cinema-opened");
   assert.deepEqual(pages().fresh, []);
@@ -201,26 +205,39 @@ test("split visits, flowers, stars, clues and foreground time require distinct r
   assert.deepEqual(scene.fresh, ["day-secrets"]);
   for (const id of ["rainbow", "star-bottle"]) assert.equal(scene.entries.find(e => e.id === id)!.current, 1);
   p.rainbowFlowers = [...rainbowIds]; p.creditStars = producers.map(s => s.id);
-  assert.deepEqual(pages(1439.999).fresh, ["rainbow", "star-bottle"]);
-  assert.deepEqual(pages(1440).fresh, ["days-1"]);
-  assert.deepEqual(pages(4319.999).fresh, []);
-  assert.deepEqual(pages(4320).fresh, ["days-3"]);
-  assert.deepEqual(pages(10079.999).fresh, []);
-  assert.deepEqual(pages(10080).fresh, []);
+  assert.deepEqual(pages().fresh, ["rainbow", "star-bottle"]);
+});
+
+test("day stamps unlock after one and three complete world days, from the starting hour", () => {
+  const p = newGame(), pages = (elapsedWorldSeconds: number) => reconcileAchievements(p, { ...empty, elapsedWorldSeconds });
+  const before = pages(DAY_SECONDS - 0.001);
+  assert.deepEqual(before.fresh, []);
+  const dayEntries = before.entries.filter(entry => entry.id.startsWith("days-"));
+  assert.deepEqual(dayEntries.map(entry => [entry.description, entry.progressLabel]), [
+    ["在小世界度过1日", "0 / 1 日"], ["在小世界度过3日", "0 / 3 日"],
+  ]);
+  assert.deepEqual(pages(DAY_SECONDS).fresh, ["days-1"]);
+  const almostThree = pages(3 * DAY_SECONDS - 0.001);
+  assert.deepEqual(almostThree.fresh, []);
+  assert.equal(almostThree.entries.find(entry => entry.id === "days-3")!.progressLabel, "2 / 3 日");
+  assert.deepEqual(pages(3 * DAY_SECONDS).fresh, ["days-3"]);
+  const later = pages(7 * DAY_SECONDS);
+  assert.deepEqual(later.fresh, []);
+  assert.deepEqual(later.entries.filter(entry => entry.id.startsWith("days-")).map(entry => entry.current), [1, 3]);
   assert.deepEqual(readProgress('{"achievements":{"earned":["days-3","days-7"]}}').achievements.earned, ["days-3"]);
 });
 
-test("previously earned day stamps survive the longer day and partial foreground minutes carry over", () => {
+test("a day stamp earned under the old clock stays stamped when the world clock shows a partial day", () => {
   const previous = newGame();
   previous.achievements.earned.push("days-1");
   const p = readProgress(JSON.stringify(previous));
-  const { entries, fresh } = reconcileAchievements(p, { ...empty, playSeconds: 15 * 60 });
+  const { entries, fresh } = reconcileAchievements(p, { ...empty, elapsedWorldSeconds: DAY_SECONDS / 2 });
   assert.deepEqual(fresh, []);
   const first = entries.find(entry => entry.id === "days-1")!;
   assert.ok(first.earned);
-  assert.equal(first.progressLabel, "已盖章 · 累计前台游玩 15 分钟");
+  assert.equal(first.progressLabel, "已盖章");
   const third = entries.find(entry => entry.id === "days-3")!;
-  assert.deepEqual([third.current, third.goal, third.earned], [15, 72, false]);
+  assert.deepEqual([third.current, third.goal, third.earned], [0, 3, false]);
 });
 
 test("legacy migration uses real inventory and recent clues once; old camp records survive without replaying the visitor", () => {
@@ -247,6 +264,7 @@ test("every documented stamp can be completed and replay never duplicates receip
   p.residents.welcomeReceived = p.residents.guardianInvited = true;
   p.residents.cake = "eaten";
   p.gardenTape = "carried";
+  p.courageDiscoveries = { "courage-hollyhock": 2, "courage-birds": 2, "courage-theater": 1, "courage-sluice": 3, "courage-apple-run": 2 };
   p.rainbowFlowers = [...rainbowIds];
   p.townKeepsakes.items = [...townInteriorKeys];
   p.creditStars = producers.map(s => s.id);
@@ -255,12 +273,48 @@ test("every documented stamp can be completed and replay never duplicates receip
   grantDebugLetters(p.residents);
   for (const l of allLetters) markLetterRead(p.residents, l.id);
   for (const id of Object.keys(ARCADES) as GameId[]) p.arcadeBests[id] = 400;
-  const ctx = { ...empty, hasBouquet:true, hasFlowerMap:true, owned:["mikoOutfit"], townTalked: TOWN_NPCS.map(n => n.id), playSeconds: 7 * 24 * 60 };
-  assert.equal(reconcileAchievements(p, ctx).fresh.length, 64);
+  const ctx = { ...empty, hasBouquet:true, hasFlowerMap:true, owned:["mikoOutfit"], townTalked: TOWN_NPCS.map(n => n.id), elapsedWorldSeconds: 3 * DAY_SECONDS };
+  assert.equal(reconcileAchievements(p, ctx).fresh.length, 69);
   assert.deepEqual(reconcileAchievements(p, ctx).fresh, []);
-  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 64);
+  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 69);
   assert.deepEqual(readAchievementMemory({ earned: ["cake","bad","cake","gifts"] }).earned, ["cake","gifts"]);
   assert.equal(achievementDefinitions.filter(d => d.id.startsWith("ruin-")).length, 5);
+});
+
+test("the five garden workshops stamp only their last action, in any order and once across refreshes", () => {
+  const route: [CourageDiscoveryId, number][] = [
+    ["courage-sluice", 3], ["courage-apple-run", 2], ["courage-theater", 1],
+    ["courage-birds", 2], ["courage-hollyhock", 2],
+  ];
+  let current = newGame();
+  for (const [id, final] of route) {
+    for (let step = 1; step <= final; step++) {
+      advanceCourageDiscovery(current.courageDiscoveries, id, step);
+      assert.deepEqual(reconcileAchievements(current, empty).fresh, step === final ? [id] : []);
+      current = readProgress(JSON.stringify(current));
+      assert.deepEqual(reconcileAchievements(current, empty).fresh, []);
+    }
+    advanceCourageDiscovery(current.courageDiscoveries, id, final);
+    assert.deepEqual(reconcileAchievements(current, empty).fresh, []);
+  }
+  assert.equal(current.achievements.earned.length, 5);
+});
+
+test("a four-discovery save backfills four garden stamps and merges a fifth from another visit", () => {
+  const current = readProgress(JSON.stringify({ ...newGame(), courageDiscoveries: {
+    "courage-apple-run": 2, "courage-sluice": 3, "courage-hollyhock": 2, "courage-theater": 1, "courage-birds": 1,
+  } }));
+  const first = reconcileAchievements(current, empty).fresh;
+  assert.deepEqual(new Set(first), new Set(["courage-apple-run", "courage-sluice", "courage-hollyhock", "courage-theater"]));
+  const other = newGame();
+  advanceCourageDiscovery(other.courageDiscoveries, "courage-birds", 2);
+  mergeCollections(current, other);
+  assert.deepEqual(reconcileAchievements(current, empty).fresh, ["courage-birds"]);
+  mergeCollections(current, other);
+  assert.deepEqual(reconcileAchievements(current, empty).fresh, []);
+  const reloaded = readProgress(JSON.stringify(current));
+  assert.equal(reloaded.achievements.earned.length, 5);
+  assert.deepEqual(reconcileAchievements(reloaded, empty).fresh, []);
 });
 
 test("persistent story and inventory receipts backfill gifts while a reserved cake and an unanswered camp stay pending", () => {

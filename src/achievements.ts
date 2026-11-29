@@ -1,9 +1,10 @@
 import type { Progress } from "./core.ts";
 import type { GameId } from "./arcade-engines.ts";
-import { REAL_MINUTES_PER_DAY } from "./day.ts";
+import { completedWorldDays } from "./day.ts";
 import { ARCADES, TOWN_NPCS } from "./town-data.ts";
 import { earnedSeals, rings, seals } from "./astrolabe.ts";
 import { rainbowFlowers } from "./rainbow-flowers.ts";
+import { courageDiscoveries, courageStampNames, discoveryFinished, type CourageDiscoveryId } from "./courage-discovery-state.ts";
 import { producers } from "./star-catalog.ts";
 import { deliveryIds } from "./letters.generated.ts";
 import { achievementEvents, type AchievementEvent } from "./achievement-events.ts";
@@ -41,66 +42,76 @@ export interface AchievementEntry extends Definition {
 
 const daily: Definition[] = [
   { id: "cake", chapter: "daily", name: "第一口草莓", difficulty: "简单", description: "在小屋吹灭蜡烛、切开蛋糕，任选一块给芙芙吃完。" },
-  { id: "gifts", chapter: "daily", name: "缎带里的心意", difficulty: "简单", description: "解开礼物两侧的缎带，掀开盒盖，收下礼物。" },
-  { id: "balloons", chapter: "daily", name: "把愿望交给风", difficulty: "简单", description: "给粉、蓝、紫三只气球充好气，一起放飞。" },
-  { id: "fireworks", chapter: "daily", name: "夜空替我说", difficulty: "简单", description: "在周年花园的同一次互动中放出三朵烟花。开场的第一朵也算，收起后重新计数。" },
-  { id: "courage", chapter: "daily", name: "带一朵勇气回家", difficulty: "普通", description: "穿过勇气花园，摘下终点的勇气之花。" },
-  { id: "wreath", chapter: "daily", name: "芙芙今天戴花", difficulty: "简单", description: "捡到花环或采花编成花环后，在背包的「头饰」里为芙芙戴上它。" },
-  { id: "bass", chapter: "daily", name: "把晚安弹给你", difficulty: "普通", description: "在白色贝斯上跟着提示亲手弹完 16 个音，静音也可以。" },
-  { id: "memories", chapter: "daily", name: "这一年有画面", difficulty: "简单", description: "在小屋相册里点开任意一张照片，并在周年花园装入录像带、打开放映界面。两件事顺序不限，影片还在载入也算。" },
-  { id: "fox", chapter: "daily", name: "嗷～嗷呜", difficulty: "简单", description: "摸摸小屋狐狸，让它舒服地眯起眼睛。" },
-  { id: "fox-peace", chapter: "daily", name: "尾巴终于松开了", difficulty: "普通", description: "连续三次没摸小狐狸就离开小屋，它会生闷气。它躲开你的手时，留在屋里再摸一次，就能和好。", hint: "有时候，伸出去的手要再试一次。" },
-  { id: "companions", chapter: "daily", name: "旅伴有两位", difficulty: "普通", description: "在周年花园找星星带上桃桃，找霉霉带上棉棉。两位旅伴都邀请过就能获得徽章，顺序不限。" },
-  { id: "friends", chapter: "daily", name: "小路尽头都是朋友", difficulty: "挑战", description: "和下方名单里的每位朋友打过招呼。遇到小叶子时，陪它抱一会儿，等它松开才算相遇。" },
-  { id: "bed-note", chapter: "daily", name: "床头留了一张便签", difficulty: "简单", description: "触发勇气花园的陷阱，回到小屋床上，看到小叶子的便签。", hint: "遇到小挫折回家时，看看枕边有没有人给你留话。" },
-  { id: "welcome-pin", chapter: "daily", name: "银铃认出你啦", difficulty: "简单", description: "叫醒小镇迎宾员银铃，问问她在等谁，收到她送的一周年纪念胸针。" },
-  { id: "qingya-bouquet", chapter: "daily", name: "青芽挑的那束花", difficulty: "简单", description: "和小镇的青芽聊聊喜欢的花，再收下她亲手挑的洋桔梗。" },
-  { id: "baker-cake", chapter: "daily", name: "给你留的第一块", difficulty: "简单", description: "尝完小镇蛋糕师栗栗送的草莓蛋糕。当场吃或请栗栗留到下次都可以。" },
+  { id: "gifts", chapter: "daily", name: "缎带礼盒", difficulty: "简单", description: "解开礼物两侧的缎带，掀开盒盖，收下礼物。" },
+  { id: "balloons", chapter: "daily", name: "心愿气球", difficulty: "简单", description: "给粉、蓝、紫三只气球充好气，一起放飞。" },
+  { id: "fireworks", chapter: "daily", name: "夜空花火", difficulty: "简单", description: "在周年花园的同一次互动中放出三朵烟花。开场的第一朵也算，收起后重新计数。" },
+  { id: "courage", chapter: "daily", name: "勇气之花", difficulty: "普通", description: "穿过勇气花园，摘下终点的勇气之花。" },
+  { id: "wreath", chapter: "daily", name: "芙芙的花环", difficulty: "简单", description: "捡到花环或采花编成花环后，在背包的「头饰」里为芙芙戴上它。" },
+  { id: "bass", chapter: "daily", name: "晚安小曲", difficulty: "普通", description: "在白色贝斯上跟着提示亲手弹完 16 个音，静音也可以。" },
+  { id: "memories", chapter: "daily", name: "周年光影", difficulty: "简单", description: "在小屋相册里点开任意一张照片，并在周年花园装入录像带、打开放映界面。两件事顺序不限，影片还在载入也算。" },
+  { id: "fox", chapter: "daily", name: "嗷～嗷呜", difficulty: "简单", description: "摸摸小屋狐狸，让她舒服地眯起眼睛。" },
+  { id: "fox-peace", chapter: "daily", name: "和好啦", difficulty: "普通", description: "连续至少三次回到小屋，每次都不摸小狐狸就离开。之后回屋时，点「摸摸小狐狸」。她第一次会躲开，留在屋里再点一次，就能和好。", hint: "连续三次或更多次没摸小狐狸就离开小屋，她会生闷气。再回家时，要是她躲开你的手，就留下来再摸一次。" },
+  { id: "companions", chapter: "daily", name: "结伴同行", difficulty: "普通", description: "在周年花园找星星带上桃桃，找霉霉带上棉棉。两位旅伴都邀请过就能获得徽章，顺序不限。" },
+  { id: "friends", chapter: "daily", name: "一路有你", difficulty: "挑战", description: "和下方名单里的每位朋友打过招呼。遇到小叶子时，陪他抱一会儿，等他松开才算相遇。" },
+  { id: "bed-note", chapter: "daily", name: "枕边便签", difficulty: "简单", description: "触发勇气花园的陷阱，回到小屋床上，看到小叶子的便签。", hint: "遇到小挫折回家时，看看枕边有没有人给你留话。" },
+  { id: "welcome-pin", chapter: "daily", name: "银铃胸针", difficulty: "简单", description: "叫醒小镇迎宾员银铃，问问她在等谁，收到她送的一周年纪念胸针。" },
+  { id: "qingya-bouquet", chapter: "daily", name: "青芽的花束", difficulty: "简单", description: "和小镇的青芽聊聊喜欢的花，再收下她亲手挑的洋桔梗。" },
+  { id: "baker-cake", chapter: "daily", name: "栗栗的蛋糕", difficulty: "简单", description: "尝完小镇蛋糕师栗栗送的草莓蛋糕。当场吃或请栗栗留到下次都可以。" },
 ];
 
 function letter(key: string, letterId: string, name: string, difficulty: Difficulty, description: string, hint?: string): Definition {
   return { id: "letter-" + key, chapter: "letters", letterId, name, difficulty, description, hint };
 }
 const letters = [
-  letter("xiaoye", deliveryIds.xiaoye, "小叶子 · 绒爪递来的信", "普通", "在周年花园问小叶子是不是穿了玩偶服。它抱住你时任选一句回应，再收下它递来的信封。"),
-  letter("yeshenhua", deliveryIds["radio-host"], "夜神华 · 夹在节目单里", "普通", "和夜神华聊起她当电台主持的原因，任选一个回答，再收下她递来的信。"),
-  letter("kerry", "kerry-anniversary-letter", "Kerry · 灵验的祝福", "简单", "在晚安信箱里拆开 Kerry 的周年来信，看到正文即可。"),
-  letter("suyan", deliveryIds.suyan, "苏颜 · 很多很多颗心", "简单", "和苏颜聊聊帽子，在大巴掌之后收下她递来的信。"),
-  letter("zhenghao", deliveryIds.zhenghao, "正号 · 池塘边的悄悄话", "简单", "在小镇南边的池塘旁摸摸正号，或告诉它你也想它，再收下信封。"),
-  letter("rabe", deliveryIds.rabe, "Rabe · 深夜有了去处", "简单", "在勇气花园收下 Rabe 的信，当场或稍后拆开，看到正文即可。"),
-  letter("xiaoyou", deliveryIds.xiaoyou, "一橙橘小佑 · 果篮底的心意", "普通", "尝过小佑给的橘子后，在游戏里的任意一个清晨再找小佑交谈，向他道谢并收下信封。"),
-  letter("guli", deliveryIds.guli, "故里 · 从鱼尾拆开", "普通", "和故里聊起烘焙跑腿员的话题，任选一个回答，再收下带着蛋糕香味的信。"),
-  letter("post", deliveryIds.post, "红笺 · 晚安寄到了", "普通", "在小镇和红笺交谈，问她说的「缘分」是什么。她把信投进晚安信箱时就能获得徽章。"),
-  letter("patrick", deliveryIds.patrick, "派大星 · 火边留下的信", "探索", "派大星在花海营火旁放下信封后，走近拾起就能获得徽章。以后回来捡也可以。", "草地上有些心意，要等人走近才看得见。"),
-  letter("dianziyang", deliveryIds.dianziyang, "电子羊 · 新一年的存档点", "普通", "在小镇和电子羊交谈，收下它递来的周年信。"),
-  letter("pigeon", deliveryIds.pigeon, "鸽子 · 咕咕有信", "普通", "在周年花园和鸽子交谈，收下它捎来的周年信。"),
-  letter("xiaoaimen", "xiaoaimen-anniversary-letter", "小艾门 · 一枚红爪印", "简单", "在晚安信箱里拆开小艾门的周年来信，看到正文即可。"),
+  letter("xiaoye", deliveryIds.xiaoye, "绒爪来信", "普通", "在周年花园问小叶子是不是穿了玩偶服。他抱住你时任选一句回应，再收下他递来的信封。"),
+  letter("yeshenhua", deliveryIds["radio-host"], "电台来信", "普通", "和夜神华聊起她当电台主持的原因，任选一个回答，再收下她递来的信。"),
+  letter("kerry", "kerry-anniversary-letter", "灵验祝福", "简单", "在晚安信箱里拆开 Kerry 的周年来信，看到正文即可。"),
+  letter("suyan", deliveryIds.suyan, "满纸爱心", "简单", "和苏颜聊聊帽子，在大巴掌之后收下她递来的信。"),
+  letter("zhenghao", deliveryIds.zhenghao, "池边悄悄话", "简单", "在小镇南边的池塘旁摸摸正号，或告诉他你也想他，再收下信封。"),
+  letter("rabe", deliveryIds.rabe, "深夜来信", "简单", "在勇气花园收下 Rabe 的信，当场或稍后拆开，看到正文即可。"),
+  letter("xiaoyou", deliveryIds.xiaoyou, "橘香来信", "普通", "尝过小佑给的橘子后，在游戏里的任意一个清晨再找小佑交谈，向他道谢并收下信封。"),
+  letter("guli", deliveryIds.guli, "鱼尾信封", "普通", "和故里聊起烘焙跑腿员的话题，任选一个回答，再收下带着蛋糕香味的信。"),
+  letter("post", deliveryIds.post, "晚安投递", "普通", "在小镇和红笺交谈，问她说的「缘分」是什么。她把信投进晚安信箱时就能获得徽章。"),
+  letter("patrick", deliveryIds.patrick, "营火来信", "探索", "派大星在花海营火旁放下信封后，走近拾起就能获得徽章。以后回来捡也可以。", "草地上有些心意，要等人走近才看得见。"),
+  letter("dianziyang", deliveryIds.dianziyang, "新年存档", "普通", "在小镇和电子羊交谈，收下他递来的周年信。"),
+  letter("pigeon", deliveryIds.pigeon, "咕咕有信", "普通", "在周年花园和鸽子交谈，收下他捎来的周年信。"),
+  letter("xiaoaimen", "xiaoaimen-anniversary-letter", "红爪印", "简单", "在晚安信箱里拆开小艾门的周年来信，看到正文即可。"),
 ];
 
 const gameRows: ReadonlyArray<{ id: GameId; name: string; difficulty: Difficulty; goal: number; verb: string; unit: string }> = [
   { id: "snake", name: "玉蛇衔春", difficulty: "普通", goal: 6, verb: "点亮", unit: "枚叶芽" },
-  { id: "blocks", name: "把烦恼叠整齐", difficulty: "普通", goal: 4, verb: "累计消除", unit: "行" },
-  { id: "hop", name: "月兔借我一步", difficulty: "普通", goal: 8, verb: "落上", unit: "个新平台" },
-  { id: "flight", name: "飞过八道星门", difficulty: "普通", goal: 8, verb: "穿过", unit: "道星门" },
-  { id: "link", name: "心愿总会相连", difficulty: "简单", goal: 8, verb: "消除", unit: "对相同图案" },
-  { id: "mines", name: "星纹石上的安全路", difficulty: "普通", goal: 26, verb: "翻开全部", unit: "块安全砖" },
-  { id: "miner", name: "井底也有星光", difficulty: "简单", goal: 160, verb: "取得", unit: "矿光" },
+  { id: "blocks", name: "方块巧手", difficulty: "普通", goal: 4, verb: "累计消除", unit: "行" },
+  { id: "hop", name: "月兔登高", difficulty: "普通", goal: 8, verb: "落上", unit: "个新平台" },
+  { id: "flight", name: "星门初航", difficulty: "普通", goal: 8, verb: "穿过", unit: "道星门" },
+  { id: "link", name: "心愿连连", difficulty: "简单", goal: 8, verb: "消除", unit: "对相同图案" },
+  { id: "mines", name: "星纹探路", difficulty: "普通", goal: 26, verb: "翻开全部", unit: "块安全砖" },
+  { id: "miner", name: "井底星光", difficulty: "简单", goal: 160, verb: "取得", unit: "矿光" },
 ];
 const games = gameRows.map(({ id, name, difficulty, verb, unit, goal }): Definition => ({
   id: "game-" + id, chapter: "games", name, difficulty,
   description: `在「${ARCADES[id].title}」中单局${verb} ${goal} ${unit}。`,
 }));
-games.push({ id: "qianxiao-duel-win", chapter: "games", name: "浅笑 · 赢下这一局",
+games.push({ id: "qianxiao-duel-win", chapter: "games", name: "星牌首胜",
   difficulty: "普通", description: "和浅笑玩星牌，赢下任意一局。" });
+const gardenStampDescriptions: Record<CourageDiscoveryId, string> = {
+  "courage-hollyhock": "在勇气花园扶正蜀葵，把棉绳绕过花茎和竹架，拉紧绳结。",
+  "courage-birds": "在勇气花园挂好籽食环，再走到鸟架左下方的矮树墩旁，让山雀飞来吃食。",
+  "courage-theater": "转动花影小剧场的摇柄，让幕上的种子一路长到开花。",
+  "courage-sluice": "接好勇气花园溪畔的两段木槽，提起闸板，让水流进鸢尾花床。",
+  "courage-apple-run": "把木苹果送上滚道，选好岔道，推它滚进藤篮或敲响铜铃。",
+};
+for (const id of courageDiscoveries) {
+  games.push({id, chapter: "games", name: courageStampNames[id], description: gardenStampDescriptions[id], difficulty: "简单"});
+}
 const explore: Definition[] = [
-  { id: "rainbow", chapter: "explore", name: "种下一圈彩虹", difficulty: "普通", description: "采齐七种特殊花。周年花园和勇气花园各有两种，小镇有三种。" },
-  { id: "day-secrets", chapter: "explore", name: "一天里的三个秘密", difficulty: "探索", description: "跟着游戏里的时钟，清晨采晨露花，黄昏拾金色纸船，星夜收下萤火心愿。周年花园和勇气花园都能找到这三样，可以分几天收齐。", hint: "花园里的小礼物跟着晨昏出现，今天错过的，改天也能再找。" },
-  { id: "star-bottle", chapter: "explore", name: "瓶里住着一片星空", difficulty: "挑战", description: "拾齐花海草地上的全部署名星。", hint: "草叶之间藏着一片可以捧在手里的夜空。" },
-  { id: "camp", chapter: "explore", name: "火边多了一个座位", difficulty: "探索", description: "在花海营火旁连续坐满 30 秒，等到派大星来陪你。", hint: "这里的火，好像够两个人烤。" },
-  { id: "garden-tape", chapter: "explore", name: "藏在花海的这一年", difficulty: "探索", description: "在花海篝火左边找到并收下周年录像带。", hint: "小叶子记得，芙芙这一年的影像收在了哪里。" },
-  { id: "flower-map", chapter: "explore", name: "绒爪画的小路", difficulty: "简单", description: "在周年花园向小叶子打听去花海的路，收到它的手绘地图。" },
-  { id: "guardian-notebook", chapter: "explore", name: "守护者的扉页", difficulty: "普通", description: "在回声遗迹答应守护者试试谜题，收下《遗迹手记》。已经点亮星纹砖也可以回去找她领书。" },
-  { id: "camp-encounters", chapter: "explore", name: "火光里的七次相遇", difficulty: "探索", description: "坐在花海营火旁，等七种奇遇自然出现。按 F、点芙芙或点回应按钮，每种分别回应一次。错过可以再等，分几次来也算。" },
+  { id: "rainbow", chapter: "explore", name: "七色花开", difficulty: "普通", description: "采齐七种特殊花。周年花园和勇气花园各有两种，小镇有三种。" },
+  { id: "day-secrets", chapter: "explore", name: "晨昏三宝", difficulty: "探索", description: "跟着游戏里的时钟，清晨采晨露花，黄昏拾金色纸船，星夜收下萤火心愿。周年花园和勇气花园都能找到这三样，可以分几天收齐。", hint: "花园里的小礼物跟着晨昏出现，今天错过的，改天也能再找。" },
+  { id: "star-bottle", chapter: "explore", name: "瓶中星空", difficulty: "挑战", description: "拾齐花海草地上的全部署名星。", hint: "草叶之间藏着一片可以捧在手里的夜空。" },
+  { id: "camp", chapter: "explore", name: "营火之约", difficulty: "探索", description: "在花海营火旁连续坐满 30 秒，等到派大星来陪你。", hint: "这里的火，好像够两个人烤。" },
+  { id: "garden-tape", chapter: "explore", name: "花海旧影", difficulty: "探索", description: "在花海篝火左边找到并收下周年录像带。", hint: "小叶子记得，芙芙这一年的影像收在了哪里。" },
+  { id: "flower-map", chapter: "explore", name: "绒爪地图", difficulty: "简单", description: "在周年花园向小叶子打听去花海的路，收到他的手绘地图。" },
+  { id: "guardian-notebook", chapter: "explore", name: "遗迹手记", difficulty: "普通", description: "在回声遗迹答应守护者试试谜题，收下《遗迹手记》。已经点亮星纹砖也可以回去找她领书。" },
+  { id: "camp-encounters", chapter: "explore", name: "营火奇遇", difficulty: "探索", description: "坐在花海营火旁，等七种奇遇自然出现。按 F、点芙芙或点回应按钮，每种分别回应一次。错过可以再等，分几次来也算。" },
   ...seals.map(({ id, name, hint }): Definition => ({
     id: "ruin-" + id, chapter: "explore", name,
     description: hint + "。", difficulty: id === "first" ? "简单" : id === "light" ? "挑战" : id === "radio" ? "探索" : "普通",
@@ -113,17 +124,17 @@ const explore: Definition[] = [
   })),
 ];
 const days = [
-  { days: 1, name: "和芙芙过了一天", difficulty: "简单" },
+  { days: 1, name: "相伴一日", difficulty: "简单" },
   { days: 3, name: "三次晨光", difficulty: "普通" },
 ] as const;
 const advanced: Definition[] = [
-  { id: "all-games", chapter: "advanced", name: "游园券上盖满啦", difficulty: "挑战", description: "将下方七款小游戏各通关一次，小镇四款，回声遗迹三款。每款的通关记录都会保留，可以分次完成。" },
+  { id: "all-games", chapter: "advanced", name: "游园满贯", difficulty: "挑战", description: "将下方七款小游戏各通关一次，小镇四款，回声遗迹三款。每款的通关记录都会保留，可以分次完成。" },
   { id: "rabbit-satchel", chapter: "advanced", name: "花环兔斜挎包", difficulty: "进阶", description: "任选一款游园小游戏，通关后选择「继续游玩」，在同一局达到双倍目标，收下花环兔斜挎包。" },
-  { id: "flight-16", chapter: "advanced", name: "星门后面还有星门", difficulty: "挑战", description: "在「芙芙晚安飞行」的任意一局中，穿过第 8 道星门时选择「继续游玩」，接着飞过第 16 道星门。" },
-  { id: "miner-320", chapter: "advanced", name: "再往井底一点", difficulty: "进阶", description: "在「琥珀深井黄金矿工」的任意一局中，攒够 160 矿光时选择「继续游玩」，在同一局攒到至少 320 矿光。" },
+  { id: "flight-16", chapter: "advanced", name: "星门远航", difficulty: "挑战", description: "在「芙芙晚安飞行」的任意一局中，穿过第 8 道星门时选择「继续游玩」，接着飞过第 16 道星门。" },
+  { id: "miner-320", chapter: "advanced", name: "深井寻宝", difficulty: "进阶", description: "在「琥珀深井黄金矿工」的任意一局中，攒够 160 矿光时选择「继续游玩」，在同一局攒到至少 320 矿光。" },
   ...days.map(({ days, name, difficulty }): Definition => ({
     id: "days-" + days, chapter: "advanced", name, difficulty,
-    description: `开始冒险后，保持联网且游戏页面可见，累计游玩 ${days * REAL_MINUTES_PER_DAY} 分钟。只计算实际经过的时间，可以分多次完成。`,
+    description: `在小世界度过${days}日`,
   })),
 ];
 export const achievementDefinitions: readonly Definition[] = [...daily, ...letters, ...games, ...explore, ...advanced];
@@ -182,7 +193,7 @@ export interface AchievementContext {
   wearingWreath: boolean;
   hasBouquet: boolean;
   hasFlowerMap: boolean;
-  playSeconds: number;
+  elapsedWorldSeconds: number;
   /** Remaining historical daily receipts: supply the egg IDs, not the day keys. */
   pickedEggs?: readonly string[];
 }
@@ -294,6 +305,7 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
   }
   let clearedGames = 0;
   meters.set("qianxiao-duel-win", yesNo(facts.has("qianxiao-duel-win")));
+  for (const id of courageDiscoveries) meters.set(id, yesNo(discoveryFinished(progress.courageDiscoveries, id)));
   for (const g of gameRows) {
     const best = progress.arcadeBests[g.id] ?? 0;
     const score = meter(best, g.goal, g.unit);
@@ -341,12 +353,12 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
     : `小镇小物 ${keepsakes} / ${townInteriorKeys.length}` + (keepsakes === townInteriorKeys.length ? " · 待向暖栗领取" : "");
   meters.set("town-miko", collection);
   meters.set("ruin-set", meter(progress.astrolabe.found.length, rings.length, "枚星盘环"));
-  const minutes = Math.floor(Math.max(0, Number.isFinite(context.playSeconds) ? context.playSeconds : 0) / 60);
+  const elapsedDays = completedWorldDays(context.elapsedWorldSeconds);
   for (const { days: n } of days) {
     const id = "days-" + n;
-    const play = meter(minutes, n * REAL_MINUTES_PER_DAY, "分钟前台游玩");
-    if (minutes < play.goal && progress.achievements.earned.includes(id)) play.progressLabel = `已盖章 · 累计前台游玩 ${minutes} 分钟`;
-    meters.set(id, play);
+    const dayMeter = meter(Math.min(elapsedDays, n), n, "日");
+    if (elapsedDays < n && progress.achievements.earned.includes(id)) dayMeter.progressLabel = "已盖章";
+    meters.set(id, dayMeter);
   }
   const fresh: string[] = [];
   const collected = new Set(progress.achievements.earned);

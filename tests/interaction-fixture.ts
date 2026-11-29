@@ -214,7 +214,7 @@ await check("试穿的猫仍需正式领取，邀请会保存真实伙伴位，�
   inventory.setFitting(false);
   assert(world.equipment.pet==="petCat","关闭试穿后没有继续同行");
   activities.close(); talk(); select("桃桃还记得我吗？");
-  assert(document.querySelector(".activity-status")?.textContent === "桃桃认出你啦！你想再摸摸它吗？", "星星没有认出已获得的桃桃");
+  assert(document.querySelector(".activity-status")?.textContent === "桃桃认出你啦！你想再摸摸他吗？", "星星没有认出已获得的桃桃");
   select("⌈轻轻抚摸奶油猫⌋"); select("⌈让桃桃休息⌋");
   activities.close(); talk(); select("桃桃还记得我吗？"); select("⌈轻轻抚摸奶油猫⌋"); select("⌈带上奶油猫⌋");
   assert(inventory.followingPet === "petCat", "休息后不能通过星星的问候再次邀请桃桃");
@@ -549,7 +549,7 @@ await check("小游戏退出后焦点回到画布，不跳页，也不会抢走�
   outside.remove();
 });
 
-await check("夜空替我说只计算在烟花摊同一次互动内成功发出的烟花", async () => {
+await check("夜空花火只计算在烟花摊同一次互动内成功发出的烟花", async () => {
   await world.prepareScene("garden");
   world.switchScene("garden");
   const stand = world.config.spots.find(spot => spot.id === "fireworks")!;
@@ -716,4 +716,28 @@ await check("进行中的方块换装后继续原局；手动暂停的局仍保�
 inventory.close(false);
 arcade.close();
 activities.close();
+await check("衣橱与纪念物只提示当场第一次领取", () => {
+  inventory.reset();
+  const receipts: string[] = [];
+  inventory.onSouvenir = receipt => receipts.push(receipt.id);
+  inventory.grant("heartClip");
+  inventory.grant("ribbonShoes");
+  inventory.grant("ribbonShoes");
+  inventory.collectFlowerMap();
+  inventory.collectFlowerMap();
+  inventory.collectBouquet();
+  inventory.collectBouquet();
+  inventory.setCompanion("petBunny", true);
+  inventory.setCompanion("petBunny", false);
+  inventory.setCompanion("petBunny", true);
+  const otherWindow = JSON.parse(saves.get(INVENTORY_KEY)!);
+  otherWindow.owned.push("headphones");
+  saves.set(INVENTORY_KEY, JSON.stringify(otherWindow));
+  inventory.grant("headphones");
+  inventory.syncSavedInventory(saves.get(INVENTORY_KEY)!);
+  inventory.grant("echoBrooch", false);
+  inventory.reset();
+  assert(receipts.join(",") === "ribbonShoes,flower-map,bouquet,petBunny", "初始物品、重复领取、另一窗口、旧档补领或重置误发了提示");
+  inventory.onSouvenir = () => {};
+});
 document.querySelector("#summary")!.textContent = `${passed} 项通过，${failed} 项失败`;

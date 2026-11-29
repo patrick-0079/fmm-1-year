@@ -51,30 +51,10 @@ try {
   assert.equal(await report.innerText(), "全部通过");
 
   const earned = () => page.evaluate(() => JSON.parse(localStorage.getItem("nemu-anniversary-v1")).achievements.earned);
-  const played = () => page.evaluate(() => JSON.parse(localStorage.getItem("fufu-foreground-play-v1")).milliseconds);
   const catalogue = await page.evaluate(async () => {
     const { achievementDefinitions } = await import("/src/achievements.ts");
     return achievementDefinitions.map(entry => entry.id).sort();
   });
-  assert.deepEqual((await earned()).sort(), catalogue.filter(id => !id.startsWith("days-")));
-  // Large wall-clock jumps deliberately earn nothing. Advance the browser in
-  // 10-second foreground intervals through the game's unmodified sampling timer.
-  for (const days of [1, 3]) {
-    const id = "days-" + days;
-    const targetMinutes = days * 24;
-    const target = targetMinutes * 60_000;
-    let elapsed = await played();
-    while (elapsed < target - 10000) {
-      await page.clock.fastForward(10000);
-      const next = await played();
-      assert.ok(next > elapsed, "前台可见时累计时长没有增加");
-      elapsed = next;
-    }
-    assert.ok(!(await earned()).includes(id), "提前解锁 " + id);
-    await page.clock.fastForward(target - elapsed + 2200);
-    assert.ok((await earned()).includes(id), "应在累计 " + targetMinutes + " 分钟时解锁 " + id);
-    console.log("前台 " + targetMinutes + " 分钟，徽章已保存");
-  }
   assert.deepEqual((await earned()).sort(), catalogue);
   await page.reload();
   const total = catalogue.length;

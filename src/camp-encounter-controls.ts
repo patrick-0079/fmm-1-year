@@ -6,13 +6,13 @@ import { sfx } from "./sound";
 import type { World } from "./world";
 
 const invitations: Record<CampEncounterId, [string, string]> = {
-  bird: ["小鸟落在身旁", "听它唱歌"],
-  butterfly: ["火蝴蝶绕着芙芙飞", "让它停一会儿"],
-  jelly: ["一只水母游近了", "等它靠近"],
+  bird: ["小鸟落在身旁", "听他唱歌"],
+  butterfly: ["火蝴蝶绕着芙芙飞", "让他停一会儿"],
+  jelly: ["一只水母游近了", "等他靠近"],
   marshmallow: ["棉花糖烤好了", "尝一口"],
-  starFawn: ["一只星角幼鹿停在草地上", "向它点头"],
+  starFawn: ["一只星角幼鹿停在草地上", "向他点头"],
   moonBoat: ["月牙纸舟泊在脚边", "闭眼许愿"],
-  cloudWhale: ["一头云鲸游到营火上方", "请它吹个星泡"],
+  cloudWhale: ["一头云鲸游到营火上方", "请他吹个星泡"],
 };
 type HitTest = (point: Point, event: Readonly<CampEncounter>, frame: number, pointerType: string) => boolean;
 

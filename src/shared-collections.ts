@@ -1,6 +1,7 @@
 import { plateAligned, starLit, type AstrolabeState } from "./astrolabe.ts";
 import type { Progress } from "./core.ts";
 import { mergeTownKeepsakes } from "./town-keepsakes.ts";
+import { mergeCourageDiscoveries } from "./courage-discovery-state.ts";
 
 function puzzleStage(plate: AstrolabeState) {
   if (starLit(plate)) return 3;
@@ -18,6 +19,7 @@ export function mergeCollections(into: Progress, from: Progress, sourceIsLatestS
   addMissing(into.completed, from.completed);
   addMissing(into.rainbowFlowers, from.rainbowFlowers);
   addMissing(into.creditStars, from.creditStars);
+  mergeCourageDiscoveries(into.courageDiscoveries, from.courageDiscoveries);
   mergeTownKeepsakes(into.townKeepsakes, from.townKeepsakes);
   into.bedNoteUnlocked ||= from.bedNoteUnlocked;
   into.bassSongPlayed ||= from.bassSongPlayed;

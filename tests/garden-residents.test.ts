@@ -2,12 +2,47 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GardenResidents } from "../src/garden-residents.ts";
 import { scenes } from "../src/maps.ts";
-import { canStand, canTravelBetween } from "../src/core.ts";
+import { canStand, canTravelBetween, polygonContains } from "../src/core.ts";
+import { televisionFragments } from "../src/cinema-config.ts";
+import { peachSpot } from "../src/garden-guests.ts";
+import { xiaoyeSpot } from "../src/xiaoye-data.ts";
 import { clickedInteraction, nearbyInteraction } from "../src/interaction.ts";
 import type { Phase } from "../src/day.ts";
 
 const far={x:450,y:175}, guests=["balloon-friend","picnic-friend","decorator","suyan"] as const;
 const office=(id:string)=>"garden-guest-"+id;
+test("Suyan's whole patrol clears the cinema, and Peach has space beside Xiaoye",()=>{
+  const cast=new GardenResidents();
+  cast.mapFor(scenes.garden,"day");
+  for(let tick=0;tick<600;tick++){
+    const {x,y}=cast.get("suyan").foot;
+    for(const dx of [-12,0,12])for(const dy of [-37,-21,-5,0]){
+      assert.ok(televisionFragments.every(poly=>!polygonContains({x:x+dx,y:y+dy},poly)),"screen crosses Suyan");
+    }
+    cast.tick(.06,"day",far,null,false,()=>true);
+  }
+  // Peach's 22px-wide sprite should end before the plush's left silhouette.
+  assert.ok(peachSpot.x+11 <= xiaoyeSpot.hitAreas![0].x);
+});
+
+test("each natural shift completes its entrances and exits while the garden stays in view",()=>{
+  const cast=new GardenResidents(), base=scenes.garden;
+  cast.mapFor(base,"dawn");
+  for(const [phase,expected] of [
+    ["day",["balloon-friend","picnic-friend","suyan"]], ["dusk",["picnic-friend","suyan"]],
+    ["night",["decorator","suyan"]], ["dawn",["balloon-friend","decorator","suyan"]],
+  ] as const){
+    for(let frame=0;frame<350;frame++)cast.tick(.08,phase,far,null,false,()=>true);
+    const map=cast.mapFor(base,phase);
+    assert.deepEqual(guests.filter(k=>cast.visible(k)),expected,phase);
+    assert.deepEqual(guests.filter(k=>cast.interactable(k)),expected,phase);
+    for(const key of expected){
+      const spot=cast.anchor(key);
+      assert.equal(nearbyInteraction(spot.approach,map.spots)?.id,spot.id);
+    }
+  }
+});
+
 test("the garden moves feet, hit boxes and stands along traversable routes",()=>{
   const base=scenes.garden;
   const cast=new GardenResidents();
@@ -65,7 +100,7 @@ test("a clicked walker waits; a talking picnic guest finishes before shift chang
 test("reduced motion preserves static working poses, guest availability and a clear player foot",()=>{
   const cast=new GardenResidents(),base=scenes.garden;
   cast.mapFor(base,"day");
-  for(let i=0;i<5;i++)cast.tick(.05,"night",{x:650,y:181},null,true,()=>true);
+  for(let i=0;i<5;i++)cast.tick(.05,"night",cast.get("suyan").foot,null,true,()=>true);
   const map=cast.mapFor(base,"night");
   assert.deepEqual(guests.filter(k=>cast.interactable(k)),["decorator","suyan"]);
   assert.equal(map.walls.some(w=>w.label==="来宾 · 苏颜"),false);

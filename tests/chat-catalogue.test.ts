@@ -131,7 +131,7 @@ test("the revised manuscript's 48 player choices appear on their intended pages"
     "radio-host": {start:["因为你梦想成为主持？","因为你喜欢？"], "offer-letter":[take], dawn:["好哦，宝宝也是"],
       day:["是的哦","今天应该是要咕咕咕了"], night:["宝宝你也是"]},
     zhenghao: {intro:[stroke,"我也想你了哦小正号"], pet:[take], miss:[take], dawn:[stroke], day:[stroke], night:[stroke], again:[stroke]},
-    rabe: {intro:["没事哦"], offer:[take], night:["好哦，我会注意休息的"], play:["⌈和它们握握“手”⌋"]},
+    rabe: {intro:["没事哦"], offer:[take], night:["好哦，我会注意休息的"], play:["⌈和触手握握“手”⌋"]},
   };
   interface Page {choices?: readonly (readonly [string,string])[]; letter?: string; offer?: boolean; collectLabel?: string}
   const scripts: Record<string,Record<string,Page>> = {...guestDialogues,

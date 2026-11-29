@@ -62,7 +62,7 @@ interface StoryHooks {
   mail: LetterHandoff;
   readPost: (onReturn: () => void) => void;
   save: () => void;
-  notify: (text: string) => void;
+  deliverPost: () => void;
   keepsakes: () => TownKeepsakes;
 }
 
@@ -180,7 +180,7 @@ export class Town {
       this.present(at, "miko-offer", { text: "七件小物都齐了！芙芙，我给你留了一套巫女服。换好后，要不要在展柜前一起拍张照？" }, [
         {title:actionOption("收下巫女服"), run:() => {
           if (!this.hooks.canSave() || !this.canOfferCollectionReward(npc)) return;
-          this.inventory.grant(townCollectionReward, false);
+          this.inventory.grant(townCollectionReward);
           this.hooks.save();
           this.present(at, "miko-received", {text:"暖栗捧来叠好的白衣和绯袴。「腰带在前面打个结就好。你慢慢换，我去架相机。」"}, [
             {title:actionOption("打开衣橱"),run:() => this.answer(at,"@bag")},
@@ -313,10 +313,7 @@ export class Town {
     const state = this.hooks.story();
     switch (effect) {
       case "deliver":
-        if (state.postDelivered) return;
-        state.postDelivered = true;
-        this.hooks.save();
-        this.hooks.notify("晚安信箱里面好像多了点什么");
+        this.hooks.deliverPost();
         break;
       case "pin":
         this.inventory.grant("anniversaryPin");

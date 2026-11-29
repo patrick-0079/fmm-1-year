@@ -80,7 +80,7 @@ export async function verifyTownResidents(world: World, log: (line: string) => v
     assert(status().includes(answer.startsWith("没") ? "脸红" : "姐姐我错啦"), "蓝莓答错分支");
   }
   await talk("bunny"); choose("你是哪家的宝宝？");
-  const stale = button("⌈轻轻回抱它⌋");
+  const stale = button("⌈轻轻回抱他⌋");
   key("ArrowRight", true);
   try { await wait(() => hud.hidden, "绒月未在走远后松手"); }
   finally { key("ArrowRight", false); }
@@ -96,14 +96,14 @@ export async function verifyTownResidents(world: World, log: (line: string) => v
   await talk("radio-host"); choose("因为你喜欢？");
   assert(status().includes("这里还有你的一封信") && button("⌈收下信封⌋"), "电台另一条线路没有汇入领信页");
   await talk("books"); choose("我路过看到这间书屋，便来瞧瞧看。"); choose("是什么书呀？"); assert(status().endsWith("安然度过这一年。"), "书屋结尾丢失");
-  await talk("cat"); choose("⌈尝试着摸摸它⌋"); assert(status().includes("主动蹭蹭你"), "巡街小猫的抚摸回应有误");
+  await talk("cat"); choose("⌈尝试着摸摸他⌋"); assert(status().includes("主动蹭蹭你"), "巡街小猫的抚摸回应有误");
   await talk("cat"); choose("⌈收回手，给小猫让开路⌋"); assert(status() === "（看了你一会，离开了）", "巡街小猫离开分支有误");
   const catHome = scenes.town.spots.find(s => s.id === "npc-cat")!;
   const cat = world.config.spots.find(s => s.id === "npc-cat")!;
-  await wait(() => Math.abs(cat.x - catHome.x) > 22, "奶糖的互动点没有随它走开");
+  await wait(() => Math.abs(cat.x - catHome.x) > 22, "奶糖的互动点没有随他走开");
   const street = world.config;
   assert(canStand(catHome,street.walls,street.bounds,street.floor,street.surfaces), "奶糖离开后原处仍挡路");
-  assert(!canStand(cat,street.walls,street.bounds,street.floor,street.surfaces), "奶糖的足迹没有随它移动");
+  assert(!canStand(cat,street.walls,street.bounds,street.floor,street.surfaces), "奶糖的足迹没有随他移动");
   await wait(() => Math.abs(cat.x - catHome.x) < 0.01, "奶糖没有回到原位");
   log("蓝莓、摄影师、夜神华、墨桃、奶糖的对话通过；走出绒月身旁后旧按钮失效");
 

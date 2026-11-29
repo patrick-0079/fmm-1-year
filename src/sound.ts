@@ -272,20 +272,22 @@ export function chime(success = false) {
   sfx(success ? "complete" : "interact");
 }
 document.addEventListener("visibilitychange", () => {
+  // Edge can deliver the final visibilitychange after a non-cached pagehide.
+  if (!context || context.state === "closed") return;
   levels();
-  if (document.hidden) void context?.suspend();
-  else if (context) {
+  if (document.hidden) void context.suspend().catch(() => {});
+  else {
     nextNote = context.currentTime + 0.05;
     void context.resume().catch(() => {});
   }
 });
 window.addEventListener("pagehide", (event) => {
   if (event.persisted) {
-    void context?.suspend();
+    void context?.suspend().catch(() => {});
     return;
   }
   clearInterval(scheduler);
-  void context?.close();
+  if (context && context.state !== "closed") void context.close().catch(() => {});
 });
 window.addEventListener("pageshow", (event) => {
   if (event.persisted && context && !document.hidden) {

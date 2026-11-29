@@ -126,9 +126,9 @@ test("both stream bridges admit crossings in each direction and stop feet at eit
 });
 
 test("the courage garden ends at the north hedge and keeps its flower approach and south exit open", () => {
-  checkFeet("challenge", [[92,270],[784,325],[135,151],[450,125],[450,557]],
-    [[610,520],[194,504],[829,265],[399,551],[450,80]]);
-  assert.ok(canTravelBetween({x:450,y:510},{x:450,y:560},scenes.challenge));
+  checkFeet("challenge", [[140,232],[757,198],[1053,549],[1134,149],[676,905],[606,925]],
+    [[454,510],[1299,415],[1047,406],[606,916],[1134,53]]);
+  assert.ok(canTravelBetween({x:676,y:836},{x:676,y:928},scenes.challenge));
   assert.deepEqual(scenes.challenge.spots.filter(spot => spot.portal).map(spot => spot.id), ["return-gate"]);
 });
 
@@ -170,8 +170,8 @@ test("garden lamp bases, porch planters and the arch feet stop shoes while the a
 });
 
 test("the last stones on the courage trail and the tiles beside both ruined arcades stay connected", () => {
-  checkFeet("challenge", [[440,94],[450,91]], [[450,82]]);
-  assert.ok(canTravelBetween({x:440,y:125},{x:440,y:94},scenes.challenge));
+  checkFeet("challenge", [[1134,149],[1133,98]], [[1133,55]]);
+  assert.ok(canTravelBetween({x:1134,y:149},{x:1133,y:98},scenes.challenge));
   checkFeet("ruins", [[226,267],[674,267],[254,171],[646,171]], [[211,270],[690,270]]);
   for (const x of [226,674]) {
     const north = {x,y:263}, south = {x,y:295};

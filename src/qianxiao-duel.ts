@@ -9,7 +9,7 @@ export type DuelMove =
 export const cards = {
   star:    { name: "巡夜星猫", attack: 2, health: 3, copies: 3, text: "均衡的伙伴，适合守住阵地。", tag: "均衡" },
   moon:    { name: "守月兔",   attack: 1, health: 4, copies: 3, text: "血量充足，能替你多挡几次攻击。", tag: "耐久" },
-  comet:   { name: "追光彗星", attack: 3, health: 1, copies: 2, text: "攻击出众，注意保护它。", tag: "强攻" },
+  comet:   { name: "追光彗星", attack: 3, health: 1, copies: 2, text: "攻击出众，出场后需要保护。", tag: "强攻" },
   lantern: { name: "提灯萤",   attack: 1, health: 2, copies: 2, text: "登场时从牌组摸一张牌。", tag: "摸牌" },
   swallow: { name: "逐星燕",   attack: 2, health: 1, copies: 2, text: "登场当回合就能攻击一次。", tag: "速攻" },
   fawn:    { name: "铃兰幼鹿", attack: 2, health: 3, copies: 2, text: "登场时为自己的牌手回复 1 点生命。", tag: "回春" },

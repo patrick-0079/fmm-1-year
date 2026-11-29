@@ -1,7 +1,7 @@
 import type { Geometry, Hazard, Point } from "./core.ts";
-import { challengeTrees } from "./landscape.ts";
+import { courageActivities, courageBloomHitAreas, courageFloor, courageHazards, courageLandmarks, courageSize, courageWalls } from "./courage-layout.ts";
 import { creeks } from "./creek-layout.ts";
-import { courageFlowerRoots } from "./courage-flowerbeds.ts";
+import { courageLampFootprints } from "./courage-lanterns.ts";
 import { townScene } from "./town-map.ts";
 import { fenceSegments } from "./fences.ts";
 import { gardenPlantingBeds } from "./garden-planting-beds.ts";
@@ -315,8 +315,8 @@ export const scenes: Record<SceneId, Scene> = {
       polygon("放映区西花箱", [[628,267],[636,264],[639,267],[634,274],[628,274]]),
       polygon("放映区东灯盆", [[793,259],[807,258],[810,265],[806,273],[797,273],[790,270]]),
       polygon("放映区东南花架", [[781,327],[802,330],[807,334],[807,341],[802,341],[800,337],[783,335],[780,340],[776,338]]),
-      polygon("勇气花门西脚", [[391,549],[399,548],[403,553],[403,566],[391,567],[388,560]]),
-      polygon("勇气花门东脚", [[478,550],[486,550],[491,558],[488,566],[476,567],[475,560]]),
+      polygon("南侧花拱门西脚", [[391,549],[399,548],[403,553],[403,566],[391,567],[388,560]]),
+      polygon("南侧花拱门东脚", [[478,550],[486,550],[491,558],[488,566],[476,567],[475,560]]),
     ],
     hazards: [],
     spots: [
@@ -374,100 +374,41 @@ export const scenes: Record<SceneId, Scene> = {
         radius: 85,
         color: "#66bfd8",
       },
-      {
-        id: "garden-gate",
-        title: "去勇气花园",
-        portal: "challenge",
-        portalExit: "return-gate",
-        x: 450,
-        y: 563,
-        approach: { x: 450, y: 550 },
-        color: "#89b77c",
-      },
     ],
   },
   challenge: {
     title: "勇气花园",
-    width: 900,
-    height: 600,
-    bounds: { x: 56, y: 51, w: 789, h: 525 },
-    // The north edge ends at the flowering hedge; only the southern gate is an exit.
-    floor: [
-      [96,135],[109,114],[128,96],[157,87],[164,72],[193,68],[224,72],
-      [248,78],[282,77],[319,87],[351,97],[392,92],[407,86],[425,82],
-      [445,79],[462,80],[477,85],[491,92],[524,94],[557,89],[588,85],[620,80],
-      [648,72],[675,65],[705,65],[730,81],[749,98],[775,106],[784,124],
-      [786,151],[802,171],[822,181],[833,202],[821,226],[810,242],[803,259],
-      [809,287],[825,306],[831,325],[824,347],[817,370],[810,399],[815,415],
-      [799,439],[778,456],[752,467],[729,466],[713,482],[682,498],[652,500],
-      [632,511],[608,501],[588,498],[571,489],[566,491],[559,496],[555,500],
-      [550,496],[545,496],[542,493],[539,495],[536,491],[533,493],[529,496],
-      [525,497],[521,494],[517,487],[512,493],[508,497],[505,504],
-      [505,511],[497,511],[492,515],[488,518],[490,522],[486,526],
-      [487,537],[492,543],[497,549],
-      [496,574],[398,574],[402,547],[403,523],[390,512],[366,514],[341,507],
-      [321,498],[307,505],[282,508],[263,497],[239,497],[221,488],[200,486],
-      [185,475],[168,461],[148,455],[122,446],[111,431],[95,426],[84,407],
-      [77,391],[80,367],[69,349],[74,327],[81,305],[71,293],[69,274],
-      [83,256],[88,239],[83,218],[77,203],[83,180],[76,164],[84,147],
-    ].map(([x,y]) => ({x,y})),
-    spawn: { x: 450, y: 510 },
-    walls: [],
-    hazards: [
-      {
-        id: "ribbon",
-        title: "松落的花藤",
-        kind: "ribbon",
-        x: 335,
-        y: 438,
-        radius: 17,
-      },
-      {
-        id: "stone",
-        title: "翘起的苔石",
-        kind: "stone",
-        x: 325,
-        y: 356,
-        radius: 18,
-      },
-      {
-        id: "mist",
-        title: "溪边薄雾",
-        kind: "mist",
-        x: 605,
-        y: 254,
-        radius: 23,
-      },
-      {
-        id: "wind",
-        title: "卷叶小风",
-        kind: "wind",
-        x: 466,
-        y: 195,
-        radius: 20,
-      },
-    ],
+    ...courageSize,
+    bounds: { x: 12, y: 50, w: 1420, h: 907 },
+    floor: courageFloor,
+    spawn: courageLandmarks.spawn,
+    walls: [...courageWalls, ...courageLampFootprints],
+    hazards: courageHazards,
     spots: [
-      {
-        id: "return-gate",
-        title: "回周年花园",
-        portal: "garden",
-        portalExit: "garden-gate",
-        x: 450,
-        y: 530,
-        approach: { x: 450, y: 510 },
-        color: "#67c2d8",
-      },
-      {
-        id: "courage",
-        title: "摘一朵勇气之花",
-        x: 450,
-        y: 100,
-        approach: { x: 450, y: 125 },
-        radius: 52,
-        markerOffset: 29,
-        color: "#e4b458",
-      },
+      { id:"return-gate", title:"回周年花园右侧小路", ...courageLandmarks.gate,
+        portal:"garden", portalExit:"garden-gate", approach:{x:676,y:880}, color:"#67c2d8" },
+      { id:"courage", title:"摘一朵勇气之花", ...courageLandmarks.courage,
+        approach:{x:1134,y:149}, radius:52, markerOffset:23, color:"#e4b458",
+        hitAreas:courageBloomHitAreas.courage },
+      { id:"rest", title:"在勇气花园里歇一会", ...courageLandmarks.bench,
+        approach:{x:1204,y:747}, radius:53, color:"#97c9ce",
+        hitAreas:[{x:1153,y:665,w:96,h:58}] },
+      { id:"apple", title:"摘一颗苹果", ...courageLandmarks.apple,
+        approach:{x:1279,y:433}, radius:65, markerOffset:61, color:"#e99585",
+        hitAreas:[{x:1233,y:293,w:119,h:63},{x:1215,y:327,w:176,h:44},{x:1284,y:367,w:38,h:55}] },
+      { id:"flowers", title:"采一朵小花", ...courageLandmarks.flowers,
+        approach:{x:309,y:230}, radius:50, markerOffset:31, color:"#eaa7bc" },
+      { id:"wreath", title:"捡起花环", ...courageLandmarks.wreath,
+        approach:{x:322,y:792}, radius:46, color:"#cbb5df" },
+      { id:"drop", title:"捡起闪亮掉落物", ...courageLandmarks.drop,
+        approach:{x:618,y:185}, radius:38, color:"#e4c776" },
+      { id:"dew", title:"清晨彩蛋 · 晨露花", ...courageLandmarks.dew,
+        approach:{x:865,y:202}, radius:45, markerOffset:35, color:"#b5e2e6" },
+      { id:"sunset", title:"黄昏彩蛋 · 金色小纸船", ...courageLandmarks.sunset,
+        approach:{x:948,y:652}, radius:54, color:"#edc375" },
+      { id:"firefly", title:"星夜彩蛋 · 萤火心愿", ...courageLandmarks.firefly,
+        approach:{x:1038,y:768}, radius:48, color:"#e8dd8f" },
+      ...courageActivities,
     ],
   },
 };
@@ -478,13 +419,18 @@ scenes.garden.spots.push(xiaoyeSpot);
 scenes.garden.walls.push(xiaoyeFootprint);
 scenes.garden.spots.push(suyanSpot);
 scenes.garden.walls.push(suyanFootprint);
+const visitorShoeOutlines: Partial<Record<(typeof anniversaryVisitors)[number]["key"], number[][]>> = {
+  // The sheep's hooves turn across the sloping mine lane; the nurse wears
+  // longer shoes, whose heels meet just behind the centre of her stance.
+  dianziyang:[[-6,-3],[-3,-5],[2,-5],[4,-3],[0,-1],[-4,0]],
+  rabe:[[-6,-3],[-2,-6],[0,-7],[2,-6],[6,-3],[6,2],[-6,2]],
+};
 for (const {key, scene, spot, footWidth} of anniversaryVisitors) {
   scenes[scene].spots.push(spot);
   const label = "周年来宾 · " + spot.title;
-  // The sheep's hooves face across the sloping mine lane. Its fleece hangs
-  // over the path, but the player can walk along that edge.
-  scenes[scene].walls.push(key === "dianziyang"
-    ? polygon(label, [[-6,-3],[-3,-5],[2,-5],[4,-3],[0,-1],[-4,0]].map(([x,y]) => [spot.x+x, spot.y+y]))
+  const shoes = visitorShoeOutlines[key];
+  scenes[scene].walls.push(shoes
+    ? polygon(label, shoes.map(([x,y]) => [spot.x+x, spot.y+y]))
     : {label, x: spot.x - footWidth / 2, y: spot.y - 3, w: footWidth, h: 5});
 }
 for (const scene of ["challenge", "ruins"] as const) {
@@ -513,13 +459,7 @@ for (const guest of gardenGuests) {
     h: 9,
   });
 }
-const appleTree = { x: 705, y: 392, scale: 1 };
 const appleBasket = { x: 315, y: 255 };
-const treeRoots = [[-4,13],[4,13],[5,18],[10,24],[7,26],[1,24],[-4,25],[-10,23],[-5,19]];
-for (const tree of [...challengeTrees, appleTree]) {
-  scenes.challenge.walls.push(polygon("花园树根", treeRoots.map(([dx,dy]) =>
-    [tree.x + dx * tree.scale, tree.y + dy * tree.scale])));
-}
 scenes.garden.walls.push(polygon("苹果果篮", [
   [303,250],[327,250],[333,255],[326,259],[305,259],[297,255],
 ]));
@@ -529,104 +469,89 @@ for (const id of ["garden", "challenge"] as const) {
     { label: "小溪上游", points: creeks[id].upper },
     { label: "小溪下游", points: creeks[id].lower },
   );
-  const { x, y, w, h } = creeks[id].bridge;
-  for (const railY of [y, y+h-3]) {
-    outdoor.walls.push({label: "木桥护栏", x: x+3, y: railY, w: w-6, h: 3});
-  }
-  const flowers = id === "garden" ? { x: 548, y: 410 } : { x: 170, y: 267 };
-  const drop = id === "garden" ? { x: 590, y: 365 } : { x: 295, y: 225 };
-  if (id === "challenge") {
-    outdoor.walls.push(...courageFlowerRoots);
-    const bench = { x: 560, y: 430 };
-    outdoor.walls.push(polygon("休息长椅", [
-      [-27,0],[26,0],[30,6],[28,16],[22,18],[20,13],[-19,13],[-21,18],[-27,16],[-30,7],
-    ].map(([dx,dy]) => [bench.x+dx,bench.y+dy])));
-    outdoor.spots.push({
-      id: "rest",
-      title: "在勇气花园里歇一会",
-      ...bench,
-      approach: { x: 560, y: 457 },
-      radius: 50,
-      color: "#97c9ce",
-    });
-  }
-  outdoor.spots.push(
-    id === "garden" ? {
-      id: "apple",
-      title: "从果篮拿一颗苹果",
-      ...appleBasket,
-      approach: { x: appleBasket.x + 18, y: appleBasket.y + 18 },
-      radius: 38,
-      markerOffset: 20,
-      hitAreas: [{ x: appleBasket.x - 23, y: appleBasket.y - 24, w: 46, h: 29 }],
-      color: "#e99585",
-    } : {
-      id: "apple",
-      title: "摘一颗苹果",
-      x: appleTree.x,
-      y: appleTree.y,
-      approach: { x: appleTree.x + 30, y: appleTree.y + 31 },
-      radius: 65,
-      markerOffset: 61,
-      color: "#e99585",
-    },
-    {
-      id: "flowers",
-      title: "采一朵小花",
-      x: flowers.x,
-      y: flowers.y,
-      approach: { x: flowers.x, y: flowers.y + 14 },
-      radius: 50,
-      markerOffset: 31,
-      color: "#eaa7bc",
-    },
-    {
-      id: "wreath",
-      title: "捡起花环",
-      x: flowers.x - 20,
-      y: flowers.y + 32,
-      approach: { x: flowers.x - 20, y: flowers.y + 53 },
-      radius: 46,
-      color: "#cbb5df",
-    },
-    {
-      id: "drop",
-      title: "捡起闪亮掉落物",
-      x: drop.x,
-      y: drop.y,
-      approach: { x: drop.x, y: drop.y + 15 },
-      radius: 38,
-      color: "#e4c776",
-    },
-    {
-      id: "dew",
-      title: "清晨彩蛋 · 晨露花",
-      x: 510,
-      y: 180,
-      approach: { x: 510, y: 205 },
-      radius: 45,
-      markerOffset: 42,
-      color: "#b5e2e6",
-    },
-    {
-      id: "sunset",
-      title: "黄昏彩蛋 · 金色小纸船",
-      x: 755,
-      y: 383,
-      approach: { x: 735, y: 395 },
-      radius: 48,
-      color: "#edc375",
-    },
-    {
-      id: "firefly",
-      title: "星夜彩蛋 · 萤火心愿",
-      ...(id === "garden" ? { x: 375, y: 285, approach: { x: 385, y: 308 } }
-        : { x: 420, y: 305, approach: { x: 420, y: 323 } }),
-      radius: 48,
-      color: "#e8dd8f",
-    },
-  );
 }
+const gardenBridge = creeks.garden.bridge;
+for (const y of [gardenBridge.y, gardenBridge.y + gardenBridge.h - 3]) {
+  scenes.garden.walls.push({label:"木桥护栏", x:gardenBridge.x+3, y, w:gardenBridge.w-6, h:3});
+}
+// The stone bridge rises in the middle. Trace the footprint on the paving
+// between its end piers instead of blocking the whole span at one height.
+scenes.challenge.walls.push(
+  polygon("石桥北栏", [[839,511],[858,505],[881,500],[907,497],[929,497],[955,500],
+    [977,505],[993,511],[993,516],[976,511],[953,506],[928,503],[907,503],
+    [882,506],[860,511],[839,516]]),
+  polygon("石桥南栏", [[831,554],[844,554],[865,548],[891,544],[913,543],[940,545],
+    [965,549],[984,555],[999,555],[999,574],[985,574],[982,565],[963,560],
+    [939,556],[913,554],[892,555],[868,559],[865,570],[859,575],[848,578],[845,574],[831,574]]),
+);
+
+const flowers = { x: 548, y: 410 }, drop = { x: 590, y: 365 };
+scenes.garden.spots.push(
+  {
+    id: "apple",
+    title: "从果篮拿一颗苹果",
+    ...appleBasket,
+    approach: { x: appleBasket.x + 18, y: appleBasket.y + 18 },
+    radius: 38,
+    markerOffset: 20,
+    hitAreas: [{ x: appleBasket.x - 23, y: appleBasket.y - 24, w: 46, h: 29 }],
+    color: "#e99585",
+  },
+  {
+    id: "flowers",
+    title: "采一朵小花",
+    x: flowers.x,
+    y: flowers.y,
+    approach: { x: flowers.x, y: flowers.y + 14 },
+    radius: 50,
+    markerOffset: 31,
+    color: "#eaa7bc",
+  },
+  {
+    id: "wreath",
+    title: "捡起花环",
+    x: flowers.x - 20,
+    y: flowers.y + 32,
+    approach: { x: flowers.x - 20, y: flowers.y + 53 },
+    radius: 46,
+    color: "#cbb5df",
+  },
+  {
+    id: "drop",
+    title: "捡起闪亮掉落物",
+    x: drop.x,
+    y: drop.y,
+    approach: { x: drop.x, y: drop.y + 15 },
+    radius: 38,
+    color: "#e4c776",
+  },
+  {
+    id: "dew",
+    title: "清晨彩蛋 · 晨露花",
+    x: 510,
+    y: 180,
+    approach: { x: 510, y: 205 },
+    radius: 45,
+    markerOffset: 42,
+    color: "#b5e2e6",
+  },
+  {
+    id: "sunset",
+    title: "黄昏彩蛋 · 金色小纸船",
+    x: 755,
+    y: 383,
+    approach: { x: 735, y: 395 },
+    radius: 48,
+    color: "#edc375",
+  },
+  {
+    id: "firefly",
+    title: "星夜彩蛋 · 萤火心愿",
+    x: 375, y: 285, approach: { x: 385, y: 308 },
+    radius: 48,
+    color: "#e8dd8f",
+  },
+);
 
 // Route checks also import the unlocked garden. Its ground is now the same lawn.
 export const bloomingGarden = scenes.garden;

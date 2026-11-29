@@ -631,9 +631,12 @@ q("#check-lanes").addEventListener("click",()=>void run(async()=>{
   await placeOnMap("garden", flower.approach);
   await capture("周年庭院 · 茶桌旁的七色小花",flower.x+6,flower.y-13,115);
   clickAt(flower.x,flower.y-8); await wait(()=>state().rainbowFlowers.includes(flower.id));
-  const [south,bridge,townSouth,stairs]=townGates;
+  const routeGate=(id:typeof townGates[number]["id"])=>townGates.find(g=>g.id===id)!;
+  const south=routeGate("town-gate"), townSouth=routeGate("town-return");
+  const bridge=routeGate("north-town-gate"), stairs=routeGate("town-north-return");
+  const lane=routeGate("garden-gate");
   world.switchScene("garden",south.approach);
-  await capture("花园南门 · 从石径走进小镇",south.x-29,south.y-29,191);
+  await capture("花园南门 · 穿过花拱门前往小镇",south.x-29,south.y-29,191);
   const reached=async(g: typeof townGates[number])=>{
     try { await wait(()=>world.scene===g.scene && !world.paused); } catch {
       throw new Error("未抵达 "+g.id+"；当前 "+world.scene+" "+world.player.x+","+world.player.y+"；"+q(".toast").textContent);
@@ -646,12 +649,18 @@ q("#check-lanes").addEventListener("click",()=>void run(async()=>{
   await walkUntil("ArrowDown",()=>reached(townSouth));
   await capture("小镇南街 · 池塘边的回程门",townSouth.x,townSouth.y-22,180);
   world.interact(); await reached(south);
+  world.switchScene("garden",lane.approach);
+  clickAt(lane.x,lane.y);
+  await wait(()=>world.scene==="challenge" && !world.paused);
+  const courageGate=world.config.spots.find(s=>s.id===lane.exit)!;
+  expect(Math.hypot(world.player.x-courageGate.approach.x,world.player.y-courageGate.approach.y)<1,"右侧小路没有到达勇气花园南门");
+  await walkUntil("ArrowDown",()=>reached(lane));
   world.switchScene("garden",bridge.approach);
   await capture("东北木桥 · 沿溪去北街",bridge.x-34,bridge.y+12,180);
   const sign=gateSignFoot(bridge);
   clickAt(sign.x,sign.y-20); await reached(stairs);
   await walkUntil("ArrowUp",()=>reached(bridge));
-  log("南门步行进入、互动返回；北桥路牌可点，从镇北石阶步行可原路返回");
+  log("南门往返小镇南街，右侧弯石径往返勇气花园，东北木桥往返小镇北街");
   for(const f of rainbowFlowers) if(!state().rainbowFlowers.includes(f.id)) {
     await placeOnMap(f.scene, f.approach); world.interact();
   }
@@ -866,7 +875,9 @@ q("#check-market").addEventListener("click",()=>void run(async()=>{
   const orange=rainbowFlowers[1];await placeOnMap(orange.scene,orange.approach);world.interact();
   expect(state().rainbowFlowers.includes("prism-calendula"),"橙色金盏菊没有正常采集");
   const wreath=scenes.garden.spots.find(s=>s.id==="wreath")!;
-  world.switchScene("garden",wreath.approach);world.interact();q(".activity-close").click();
+  world.switchScene("garden",wreath.approach);world.interact();
+  await wait(()=>q(".activity-status").textContent?.includes("捡到一顶花环")===true);
+  q(".activity-close").click();
   if(!state().muted) q(".sound-toggle").click();
   const prefs=state(), bag=localStorage.getItem("fufu-souvenirs-v1");
   expect(bag?.includes("wreath") && !!landing(),"清档验收缺少真实收藏或位置存档");

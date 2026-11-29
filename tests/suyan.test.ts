@@ -26,7 +26,7 @@ test("Suyan's hit target follows her sprite and her action says who will speak",
   assert.equal(cue.action, "与苏颜交谈");
   assert.equal(cue.verb, "交谈");
   // Clicks on the large hat and the body resolve to this guest, not the TV.
-  assert.equal(clickedInteraction({x:650,y:143}, scenes.garden.spots)?.id, suyanSpot.id);
-  assert.equal(clickedInteraction({x:650,y:175}, scenes.garden.spots)?.id, suyanSpot.id);
+  assert.equal(clickedInteraction({x:suyanSpot.x,y:suyanSpot.y-38}, scenes.garden.spots)?.id, suyanSpot.id);
+  assert.equal(clickedInteraction({x:suyanSpot.x,y:suyanSpot.y-6}, scenes.garden.spots)?.id, suyanSpot.id);
   assert.equal(nearbyInteraction(suyanSpot.approach, scenes.garden.spots)?.id, suyanSpot.id);
 });

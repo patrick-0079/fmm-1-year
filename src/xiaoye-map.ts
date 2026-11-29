@@ -2,6 +2,8 @@ import { rainbowFlowers, meadowGate } from "./rainbow-flowers.ts";
 import { campfire, campTapeSpot, meadowExit } from "./meadow-ground.ts";
 import { xiaoyeSpot } from "./xiaoye-data.ts";
 import { scenes } from "./maps.ts";
+import { creeks } from "./creek-layout.ts";
+import { courageLandmarks } from "./courage-layout.ts";
 
 const sheets = {garden:"周年花园", challenge:"勇气花园", town:"周年小镇"} as const;
 type FlowerScene = keyof typeof sheets;
@@ -89,7 +91,7 @@ function ground(c:Ink,id:FlowerScene) {
   const at = (p:Point) => ({x:p.x*width/place.width,y:p.y*height/place.height});
   const land = {
     garden:"M8 35 Q8 21 27 18 Q38 8 60 12 Q81 5 93 9 Q120 1 136 12 Q168 12 184 6 Q198 5 208 20 Q214 33 210 51 L214 69 Q219 84 204 101 Q194 111 177 112 Q162 125 140 119 Q117 131 94 121 Q74 128 59 121 Q34 127 22 111 Q6 108 8 89 Q-1 78 6 59 Q1 50 8 35Z",
-    challenge:"M10 62 Q14 51 9 40 Q7 27 28 23 Q48 18 58 10 Q74 1 94 14 Q109 28 125 17 Q139 10 154 13 Q175 -1 195 14 Q210 25 201 39 Q197 48 207 59 Q220 69 204 84 Q199 89 199 100 Q189 117 169 114 Q146 106 129 120 Q113 130 94 118 Q82 111 68 120 Q46 128 34 111 Q15 110 16 97 Q0 81 10 62Z",
+    challenge:"M5 37 Q5 13 23 12 Q43 5 63 9 Q84 2 102 7 Q136 0 161 8 Q187 1 207 12 Q218 25 214 49 L216 99 Q219 122 196 124 Q159 130 129 124 L111 129 L99 128 Q58 132 26 123 Q4 117 4 98 Z",
     town:"M3 47 Q16 35 11 22 Q14 11 34 12 Q47 12 64 9 Q91 4 109 8 Q132 3 149 11 Q172 9 193 11 Q213 12 210 28 Q206 47 214 58 Q222 72 209 82 Q199 94 207 102 Q196 116 177 115 Q156 120 140 117 Q115 120 102 127 Q80 133 60 123 Q42 120 25 124 Q13 119 14 104 Q13 86 4 75 Q-3 61 3 47Z",
   }[id];
   const wash = {garden:"#cedc9b",challenge:"#c1d7a6",town:"#d4d79f"}[id];
@@ -119,12 +121,22 @@ function ground(c:Ink,id:FlowerScene) {
     for(const dx of [-2.7,0,2.7])ellipse(c,leaf.x+dx,leaf.y-5.4-Math.cos(dx)*.8,1.2,1.7,"#a57868");
     ring(c,at(meadowGate)); tree(c,26,48,.83);tree(c,143,35,.78);tree(c,45,112,.72);
   } else if(id==="challenge"){
-    water(c,"M56 5 Q37 24 54 40 T67 62 Q76 74 57 88 Q43 102 53 123 L66 126 Q54 107 72 93 Q90 76 79 59 Q73 48 64 39 Q49 23 69 7Z");
-    lane(c,"M110 120 Q105 104 87 98 Q68 89 68 75 Q68 63 86 57 Q111 50 109 29 M78 73 Q106 87 132 81 T170 79",6);
-    path(c,"M59 71 Q69 66 80 68 L82 74 Q70 73 61 78Z","#cbbd9b","#907e61",1);
-    path(c,"M63 70 l2 6 M68 69 l2 6 M73 68 l2 6 M78 68 l2 6","","#96856b",.8);
-    tree(c,172,87,1.22,true);tree(c,40,53,.86);tree(c,142,39,1);tree(c,28,89,.78);tree(c,184,51,.75);
-    path(c,"M103 121 v-8 q7 -8 15 0 v8 M104 115 q7 -7 13 0","","#897959",1.6);
+    for (const bank of [creeks.challenge.upper, creeks.challenge.lower]) {
+      const outline = bank.map(p => { const {x,y} = at(p); return x.toFixed(1) + " " + y.toFixed(1); });
+      water(c,"M" + outline.join(" L") + "Z");
+    }
+    lane(c,"M104 125 Q104 104 91 94 Q70 99 42 87 Q11 77 10 58 Q7 28 43 17 Q82 0 122 13 Q147 18 125 35 Q115 48 121 67 Q122 84 91 94 M124 34 Q158 33 174 26 T201 24 M121 73 Q147 79 174 72 T205 67",5);
+    const bridge = at(courageLandmarks.bridge), apple = at(courageLandmarks.apple), oldTree = at(courageLandmarks.tree);
+    c.save();c.translate(bridge.x,bridge.y);
+    path(c,"M-13 -3 Q0 -6 13 -3 V4 Q0 1 -13 4Z","#ddd0ac","#927d65",1);
+    path(c,"M-8 -3 v6 M0 -4 v6 M8 -3 v6","","#ab9572",.7);c.restore();
+    tree(c,apple.x,apple.y,1.05,true);
+    c.save();c.translate(oldTree.x,oldTree.y);
+    path(c,"M-7 1 Q-1 -8 -5 -16 L-15 -22 L-6 -20 L0 -14 L3 -24 L5 -15 L17 -21 L19 -19 Q6 -12 5 -6 L9 1 L3 -1 L1 1 L-1 -1Z","#987b55","#736446",1);
+    path(c,"M-25 -17 Q-33 -22 -25 -26 Q-26 -34 -13 -32 Q-9 -40 0 -35 Q10 -41 15 -33 Q28 -33 25 -25 Q39 -27 38 -20 Q34 -16 23 -19 Q12 -15 7 -20 Q-1 -16 -8 -21 Q-18 -15 -25 -17Z","#a1b86f","#758c57",1);
+    path(c,"M-19 -28 q5 -4 9 -2 M1 -32 q4 -3 8 0 M20 -24 l7 -1","","#d4cf86",1.3);c.restore();
+    const gate = at(courageLandmarks.gate);
+    path(c,`M${gate.x-7} ${gate.y+1} v-6 m14 6 v-6`,"","#897959",1.6);
   } else {
     lane(c,"M13 91 Q40 86 63 76 Q91 73 105 62 Q121 50 159 56 L206 62 M106 120 Q113 97 104 76 Q100 58 99 31 M35 40 Q54 55 75 64 Q90 73 104 76",6);
     water(c,"M82 110 Q84 104 97 104 Q108 103 115 110 Q120 117 108 119 Q90 123 83 117Z");
@@ -217,11 +229,14 @@ export function paintXiaoyeMap(root: ParentNode) {
   c.scale(2,2);c.lineJoin="round";c.lineCap="round";
   for(const id of Object.keys(sheets) as FlowerScene[])onTile(c,tiles[id],()=>ground(c,id));
   onTile(c,tiles.meadow,()=>campsite(c));
+  const [cx,cy,scale] = tiles.challenge;
+  const flowerPoint = (point: Point) => [cx+point.x*width/scenes.challenge.width*scale, cy+point.y*height/scenes.challenge.height*scale].join(" ");
+  const lily = flowerPoint(courageLandmarks.lily), peony = flowerPoint(courageLandmarks.peony);
   // Each bend is a pencil mark between numbered flowers, back to the ring, then to the tape.
   if(compact){
-    dotted(c,"M54 50 Q55 76 80 75 T119 83 Q147 111 164 89 Q173 67 190 70 T229 76 Q235 91 251 90 T274 87 Q296 115 254 139 Q227 155 178 147 T104 173 Q72 180 54 217 Q79 208 104 208 Q94 224 72 246 Q44 263 20 236 Q1 215 24 183 Q51 156 51 130 T64 80 Q57 102 92 127 Q118 146 148 143 T176 183 Q177 207 209 221 T273 234");
+    dotted(c,`M54 50 Q55 76 80 75 T119 83 Q147 111 164 89 Q173 67 190 70 T229 76 Q250 76 ${lily} Q283 85 ${peony} Q296 115 254 139 Q227 155 178 147 T104 173 Q72 180 54 217 Q79 208 104 208 Q94 224 72 246 Q44 263 20 236 Q1 215 24 183 Q51 156 51 130 T64 80 Q57 102 92 127 Q118 146 148 143 T176 183 Q177 207 209 221 T273 234`);
   }else{
-    dotted(c,"M91 79 Q101 82 99 99 Q93 115 116 119 T151 123 Q173 134 188 127 Q212 103 237 106 Q261 105 282 79 Q299 53 330 68 Q352 82 364 68 Q376 71 387 78 T421 81 Q446 77 474 99 Q493 111 515 98 Q541 77 566 94 Q582 105 602 120 Q623 128 641 113 T676 107 Q686 132 663 142 Q646 150 628 162 Q609 194 567 186 Q542 182 531 167 Q507 142 481 156 Q451 174 421 159 Q387 143 356 155 Q320 174 280 148 Q244 125 209 150 Q180 164 146 149 Q129 141 108 125 Q85 146 112 167 Q141 191 174 182 Q209 165 235 188 T283 213 Q307 200 333 215 T373 224");
+    dotted(c,`M91 79 Q101 82 99 99 Q93 115 116 119 T151 123 Q173 134 188 127 Q212 103 237 106 Q261 105 282 79 Q299 53 330 68 Q365 61 389 78 Q407 85 ${lily} Q431 80 ${peony} Q452 72 474 99 Q493 111 515 98 Q541 77 566 94 Q582 105 602 120 Q623 128 641 113 T676 107 Q686 132 663 142 Q646 150 628 162 Q609 194 567 186 Q542 182 531 167 Q507 142 481 156 Q451 174 421 159 Q387 143 356 155 Q320 174 280 148 Q244 125 209 150 Q180 164 146 149 Q129 141 108 125 Q85 146 112 167 Q141 191 174 182 Q209 165 235 188 T283 213 Q307 200 333 215 T373 224`);
   }
   for(const [i,f] of rainbowFlowers.entries()) {
     const [x,y,s]=tiles[f.scene], place=scenes[f.scene];

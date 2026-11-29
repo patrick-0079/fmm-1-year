@@ -33,10 +33,20 @@ test("the south street lamp marks the garden exit and the paving beside it stays
     assert.equal(crossedTownGate("town", {x,y:985}, {x,y:987})?.id, "town-return");
 });
 
-test("the garden's south exit follows the white stone gateposts and west fence sign", () => {
+test("the rose arch opens onto the town's south street and the lane through the white posts leads to the courage garden", () => {
   const garden = scenes.garden;
-  const gate = garden.spots.find(s => s.id === "town-gate");
-  assert.ok(gate);
+  const arch = garden.spots.find(s => s.id === "town-gate")!;
+  assert.equal(arch.portal, "town");
+  assert.equal(arch.portalExit, "town-return");
+  assert.equal(nearbyInteraction({x:450,y:550}, garden.spots), arch);
+  for (const p of [{x:450,y:550}, {x:444,y:489}, {x:398,y:551}])
+    assert.equal(clickedInteraction(p, garden.spots), arch);
+  assert.equal(crossedTownGate("garden",{x:450,y:548},{x:450,y:552})?.id,arch.id);
+  assert.deepEqual(findPath(garden.spawn,arch.approach,garden)?.at(-1),arch.approach);
+  const gate = garden.spots.find(s => s.id === "garden-gate")!;
+  assert.equal(gate.portal,"challenge");
+  assert.equal(gate.portalExit,"return-gate");
+  assert.deepEqual(findPath(garden.spawn,gate.approach,garden)?.at(-1),gate.approach);
   assert.equal(nearbyInteraction({x:576,y:519}, garden.spots), gate);
   assert.equal(clickedInteraction({x:536,y:553}, garden.spots), gate);
   for (const x of [568,581]) {
@@ -60,13 +70,18 @@ test("the painted lanes lead through their real openings and crossings only fire
     assert.ok(canTravelBetween({x,y},{x:ex,y:ey},garden), `painted lane blocked: ${x},${y} → ${ex},${ey}`);
   }
   for (const g of townGates) {
-    const dx=g.kind==="bridge" ? 2 : 0, dy=g.kind==="wicket" ? 2 : g.kind==="stairs" ? -2 : 0;
+    const dx=g.kind==="bridge" ? 2 : 0, dy=g.kind==="bridge" ? 0 : g.kind==="stairs" ? -2 : 2;
     const before={x:g.x-dx,y:g.y-dy}, after={x:g.x+dx,y:g.y+dy};
     assert.equal(crossedTownGate(g.scene,before,after)?.id,g.id);
     assert.equal(crossedTownGate(g.scene,after,before),undefined);
     assert.equal(crossedTownGate(g.scene,g.approach,g.approach),undefined);
     assert.equal(crossedTownGate(g.scene,{x:before.x+35,y:before.y+35},{x:after.x+35,y:after.y+35}),undefined);
   }
+  const back=scenes.challenge.spots.find(s=>s.id==="return-gate")!;
+  const inside={x:back.x,y:back.y-3}, beyond={x:back.x,y:back.y+3};
+  assert.equal(crossedTownGate("challenge",inside,beyond)?.id,back.id);
+  assert.equal(crossedTownGate("challenge",beyond,inside),undefined);
+  assert.equal(back.portalExit,"garden-gate");
 });
 
 test("all raised playground bases stand on open ground and have solid feet", () => {

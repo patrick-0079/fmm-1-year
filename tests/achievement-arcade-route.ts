@@ -129,5 +129,5 @@ export async function verifyArcadeStamps(world: World, log: (line: string) => vo
     button(".arcade-close").click();
   }
   assert(save().achievements.earned.includes("all-games"), "七枚通关章没有点亮游园券");
-  log("七款全部通关后，「游园券上盖满啦」已盖章");
+  log("七款全部通关后，「游园满贯」已盖章");
 }

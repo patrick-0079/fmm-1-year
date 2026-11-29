@@ -1,9 +1,10 @@
 import flowerAtlas from "./assets/rainbow-flowers-v15.webp";
 import { sceneImage } from "./texture-cache";
 import { drawPrismCircle } from "./prism-circle";
-import { rainbowFlowers, rainbowIds, pickRainbow, meadowOpen, meadowGate, rainbowReminderStrength } from "./rainbow-flowers";
-import type { World, DepthLayer } from "./world";
+import { rainbowFlowers, rainbowFlowerBounds, rainbowIds, meadowOpen, meadowGate, rainbowReminderStrength } from "./rainbow-flowers";
+import type { World } from "./world";
 import { sfx } from "./sound";
+import { courageRainbowBloom } from "./courage-scenery";
 
 export class FlowerTrail {
   private art = sceneImage(flowerAtlas);
@@ -17,17 +18,18 @@ export class FlowerTrail {
     this.firstExplorationTime = undefined;
     this.setPreviewOpen(false);
   }
-  constructor(private world: World, private found: () => string[], private save: () => void, private toast: (text: string) => void) {
+  constructor(private world: World, private found: () => string[],
+    private pick: (id: string) => typeof rainbowFlowers[number] | undefined, private toast: (text: string) => void) {
     world.canEnter = scene => scene !== "meadow" || this.preview || meadowOpen(found());
-    const available = world.available, layers = world.getDepthLayers, tick = world.onTick;
+    const available = world.available, tick = world.onTick;
     world.available = spot => {
       if (spot.id === meadowGate.id) return this.preview || meadowOpen(found());
       return available(spot) && !(rainbowIds.includes(spot.id) && found().includes(spot.id));
     };
-    world.getDepthLayers = () => [...layers(), ...this.layers()];
     const ground = world.onEnvironment;
     world.onEnvironment = (c, t) => {
       ground(c, t);
+      this.drawGroundFlowers(c);
       if (world.scene === "garden" && world.canEnter("meadow")) {
         const near = Math.max(0, 1 - Math.hypot(world.player.x-meadowGate.x, world.player.y-meadowGate.y) / 60);
         drawPrismCircle(c, meadowGate.x, meadowGate.y, this.reduce.matches ? 0 : t, near);
@@ -61,9 +63,10 @@ export class FlowerTrail {
   }
   interact(id: string) {
     if (rainbowIds.includes(id)) {
-      const found = this.found(), flower = pickRainbow(found,this.world.scene,id);
+      const flower = this.pick(id);
       if (flower) {
-        this.save(); this.refresh(); sfx(found.length === 7 ? "complete" : "match");
+        const found = this.found();
+        this.refresh(); sfx(found.length === 7 ? "complete" : "match");
         this.toast(found.length === 7 ? "七色花谱集齐了！小叶子左下方的草坪上亮起了七色传送阵，走进阵心就能到花海。" : `拾得${flower.name} · 七色花谱 ${found.length} / 7`);
       }
       return true;
@@ -74,40 +77,42 @@ export class FlowerTrail {
     if (!this.art.complete || !this.art.naturalWidth) return;
     c.drawImage(this.art,(index%4)*192,Math.floor(index/4)*192,192,192,x-size/2,y-size,size,size);
   }
-  private layers(): DepthLayer[] {
-    const found=this.found(), layers: DepthLayer[]=[];
+  private drawGroundFlowers(c: CanvasRenderingContext2D) {
+    const found = this.found();
     const reminder = this.world.cuesVisible && this.firstExplorationTime !== undefined
       ? rainbowReminderStrength(this.time - this.firstExplorationTime, this.reduce.matches)
       : 0;
     rainbowFlowers.forEach((flower,i) => {
       if (flower.scene !== this.world.scene || found.includes(flower.id)) return;
-      layers.push({y:flower.y, draw:c=>{
-        const size = [15,14,16,14,15,16,14][i];
-        c.save();
-        c.fillStyle = "#364d422e";
-        c.beginPath(); c.ellipse(flower.x,flower.y,4.5,1.6,0,0,Math.PI*2); c.fill();
-        if (reminder > 0) {
-          const centerY = flower.y - size * .55, reach = 17;
-          const glow = c.createRadialGradient(flower.x, centerY, 1, flower.x, centerY, reach);
-          glow.addColorStop(0, "#fff4b4ed");
-          glow.addColorStop(.45, "#ffe18b8c");
-          glow.addColorStop(1, "#ffe18b00");
-          c.globalAlpha = reminder;
-          c.fillStyle = glow;
-          c.fillRect(flower.x - reach, centerY - reach, reach * 2, reach * 2);
-        }
-        c.globalAlpha = .91 + .09 * reminder;
-        this.stamp(c,i,flower.x,flower.y+1,size);
-        const near = Math.hypot(this.world.player.x-flower.x,this.world.player.y-flower.y) < 44;
-        const flicker = this.reduce.matches ? 0 : Math.max(0, Math.sin(this.time*1.6+i*2.4)) ** 5;
-        c.globalAlpha = Math.max((near ? .52 : .18) + flicker*.39, reminder);
-        c.fillStyle="#fff5d3";
-        const sparkle = reminder > 0 ? 2 : 1;
-        c.fillRect(flower.x + 5 - sparkle, flower.y - size + 2, sparkle * 2 + 1, 1);
-        c.fillRect(flower.x + 5, flower.y - size + 2 - sparkle, 1, sparkle * 2 + 1);
-        c.restore();
-      }});
+      const painted = flower.scene === "challenge" ? courageRainbowBloom(flower.id, this.world.courageCanopy) : undefined;
+      const bounds = painted?.bounds ?? rainbowFlowerBounds(flower);
+      c.save();
+      c.fillStyle = "#364d422e";
+      c.beginPath();
+      c.ellipse(flower.x, flower.y, bounds.w * .27, bounds.h * .09, 0, 0, Math.PI * 2);
+      c.fill();
+      if (reminder > 0) {
+        const centerY = bounds.y + bounds.h * .43, reach = bounds.h * 1.05;
+        const glow = c.createRadialGradient(flower.x, centerY, 1, flower.x, centerY, reach);
+        glow.addColorStop(0, "#fff4b4ed");
+        glow.addColorStop(.45, "#ffe18b8c");
+        glow.addColorStop(1, "#ffe18b00");
+        c.globalAlpha = reminder;
+        c.fillStyle = glow;
+        c.fillRect(flower.x - reach, centerY - reach, reach * 2, reach * 2);
+      }
+      c.globalAlpha = .91 + .09 * reminder;
+      if (painted) painted.draw(c);
+      else this.stamp(c, i, flower.x, bounds.y + bounds.h, bounds.h);
+      const near = Math.hypot(this.world.player.x-flower.x, this.world.player.y-flower.y) < 44;
+      const flicker = this.reduce.matches ? 0 : Math.max(0, Math.sin(this.time*1.6+i*2.4)) ** 5;
+      c.globalAlpha = Math.max((near ? .52 : .18) + flicker*.39, reminder);
+      c.fillStyle = "#fff5d3";
+      const sparkle = reminder > 0 ? 2 : 1;
+      const tipX = Math.round(bounds.x + bounds.w * .72), tipY = Math.round(bounds.y + bounds.h * .22);
+      c.fillRect(tipX - sparkle, tipY, sparkle * 2 + 1, 1);
+      c.fillRect(tipX, tipY - sparkle, 1, sparkle * 2 + 1);
+      c.restore();
     });
-    return layers;
   }
 }

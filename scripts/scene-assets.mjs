@@ -1,16 +1,18 @@
 import rooms from "../src/town-interiors.generated.json" with { type: "json" };
 const interiors = Object.keys(rooms).map(name => "town-" + name);
 const groups = [
-  [["page"], "journal-letter journal-album journal-cinema meadow-postcard"],
+  [["page"], "journal-letter journal-album journal-cinema meadow-postcard courage-map-postcard"],
   [["room"], "room-interactive window-skies-v12 white-bass-v18 fufu-room-fox fox-tail-rest gift-v37 xiaoye-note"],
   [["room", "garden", "challenge", "meadow", "town", "town-baker", "town-florist"], "small-map-props"],
   [["town-hall"], "shelf-keepsakes"],
   [["room", "garden"], "anniversary-cake"],
   [["garden", "town"], "party-props-v11 festival-balloons-map"],
   [["garden"], "anniversary-garden-tree-free apple-basket garden-balloon-guest garden-guest-routines qingtang-picnic xiaoye-plush xiaoye-embrace-v55 suyan"],
-  [["garden", "challenge"], "garden-creek-props orchard-v16 morning-dew-flower"],
+  [["garden", "challenge"], "orchard-v16 morning-dew-flower"],
+  [["garden"], "garden-creek-props"],
   [["garden", "challenge", "town"], "anniversary-visitors"],
-  [["challenge"], "courage-garden courage-path-props-v35 courage-tall-flowers gardener-tending gardener-hat garden-bench apple-tree courage-tree-oak courage-tree-birch courage-tree-crabapple"],
+  [["challenge"], "courage-garden courage-canopy courage-hollyhock courage-workshop-gardens courage-workshop-tools courage-workshop-fittings courage-path-props-v35 gardener-tending gardener-hat courage-tall-flowers garden-bench apple-tree courage-tree-oak courage-tree-birch courage-tree-crabapple"],
+  [["*"], "courage-paper-scenes courage-paper-garden"],
   [["challenge", "ruins"], "elder-residents"],
   [["town"], "anniversary-town-v13 anniversary-town-hd-v13 town-quarry town-guests town-playground-animation town-pond-water arcade-blocks-v14 arcade-hop-v14 arcade-flight-v14 arcade-link-v14 arcade-postcard-v14"],
   [["town", ...interiors], "town-work-poses"],

@@ -78,8 +78,8 @@ try {
     }
     await page.getByRole("button",{name:"⚙ 调试"}).click();
     await page.locator("summary").filter({hasText:"花海营火奇遇"}).click();
-    for (const [id,verb] of [["bird","听它唱歌"],["butterfly","让它停一会儿"],["jelly","等它靠近"],["marshmallow","尝一口"],
-      ["starFawn","向它点头"],["moonBoat","闭眼许愿"],["cloudWhale","请它吹个星泡"],["cloudWhale","请它吹个星泡"]]) {
+    for (const [id,verb] of [["bird","听他唱歌"],["butterfly","让他停一会儿"],["jelly","等他靠近"],["marshmallow","尝一口"],
+      ["starFawn","向他点头"],["moonBoat","闭眼许愿"],["cloudWhale","请他吹个星泡"],["cloudWhale","请他吹个星泡"]]) {
       await page.locator('[data-debug="camp:'+id+'"]').click();
       await page.waitForFunction(verb => {
         const b=document.querySelector(".camp-respond");
@@ -245,6 +245,30 @@ try {
   await actual.locator(".activity-close").click();
   await checkRestPoses("mikoOutfit","starClip");
   console.log("集齐七件后从暖栗手中领取巫女服并获得一枚绯袴留影徽章。还差一件、街头交谈、暂缓领取、试穿、刷新和再次对话均通过。");
+
+  const beforeQuota = await inventory();
+  const hair = beforeQuota.equipped.hair === "fishClip" ? "starClip" : "fishClip";
+  const shoes = beforeQuota.equipped.shoes === "pennyLoafers" ? "mintSneakers" : "pennyLoafers";
+  await actual.evaluate(key => {
+    const write = Storage.prototype.setItem;
+    window.releaseWardrobeQuota = () => { Storage.prototype.setItem = write; };
+    Storage.prototype.setItem = function(name, value) {
+      if (name.endsWith(key)) throw new DOMException("Test storage full", "QuotaExceededError");
+      return write.call(this, name, value);
+    };
+  }, INVENTORY_KEY);
+  await equip(hair);
+  await equip(shoes);
+  assert.deepEqual((await inventory()).equipped, beforeQuota.equipped);
+  await actual.evaluate(() => window.releaseWardrobeQuota());
+  await actual.waitForFunction(([key,hair,shoes]) => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    return saved.equipped.hair === hair && saved.equipped.shoes === shoes;
+  }, [INVENTORY_KEY,hair,shoes], {timeout:15000});
+  await actual.reload(); await start();
+  assert.equal((await snapshot()).equipment.hair, hair);
+  assert.equal((await snapshot()).equipment.shoes, shoes);
+  console.log("背包写满后保留两个穿戴操作，空间恢复后自动落盘，刷新后两个部位均正确。");
 } finally {
   await browser?.close();
   await server.close();

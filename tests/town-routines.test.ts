@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scenes } from "../src/maps.ts";
-import { canTravelBetween, canStand, findPath } from "../src/core.ts";
+import { canTravelBetween, canStand, findPath, polygonContains, type Point } from "../src/core.ts";
+import { festivalProps, townCanopies } from "../src/town-scenery.ts";
+import { townForeground } from "../src/town-foreground.ts";
+import { townInteriors } from "../src/town-interiors.ts";
 import { clickedInteraction } from "../src/interaction.ts";
 import { TOWN_NPCS } from "../src/town-data.ts";
 import { TownResidentMap } from "../src/town-resident-map.ts";
@@ -69,6 +72,44 @@ test("talks retain a person across a shift, pointer routes reserve the real feet
   assert.equal(a.status,"leaving");
   assert.equal(map.scene.spots.includes(map.anchor("walker")),false);
   assert.equal(map.scene.walls.some(w=>w.label==="镇民 · 蓝莓"),false);
+});
+
+test("a visitor walking around the memorial bend keeps a reachable approach beside their moving feet",()=>{
+  const streetMap = new TownResidentMap(street), cast = new TownRoutines("night");
+  const visitor = cast.people.get("photo-visitor")!;
+  for (const [x,y] of [[1197.1,61.9],[1201.6,65.9],[1204,74]]) {
+    Object.assign(visitor,{x,y,walking:true});
+    streetMap.update(undefined,undefined,undefined,cast.people);
+    const {approach,radius} = streetMap.anchor(visitor.id), scene = streetMap.scene;
+    assert.ok(Math.hypot(approach.x-x,approach.y-y) < radius!);
+    assert.ok(canStand(approach,scene.walls,scene.bounds,scene.floor,scene.surfaces));
+    assert.deepEqual(findPath(street.spawn,approach,scene)?.at(-1),approach);
+  }
+});
+
+test("the florist's commute and the ruins guide's public walk keep their faces clear of the arch, trees and balloons",()=>{
+  const flowerArch = townForeground.find(part=>part.id==="flower-arch")!;
+  const florist = TOWN_NPCS.find(n=>n.id==="florist")!, guide = TOWN_NPCS.find(n=>n.id==="snake-keeper")!;
+  const door = townInteriors["town-florist"].exterior, lastFlowerStop = townLives.florist.stops.at(-1)!;
+  const balloon = festivalProps.find(prop=>prop.kind==="balloons")!;
+  const routes = [
+    [door,...findPath(door,florist,fixed)!,...townLives.florist.stops],
+    [lastFlowerStop,...findPath(lastFlowerStop,door,fixed)!],
+    [guide,...townLives[guide.id].stops], [guide,...townLives[guide.id].doorway!],
+  ];
+  for (const route of routes) {
+    let from: Point = route[0];
+    for (const to of route) {
+      const steps = Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/3));
+      for (let i=0;i<=steps;i++) {
+        const x=from.x+(to.x-from.x)*i/steps, y=from.y+(to.y-from.y)*i/steps;
+        const face={x,y:y-27};
+        assert.ok(![flowerArch,...townCanopies].some(part=>part.y>y && polygonContains(face,part.points)),`face behind planting at ${x},${y}`);
+        assert.ok(y>balloon.y+3 || Math.abs(x-balloon.x)>15 || Math.abs(face.y-(balloon.y-48))>10,`face behind plaza balloons at ${x},${y}`);
+      }
+      from=to;
+    }
+  }
 });
 test("crowded camera allows at most two walking residents, spectators keep their original position on reduced motion",()=>{
   const r=new TownRoutines();const odometers=new Set<string>();

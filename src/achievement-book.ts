@@ -20,7 +20,6 @@ const achievementBookPages = `<header class="achievement-cover"></header>
   </div>`;
 
 const concealed = (entry: AchievementEntry) => !!entry.hint && !entry.earned;
-const visibleName = (entry: AchievementEntry) => (concealed(entry) ? "未揭晓的徽章" : entry.name);
 
 export function achievementStampMarkup(entry: AchievementEntry) {
   const unknown = concealed(entry);
@@ -50,18 +49,16 @@ function bookCover(collected: number, total: number, last?: AchievementEntry) {
 }
 
 function stampButton(entry: AchievementEntry, active: boolean) {
-  const hidden = concealed(entry);
-  const label = visibleName(entry);
-  const state = hidden ? "线索" : entry.earned ? "已盖章" : entry.difficulty;
+  const state = entry.earned ? "已盖章" : entry.difficulty;
   return `<button type="button" class="achievement-pick stamp-cell" data-book-pick="${entry.id}"
-    data-focus="pick-${entry.id}" aria-expanded="${active}" aria-controls="achievement-detail" aria-label="${escapeHtml(hidden ? label + "，" + entry.hint : label + "，" + state)}">
-    ${achievementStampMarkup(entry)}<span class="achievement-pick-copy"><strong${hidden ? ' class="achievement-clue"' : ""}>${escapeHtml(hidden ? entry.hint! : label)}</strong></span></button>`;
+    data-focus="pick-${entry.id}" aria-expanded="${active}" aria-controls="achievement-detail" aria-label="${escapeHtml(entry.name + "，" + state)}">
+    ${achievementStampMarkup(entry)}<span class="achievement-pick-copy"><strong>${escapeHtml(entry.name)}</strong></span></button>`;
 }
 
 function details(entry: AchievementEntry) {
   const hidden = concealed(entry);
-  return `<section class="achievement-detail" id="achievement-detail" aria-label="徽章详情" tabindex="-1" data-focus="detail">
-    <div class="achievement-detail-heading">${achievementStampMarkup(entry)}<div><small>${hidden ? "发现线索" : escapeHtml(entry.difficulty) + (entry.earned ? " · 已盖章" : "")}</small><h4>${escapeHtml(visibleName(entry))}</h4></div></div>
+  return `<section class="achievement-detail" id="achievement-detail" aria-labelledby="achievement-detail-title" tabindex="-1" data-focus="detail">
+    <div class="achievement-detail-heading">${achievementStampMarkup(entry)}<div><small>${hidden ? "发现线索" : escapeHtml(entry.difficulty) + (entry.earned ? " · 已盖章" : "")}</small><h4 id="achievement-detail-title">${escapeHtml(entry.name)}</h4></div></div>
     <p>${escapeHtml(hidden ? entry.hint! : entry.description)}</p>
     ${
       hidden

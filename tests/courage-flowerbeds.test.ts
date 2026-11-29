@@ -1,42 +1,55 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
-import sharp from "sharp";
-import { courageFlowerbeds, courageFlowerRoots } from "../src/courage-flowerbeds.ts";
-import { canStand, findPath, obstacleContainsFoot, polygonContains } from "../src/core.ts";
-import { creeks } from "../src/creek-layout.ts";
+import { canStand, canTravelBetween, findPath, touchingHazard } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
-import { rainbowFlowers } from "../src/rainbow-flowers.ts";
+import { courageLandmarks } from "../src/courage-layout.ts";
+import { nearbyInteraction, clickedInteraction } from "../src/interaction.ts";
 
 const map = scenes.challenge;
-
-test("flowerbeds grow on grass with clear approaches and no canopy covering a trap", async () => {
-  const url = new URL("../src/assets/courage-garden.webp", import.meta.url);
-  const {data,info} = await sharp(fileURLToPath(url)).resize(map.width,map.height).removeAlpha()
-    .raw().toBuffer({resolveWithObject:true});
-  const creek = creeks.challenge;
-  for (const [i, bed] of courageFlowerbeds.entries()) {
-    assert.ok(map.walls.includes(courageFlowerRoots[i]));
-    assert.ok(obstacleContainsFoot(bed, courageFlowerRoots[i]));
-    for (const dy of [-12, 11]) {
-      const foot = {x:bed.x,y:bed.y+dy};
-      assert.ok(canStand(foot,map.walls,map.bounds,map.floor));
-    }
-    for (let dy = -4; dy <= 2; dy += 2) for (let dx = -7; dx <= 7; dx += 2) {
-      const foot = { x:bed.x+dx, y:bed.y+dy };
-      const k = (foot.y*info.width + foot.x)*info.channels;
-      assert.ok(data[k+1] >= .96*data[k] && data[k+1] > 1.2*data[k+2], `grass under ${bed.x},${bed.y}`);
-      assert.ok(!polygonContains(foot,creek.upper) && !polygonContains(foot,creek.lower));
-    }
-    for (const hazard of map.hazards) {
-      const dx = Math.max(Math.abs(hazard.x-bed.x)-bed.height*.5, 0);
-      const dy = Math.max(bed.y-bed.height-hazard.y, hazard.y-bed.y, 0);
-      assert.ok(Math.hypot(dx,dy)>hazard.radius+3, `foliage over ${hazard.id}`);
-    }
+test("the terraced beds keep flowers, creek eggs, and the bird-watching lawn accessible", () => {
+  const bench = map.spots.find(spot => spot.id === "rest")!;
+  for (const id of ["flowers","wreath","dew","drop","sunset","firefly","courage","prism-lily","prism-peony"]) {
+    const spot = map.spots.find(spot => spot.id === id)!;
+    assert.equal(nearbyInteraction(spot.approach, map.spots)?.id,id);
+    assert.deepEqual(findPath(bench.approach,spot.approach,map,map.hazards)?.at(-1),spot.approach);
   }
-  const places = [...map.spots, ...rainbowFlowers.filter(f=>f.scene==="challenge")];
-  for (const spot of places) {
-    const route = findPath(map.spawn,spot.approach,map,map.hazards);
-    assert.deepEqual(route?.at(-1),spot.approach,spot.id);
+  const birds = map.spots.find(spot => spot.id === "courage-birds")!;
+  const watch = { x:140, y:232 };
+  assert.ok(canTravelBetween(birds.approach,watch,map,map.hazards));
+  assert.equal(touchingHazard(courageLandmarks.gardener,map.hazards,20),undefined);
+  for (const point of [{x:474,y:791},{x:170,y:749},{x:454,y:510}]) {
+    assert.equal(canStand(point,map.walls,map.bounds,map.floor),false);
+  }
+});
+
+test("dense plants stop feet at the roots, leaving the paving behind their hanging flowers open", () => {
+  const free = [[96,582],[991,237],[1210,231],[942,382],[403,823],[210,666],[231,677]];
+  const rooted = [[103,690],[1007,293],[946,411],[1247,242],[408,817],[938,645]];
+  for (const [points,expected] of [[free,true],[rooted,false]] as const) {
+    for (const [x,y] of points) assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),expected,`${x},${y}`);
+  }
+});
+
+test("five illustrated discoveries respond to taps on the props and are separate from the orchard harvest", () => {
+  const taps = [
+    ["courage-hollyhock",101,646],["courage-birds",152,196],["courage-birds",223,154],["courage-theater",802,127],
+    ["courage-sluice",936,297],["courage-apple-run",1199,481],["apple",1294,341],
+  ] as const;
+  for (const [id,x,y] of taps) {
+    const spot = map.spots.find(spot => spot.id === id)!;
+    assert.equal(clickedInteraction({x,y},map.spots)?.id,id);
+    assert.equal(nearbyInteraction(spot.approach,map.spots)?.id,id);
+  }
+});
+
+test("touching the illustrated outer petals picks the flower while its empty corners remain walkable", () => {
+  for (const [id,x,y] of [
+    ["prism-lily",1034,517],["prism-lily",1023,530],["prism-lily",1048,525],
+    ["prism-peony",1171,397],["prism-peony",1163,407],["prism-peony",1188,408],
+    ["courage",1126,87],["courage",1099,122],["courage",1158,100],
+  ] as const) assert.equal(clickedInteraction({x,y},map.spots)?.id,id);
+  for (const [x,y] of [[1031,489],[1005,520],[1067,522],[1023,517],[1024,538],
+    [1161,368],[1143,397],[1208,394],[1162,397],[1189,418],[1099,86],[1158,133]]) {
+    assert.equal(clickedInteraction({x,y},map.spots),undefined);
   }
 });

@@ -21,7 +21,7 @@ const cakeChoices: Reply[] = [[actionOption("现在尝一口"), "eat"], ["帮我
 // conversation through the corresponding existing map, game or wardrobe control.
 const scripts = {
   post: {
-    start: { text: "把思念织进信里，就可以送给远方的Ta。乖乖，你也是来寄信的吗？", choices: [["不是哦，我只是凑巧走到这的", "letter"]] },
+    start: { text: "把思念织进信里，就可以送给远方的他。乖乖，你也是来寄信的吗？", choices: [["不是哦，我只是凑巧走到这的", "letter"]] },
     letter: { text: "凑巧...（温柔笑笑）世间没有那么多凑巧，一切都是命中注定的缘分。", choices: [["你说的缘分，会是什么呀？", "delivered"]] },
     delivered: {
       text: "乖乖，属于你的缘分到了，回去看看吧，没事的话可以多回来看看我。",
@@ -68,7 +68,7 @@ const scripts = {
   },
   bunny: {
     start: { text: "（抱抱）", choices: [["你是哪家的宝宝？", "hug"], ["什么情况呀？", "hug"]] },
-    hug: { text: "（不语，只是一味地抱着）", choices: [[actionOption("轻轻回抱它"), "intro"]], after: { seconds: 1.5, next: "intro" } },
+    hug: { text: "（不语，只是一味地抱着）", choices: [[actionOption("轻轻回抱他"), "intro"]], after: { seconds: 1.5, next: "intro" } },
     intro: { text: "ww忘记自我介绍了。我是月兔吉祥物，因为我软乎乎的，芙妮宝说让我代替他们来抱抱你。", choices: [["我收到啦，你的怀抱很温暖。", "release"]] },
     release: { text: "（乖乖抱着，好一会才放开）" },
     "hug-again": { text: "（绒月轻轻抱住你，把一只垂下来的耳朵搭在你的肩上。）", pose: "hug",
@@ -87,8 +87,8 @@ const scripts = {
     blessing: { text: "此卷便是同心爱之人共书、唤作回忆的篇章。贺君岁岁平安，安然度过这一年。" },
   },
   cat: {
-    start: { text: "（这是一只打着领结看起来很端正的小猫）", choices: [[actionOption("尝试着摸摸它"), "rub"], [actionOption("收回手，给小猫让开路"), "walk"]] },
-    rub: { text: "（没想到它与外表不符，格外喜欢你的抚摸，并主动蹭蹭你。）" },
+    start: { text: "（这是一只打着领结看起来很端正的小猫）", choices: [[actionOption("尝试着摸摸他"), "rub"], [actionOption("收回手，给小猫让开路"), "walk"]] },
+    rub: { text: "（没想到他与外表不符，格外喜欢你的抚摸，并主动蹭蹭你。）" },
     walk: { text: "（看了你一会，离开了）" },
   },
   "hop-keeper": {

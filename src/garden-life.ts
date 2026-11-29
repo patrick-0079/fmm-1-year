@@ -20,8 +20,8 @@ import { gardenChatTopics, showGardenChat } from "./garden-chat-topics";
 
 type Choice = {title: string; run: () => void};
 type Pose = "idle" | "cat-look" | "cat-pet" | "shy" | "offer" | "smile";
-const catRest = "那好吧，我会帮你照顾好它，下次再来找它玩吧。";
-const catNuzzle = "（它很喜欢你，开心地围着你蹭蹭）";
+const catRest = "那好吧，我会帮你照顾好他，下次再来找他玩吧。";
+const catNuzzle = "（他很喜欢你，开心地围着你蹭蹭）";
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const reduced = () => motionPreference.matches;
 
@@ -92,14 +92,14 @@ export class GardenLife {
     const pet = {title:actionOption("轻轻抚摸奶油猫"),run:()=>{
         this.world.chats.introduce("garden-guest-balloon-friend");
         if (owns && this.inventory.followingPet === "petCat") {
-          this.say(n,"桃桃看起来玩得很开心。要继续一起走，还是让它在我这里歇一会儿？",[
+          this.say(n,"桃桃看起来玩得很开心。要继续一起走，还是让他在我这里歇一会儿？",[
             {title:actionOption("继续一起走"),run:()=>{ this.inventory.setCompanion("petCat",true); this.say(n,"去吧，桃桃已经跟好啦。"); }},
             {title:actionOption("让桃桃休息"),run:()=>{ this.inventory.setCompanion("petCat",false); this.say(n,catRest); }},
           ],"cat-pet");
           return;
         }
-        this.say(n,owns ? "它还记得你呢。今天也要带它一起散步吗？" :
-          "它看起来很喜欢你！听说奶油猫可以为你带来好运，你要带它一起旅行吗？",[
+        this.say(n,owns ? "他还记得你呢。今天也要带他一起散步吗？" :
+          "他看起来很喜欢你！听说奶油猫可以为你带来好运，你要带他一起旅行吗？",[
           {title:actionOption("带上奶油猫"),run:()=>{
             const first=this.inventory.setCompanion("petCat",true);
             this.companion.greet(peachSpot);
@@ -111,9 +111,9 @@ export class GardenLife {
     }};
     const actions: Choice[] = [pet];
     if (owns) actions.push({ title: "桃桃还记得我吗？", run: () =>
-      this.say(n, "桃桃认出你啦！你想再摸摸它吗？", [pet], "cat-look") });
+      this.say(n, "桃桃认出你啦！你想再摸摸他吗？", [pet], "cat-look") });
     if (owns || this.world.chats.introduced("garden-guest-balloon-friend")) this.chat(n, actions, "cat-look");
-    else this.say(n, "快看呀，那里有只可爱的奶油猫！它的肚皮看起来软乎乎的。你想摸摸它吗？", actions, "cat-look");
+    else this.say(n, "快看呀，那里有只可爱的奶油猫！他的肚皮看起来软乎乎的。你想摸摸他吗？", actions, "cat-look");
   }
   private intro(n: GardenGuest) {
     const answer=(text:string)=>{
@@ -143,7 +143,7 @@ export class GardenLife {
       }},{title:"先让棉棉陪你",run:()=>this.say(n,"好呀，那我们在这里等你。逛累了就回来坐坐吧。")});
     }
     options.push({title:"庆典都准备好了吗？",run:()=>this.intro(n)});
-    if (introduceRabbit) this.say(n,"你又来啦！这是棉棉，它也想看看我挂好的彩旗。",options);
+    if (introduceRabbit) this.say(n,"你又来啦！这是棉棉，他也想看看我挂好的彩旗。",options);
     else this.chat(n, options);
   }
   private picnic(n: GardenGuest) {

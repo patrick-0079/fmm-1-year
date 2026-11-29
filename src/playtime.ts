@@ -1,6 +1,6 @@
-/** The scenery clock can skip to dusk. The stamp book counts only real, visible play. */
+/** Tracks real time spent with the started game visible and online. */
 export const PLAYTIME_KEY = "fufu-foreground-play-v1";
-const ACTIVE_PLAYTIME_KEY = "fufu-active-play-v1";
+export const ACTIVE_PLAYTIME_KEY = "fufu-active-play-v1";
 const IDLE_LIMIT = 30_000;
 const STEP = 2000;
 const MAX_GAP = 15000;
@@ -10,11 +10,14 @@ interface ClockRecord {
   through: number;
   epoch: string;
 }
-export function readClock(raw: string | null): ClockRecord {
+export function readClock(raw: string | null, now = Date.now()): ClockRecord {
   try {
     const record = JSON.parse(raw ?? "null") as ClockRecord | null;
-    if (record && Number.isSafeInteger(record.milliseconds) && record.milliseconds >= 0 &&
-        Number.isSafeInteger(record.through) && record.through >= 0 && typeof record.epoch === "string") return record;
+    if (record && typeof record.epoch === "string") {
+      const sane = (n: number, limit = now) => Number.isSafeInteger(n) && n >= 0 && n <= limit;
+      return { milliseconds: sane(record.milliseconds) ? record.milliseconds : 0,
+        through: sane(record.through, now + STEP) ? record.through : 0, epoch: record.epoch };
+    }
   } catch { /* Missing or damaged clock starts at zero. */ }
   return { milliseconds: 0, through: 0, epoch: "" };
 }
@@ -41,7 +44,7 @@ export class ForegroundPlayClock {
   private readonly onChange: () => void;
   private readonly onSharedReset: () => void;
 
-  constructor(onChange: () => void, onSharedReset: () => void = () => {}, mode: "foreground" | "active" = "foreground") {
+  constructor(onChange: () => void = () => {}, onSharedReset: () => void = () => {}, mode: "foreground" | "active" = "foreground") {
     this.mode = mode;
     this.key = mode === "active" ? ACTIVE_PLAYTIME_KEY : PLAYTIME_KEY;
     this.onChange = onChange;
@@ -93,7 +96,7 @@ export class ForegroundPlayClock {
   }
   private now() { return Math.floor(performance.timeOrigin + performance.now()); }
   private read(): ClockRecord {
-    try { if (this.storage) return readClock(this.storage.getItem(this.key)); } catch { this.storage = null; }
+    try { if (this.storage) return readClock(this.storage.getItem(this.key), this.now()); } catch { this.storage = null; }
     return this.record ?? readClock(null);
   }
   private write(next: ClockRecord) {

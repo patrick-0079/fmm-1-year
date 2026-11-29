@@ -1,5 +1,5 @@
 import { NATURE_KEY, WORLD_CLOCK_KEY, loadWorldClock, pickedGardenEggs, readGardenBag, readWorldClock } from "./nature-save";
-import { REAL_MINUTES_PER_DAY, eggAvailable, phaseNames, untilNextPhase, worldTime } from "./day";
+import { REAL_MINUTES_PER_DAY, completedWorldDays, eggAvailable, phaseNames, untilNextPhase, worldTime } from "./day";
 import type { Phase } from "./day";
 import { drawTownLight } from "./town-light";
 import { isTownInterior } from "./town-interior-id";
@@ -11,19 +11,13 @@ import type { Inventory } from "./inventory";
 import type { World } from "./world";
 import type { Hotspot } from "./maps";
 import { courageBorder } from "./courage-border";
-import { challengeTrees } from "./landscape";
-import { drawGardenTree } from "./landscape-renderer";
+import { courageSceneryLayers } from "./courage-scenery";
 import { creekDepthLayers, drawCreek } from "./creek-art";
-import benchUrl from "./assets/garden-bench.webp";
-import treeUrl from "./assets/apple-tree.webp";
-import oakUrl from "./assets/courage-tree-oak.webp";
-import birchUrl from "./assets/courage-tree-birch.webp";
-import crabappleUrl from "./assets/courage-tree-crabapple.webp";
 import dewUrl from "./assets/morning-dew-flower.webp";
 import roomArtUrl from "./assets/room-interactive.webp";
 import { sceneImage } from "./texture-cache";
 import { drawRoomWindow } from "./window-sky";
-import { drawCurtainBreeze, drawFabricGround, fruitShift, windLevel } from "./scenery-wind";
+import { drawCurtainBreeze, drawFabricGround } from "./scenery-wind";
 import { drawKeepsake } from "./scene-art";
 import { drawWildSprite } from "./wild-art";
 import { drawFirefly, fireflyDrift } from "./firefly-art";
@@ -43,10 +37,6 @@ const roomFloralCovers = prepareMapCovers(roomFlowers);
 
 export { NATURE_KEY } from "./nature-save";
 export class Nature {
-  private treeImages = {
-    apple: sceneImage(treeUrl), oak: sceneImage(oakUrl), birch: sceneImage(birchUrl), crabapple: sceneImage(crabappleUrl),
-  };
-  private benchImage = sceneImage(benchUrl);
   private dewImage = sceneImage(dewUrl);
   private windowImage = sceneImage(roomArtUrl);
   private timeline = { origin: Date.now(), shift: 0 };
@@ -54,6 +44,7 @@ export class Nature {
   private storage: Storage | null = null;
   private lastUi = 0;
   private lastClockLabel = "";
+  private lastElapsedDays = 0;
   private oldPhase = "";
   private previewPhase: Phase | null = null;
   private reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -94,6 +85,7 @@ export class Nature {
     return {...time,hours,phase,label:String(hours).padStart(2,"0")+":00"};
   }
   onTimeJump: () => void = () => {};
+  onElapsedDaysChange: () => void = () => {};
   setPreviewPhase(phase:Phase|null) {
     this.previewPhase=phase;
     this.refreshClock();
@@ -107,33 +99,40 @@ export class Nature {
   private picked(id: string) {
     return this.state.picked[this.key(id, this.clock.day)] ?? 0;
   }
-  /** Take one and return the quantity available before this pickup. */
-  private claim(id: string, limit: number) {
+  /** Return the previous stock count, or null when the pickup could not be saved. */
+  private claim(id: string, limit: number, item: "apple" | "flower" | "star") {
     const { day, phase } = this.clock;
     const key = this.key(id, day), count = this.state.picked[key] ?? 0;
     if (count >= limit || !eggAvailable(id, phase)) return 0;
-    this.state.picked[key] = count + 1;
+    const next = { ...this.state, picked: { ...this.state.picked, [key]: count + 1 } };
+    next[item]++;
+    if (item === "flower") next.wreath = true;
+    if (!this.save(next)) return null;
     return limit - count;
   }
-  private syncGarden() {
-    if (!this.storage) return;
+  private syncGarden(forAction = false) {
+    if (!this.storage) return true;
     let clock;
     try {
       // A queued storage event may already have been superseded by another write.
       clock = readWorldClock(this.storage.getItem(WORLD_CLOCK_KEY), Date.now());
       this.state = readGardenBag(this.storage.getItem(NATURE_KEY));
-    } catch { this.storage = null; return; }
+    } catch {
+      if (forAction) this.toast("暂时读不到花园存档，请稍后重试。");
+      return false;
+    }
     const jumped = clock && (clock.origin !== this.timeline.origin || clock.shift !== this.timeline.shift);
     if (clock) this.timeline = clock;
+    else if (forAction && !this.saveClock(this.timeline)) return false;
     this.refreshClock();
     if (jumped) this.onTimeJump();
+    return true;
   }
   private changeGarden(action: () => void) {
     const scene = this.world.scene;
     const apply = () => {
       if (this.world.scene !== scene || !this.canSave()) return;
-      this.syncGarden();
-      action();
+      if (this.syncGarden(true)) action();
     };
     // A bench jump and a harvest must agree on the day, including the final fruit
     // picked from two windows at once. Keep the lock only for the synchronous change.
@@ -147,20 +146,30 @@ export class Nature {
       apply();
     });
   }
-  private saveClock() {
-    try { this.storage?.setItem(WORLD_CLOCK_KEY, JSON.stringify(this.timeline)); }
-    catch { this.storage = null; }
+  private saveClock(next: typeof this.timeline) {
+    try { this.storage?.setItem(WORLD_CLOCK_KEY, JSON.stringify(next)); }
+    catch {
+      this.toast("花园时钟未能保存，请检查浏览器存储空间后重试。");
+      return false;
+    }
+    this.timeline = next;
+    return true;
   }
-  private save() {
+  private save(next: typeof this.state) {
     // Only today's and yesterday's scenery state is needed; the bag is cumulative.
-    for (const key of Object.keys(this.state.picked))
+    for (const key of Object.keys(next.picked))
       if (Number(key.split(":")[0]) < this.clock.day - 1)
-        delete this.state.picked[key];
+        delete next.picked[key];
     try {
-      this.storage?.setItem(NATURE_KEY, JSON.stringify(this.state));
-    } catch { this.storage = null; }
+      this.storage?.setItem(NATURE_KEY, JSON.stringify(next));
+    } catch {
+      this.toast("这次采集未能保存，请检查浏览器存储空间后重试。");
+      return false;
+    }
+    this.state = next;
     this.lastUi = 0;
     this.tick();
+    return true;
   }
   reset() {
     this.state = readGardenBag();
@@ -168,8 +177,8 @@ export class Nature {
     this.previewPhase=null;
     this.oldPhase = "";
     this.lastUi = 0;
-    this.saveClock();
-    this.save();
+    this.saveClock(this.timeline);
+    this.save(this.state);
     this.tick();
   }
   private available(spot: Hotspot) {
@@ -195,12 +204,17 @@ export class Nature {
     )
       return false;
     if (id === "wreath") {
-      this.inventory.grant("wreath");
-      this.changeGarden(() => { this.state.wreath = true; this.save(); });
-      sfx("match");
-      this.activities.note(
-        "捡到一顶花环 · 打开背包，在「头饰」里为芙芙戴上它",
-      );
+      this.changeGarden(() => {
+        if (this.inventory.has("wreath")) return;
+        if (this.state.wreath) {
+          this.inventory.grant("wreath", false);
+          return;
+        }
+        if (!this.save({ ...this.state, picked: { ...this.state.picked }, wreath: true })) return;
+        this.inventory.grant("wreath");
+        sfx("match");
+        this.activities.note("捡到一顶花环 · 打开背包，在「头饰」里为芙芙戴上它");
+      });
       return true;
     }
     if (id === "rest") {
@@ -245,12 +259,12 @@ export class Nature {
       this.pickFlower(spot);
       return;
     }
-    if (!this.claim(id, 1)) {
+    const remaining = this.claim(id, 1, "star");
+    if (remaining === null) return;
+    if (!remaining) {
       this.toast("这份小惊喜正在等另一个时刻。去勇气花园的长椅歇一会，也许会有新发现。");
       return;
     }
-    this.state.star++;
-    this.save();
     if (id === "dew" || id === "sunset" || id === "firefly") this.world.onAchievementEvent(id);
     sfx("match");
     const words: Record<string, string> = {
@@ -262,29 +276,25 @@ export class Nature {
     this.activities.note(words[id]);
   }
   private pickApple(spot: Hotspot) {
-    const remaining = this.claim("apple", 3);
+    const remaining = this.claim("apple", 3, "apple");
+    if (remaining === null) return;
     const basket = this.world.scene === "garden";
-    if (remaining > 0) {
-      this.state.apple++;
-      sfx("flip");
-      this.save();
-    }
-    this.activities.localMenu(spot,
-      remaining > 0
-        ? `${basket ? "拿到" : "摘到"}一颗甜苹果！${basket ? "果篮里" : "树上"}还剩 ${remaining - 1} 颗`
-        : basket ? "果篮里的苹果拿完啦 · 明天还会补上"
-          : "今天树上的苹果摘完啦 · 明天会重新长出来",
+    if (remaining > 0) sfx("flip");
+    const receipt = basket
+      ? `拿到一颗甜苹果！果篮里还剩 ${remaining - 1} 颗`
+      : remaining > 1 ? `摘到一颗甜苹果！今天还能摘 ${remaining - 1} 颗`
+        : "摘到今天的第三颗甜苹果啦，明天再来吧！";
+    const finished = basket ? "果篮里的苹果拿完啦 · 明天还会补上" : "今天已经摘过三颗甜苹果啦，明天再来吧！";
+    this.activities.localMenu(spot, remaining > 0 ? receipt : finished,
       remaining > 1 ? [{ title: basket ? "再拿一颗" : "再摘一颗", run: () => this.interact("apple") }] : [],
     );
   }
   private pickFlower(spot: Hotspot) {
-    const remaining = this.claim("flowers", 3);
+    const remaining = this.claim("flowers", 3, "flower");
+    if (remaining === null) return;
     if (remaining > 0) {
-      this.state.flower++;
       this.inventory.grant("wreath");
-      this.state.wreath = true;
       sfx("match");
-      this.save();
     }
     this.activities.localMenu(spot,
       remaining > 0
@@ -304,16 +314,14 @@ export class Nature {
     return { title: label + phaseNames[worldTime(target).phase], run: () => {
       this.changeGarden(() => {
         if (!seat || this.world.restState !== seat) return;
-        seat = null;
-        this.rest(target);
+        if (this.rest(target)) seat = null;
       });
     } };
   }
   private rest(target: number) {
     // A second window may already have reached the boundary chosen on this bench.
     if (target > this.elapsed) {
-      this.timeline = { origin: Date.now(), shift: target };
-      this.saveClock();
+      if (!this.saveClock({ origin: Date.now(), shift: target })) return false;
     }
     this.previewPhase = null;
     this.refreshClock();
@@ -322,6 +330,7 @@ export class Nature {
       `伸个懒腰，现在是${phaseNames[this.clock.phase]}啦 · 去看看花园里新出现的小惊喜吧`,
     );
     sfx("portal");
+    return true;
   }
   private tick() {
     const clock = this.clock;
@@ -342,6 +351,11 @@ export class Nature {
     if (Date.now() - this.lastUi < 350 && this.lastClockLabel === clock.label) return;
     this.lastUi = Date.now();
     this.lastClockLabel = clock.label;
+    const elapsedDays = completedWorldDays(this.elapsed);
+    if (elapsedDays !== this.lastElapsedDays) {
+      this.lastElapsedDays = elapsedDays;
+      this.onElapsedDaysChange();
+    }
     const time = document.querySelector(".time-pill")!;
     this.world.canvas.parentElement!.dataset.lightScene=this.world.scene;
     (time as HTMLElement).dataset.phase=clock.phase;
@@ -377,9 +391,6 @@ export class Nature {
     drawCreek(c, this.world.creekProps, this.world.scene, t, light);
     drawGardenSurfaceLight(c, this.world.scene, light);
     const atlas = this.world.orchardSprites;
-    if (this.world.scene === "challenge") {
-      drawWildSprite(c, atlas, 2, 450, 110, 25);
-    }
     const flowers = this.world.config.spots.find((s) => s.id === "flowers")!;
     const picked = this.picked("flowers");
     const tufts = [[9, -2, 15], [-11, 4, 17], [3, 7, 19]];
@@ -420,8 +431,7 @@ export class Nature {
     if (this.world.scene !== "garden" && this.world.scene !== "challenge")
       return [];
     const scene = this.world.scene,
-      apple = this.world.config.spots.find((s) => s.id === "apple")!,
-      bench = this.world.config.spots.find((s) => s.id === "rest");
+      apple = this.world.config.spots.find((s) => s.id === "apple")!;
     const creek = creekDepthLayers(scene, this.world.creekProps);
     if (scene === "garden") {
       return [
@@ -450,41 +460,9 @@ export class Nature {
     return [
       ...creek,
       ...courageBorder.map(({y,points}) => ({y, outline:mapFragment(points).mask, draw:(c:CanvasRenderingContext2D) => this.world.drawMapFragment(c,points)})),
-      ...challengeTrees.map((tree) => ({
-        y: tree.y + 23 * tree.scale,
-        draw: (c: CanvasRenderingContext2D) =>
-          drawGardenTree(c, this.treeImages[tree.species], tree, this.treeBreeze(tree.x,tree.y)),
-      })),
-      {
-        y: apple.y + 23,
-        draw: (c: CanvasRenderingContext2D) => {
-          const breeze=this.reduce.matches ? 0 : windLevel(this.world,.95);
-          drawGardenTree(c, this.treeImages.apple, {
-            x: apple.x,
-            y: apple.y,
-            scale: 1,
-            species: "apple",
-          },breeze);
-          for (let i = this.picked("apple"); i < 3; i++) {
-            const x = apple.x + [-19, 17, -1][i], y = apple.y + [-3, -8, -23][i];
-            const stem=fruitShift(x-apple.x+36,y-apple.y+43,breeze);
-            drawWildSprite(c, this.world.orchardSprites, 0, x+stem.x, y+stem.y, [14, 15, 13][i], i === 1);
-          }
-        },
-      },
-      ...(bench ? [{
-        y: this.world.restState?.kind === "sitting" ? bench.y : bench.y + 17,
-        draw: (c: CanvasRenderingContext2D) => {
-          if (this.benchImage.complete && this.benchImage.naturalWidth)
-            c.drawImage(this.benchImage, bench.x - 38, bench.y - 25, 76, 46);
-        },
-      }] : []),
+      ...courageSceneryLayers(this.world.courageCanopy, this.world.visibleArea, this.world.player,
+        this.picked("apple"), this.world.restState?.kind === "sitting"),
     ];
-  }
-  private treeBreeze(x:number,y:number) {
-    if (this.reduce.matches) return 0;
-    if (x!==153 && x!==143 && x!==278) return 0;
-    return windLevel(this.world,Math.max(0,(y-145)/300));
   }
   private lighting(c: CanvasRenderingContext2D) {
     const scene = this.world.scene;

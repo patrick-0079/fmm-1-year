@@ -250,8 +250,8 @@ test("mouse interaction hits both a raised marker and the actual NPC, rather tha
     clickedInteraction({ x: s.x + 120, y: s.y }, [s], marker),
     undefined,
   );
-  const gate = scenes.garden.spots.find((s) => s.id === "town-gate")!;
-  const sign = gateSignFoot(townGates[0]);
+  const gate = scenes.garden.spots.find((s) => s.id === "garden-gate")!;
+  const sign = gateSignFoot(townGates.find(s => s.id === gate.id)!);
   assert.equal(
     clickedInteraction({ x: sign.x, y: sign.y-16 }, [gate], marker)?.id,
     gate.id,

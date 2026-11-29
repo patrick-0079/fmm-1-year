@@ -154,7 +154,6 @@
 .stamp-cell .achievement-stamp { width: 33px; }
 .stamp-cell .achievement-pick-copy { flex: 0 1 auto; }
 .stamp-cell strong { font-size: 12px; font-weight: 500; line-height: 1.4; text-wrap: balance; }
-.stamp-cell .achievement-clue { color: #78676c; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stamp-cell[aria-expanded=true] { background: #f8eae4; border: 1px solid #bd8796; }
 .achievement-detail {
   grid-column: 1 / -1; padding: 10px;

@@ -135,6 +135,69 @@ function ticket(c: Ink, x: number, y: number, w: number, h: number) {
   rect(c, x + 3, y + 3, w - 6, h - 6, "#fff0c4");
 }
 const art: Record<string, (c: Ink, choice?: string) => void> = {
+  "courage-hollyhock"(c) {
+    rect(c, 17, 3, 2, 26, "#ba915d");
+    line(c, leaf, [12, 28], [12, 16], [10, 6]);
+    polygon(c, leaf, [12, 22], [5, 18], [5, 22], [12, 25]);
+    flower(c, 9, 7, "#c25c86");
+    flower(c, 14, 12, rose);
+    flower(c, 8, 15, rose);
+    line(c, ink, [16, 20], [21, 15], [24, 16], [23, 19], [16, 20], [10, 17], [8, 19], [11, 21], [16, 20]);
+    line(c, gold, [15, 20], [11, 24], [10, 26]);
+    line(c, gold, [17, 20], [21, 23], [22, 25]);
+    rect(c, 15, 19, 3, 3, "#efc07b");
+  },
+  "courage-birds"(c) {
+    line(c, "#a67453", [2, 24], [12, 21], [20, 22], [29, 17]);
+    line(c, ink, [16, 20], [16, 23]);
+    ring(c, 16, 26, 4, gold);
+    for (const [x, y, direction] of [[9, 17, 1], [24, 13, -1]]) {
+      polygon(c, ink, [x, y + 2], [x - direction * 6, y], [x - direction * 8, y - 3], [x + direction, y - 1]);
+      oval(c, x, y, 4, 4, "#e1b350");
+      oval(c, x - direction, y - 1, 3, 2, blue);
+      oval(c, x + direction * 2, y - 4, 3, 3, "#4f7187");
+      rect(c, x + direction, y - 4, 3, 2, cream);
+      rect(c, x + direction * 3, y - 5, 1, 1, ink);
+      rect(c, x + direction * 5, y - 3, 2, 1, gold);
+    }
+  },
+  "courage-theater"(c) {
+    rect(c, 3, 7, 25, 20, ink);
+    rect(c, 5, 9, 21, 15, cream);
+    for (const x of [4, 24]) {
+      rect(c, x, 8, 3, 15, rose);
+      rect(c, x, 17, 3, 2, gold);
+      rect(c, x + 1, 25, 2, 4, "#996f55");
+    }
+    polygon(c, "#aa5c73", [3, 7], [28, 7], [23, 12], [16, 9], [9, 12]);
+    line(c, ink, [16, 22], [16, 18], [14, 15]);
+    polygon(c, "#80654f", [16, 20], [21, 17], [20, 20]);
+    flower(c, 14, 15, "#86596c");
+    line(c, gold, [27, 19], [30, 18], [30, 22]);
+  },
+  "courage-sluice"(c) {
+    polygon(c, "#a37251", [3, 13], [6, 12], [16, 17], [16, 20], [24, 24], [20, 27], [11, 22], [11, 19], [3, 16]);
+    line(c, "#a8e1db", [3, 14], [14, 19], [13, 21], [22, 25], [24, 26]);
+    line(c, leaf, [23, 23], [22, 17], [23, 11]);
+    polygon(c, "#517f6a", [23, 23], [17, 15], [21, 17], [23, 21], [28, 15], [26, 21]);
+    polygon(c, lilac, [16, 9], [19, 9], [21, 11], [21, 5], [24, 3], [25, 6], [24, 11], [27, 7], [30, 9], [29, 13], [25, 12], [22, 15], [20, 12], [17, 13]);
+    rect(c, 21, 10, 4, 2, gold);
+    spark(c, 8, 10, cream);
+  },
+  "courage-apple-run"(c) {
+    polygon(c, ink, [3, 16], [26, 22], [27, 25], [3, 19]);
+    line(c, "#d6a86f", [4, 17], [26, 23]);
+    rect(c, 6, 20, 2, 6, "#aa7757");
+    rect(c, 23, 24, 2, 5, "#aa7757");
+    oval(c, 13, 13, 6, 6, ink);
+    oval(c, 12, 12, 4, 5, "#c55b56");
+    oval(c, 15, 12, 3, 5, "#d97a64");
+    rect(c, 9, 10, 2, 2, "#f4b68e");
+    line(c, "#885f44", [13, 9], [14, 5], [16, 4]);
+    polygon(c, leaf, [14, 7], [10, 7], [7, 4], [11, 4]);
+    line(c, gold, [21, 13], [25, 14]);
+    line(c, gold, [21, 16], [28, 18]);
+  },
   "welcome-pin"(c) {
     polygon(c, rose, [9,17],[16,19],[14,29],[10,25],[6,27]);
     polygon(c, lilac, [16,19],[22,17],[26,27],[21,25],[19,29]);
