@@ -1,4 +1,4 @@
-import { arriveOnShift, scheduledResident } from "./resident-visits";
+import { arriveOnShift, scheduledResident, waitOnBench } from "./resident-visits";
 import { achievementDefinitions } from "../src/achievements";
 import type { CourageDiscoveryId } from "../src/courage-discovery-state";
 import { birdWatchingPlace } from "../src/courage-discovery-art";
@@ -301,8 +301,9 @@ export async function verifyFullBadgeRoute(world: World, log: (line: string) => 
   expect(earned("town-miko"), "从暖栗手中收下巫女服后未颁发绯袴留影徽章");
   closeActivity();
 
-  const ordinary = achievementDefinitions.filter(d => !d.id.startsWith("days-"));
-  const missing = ordinary.filter(d => !earned(d.id));
+  // Waiting for residents on their shifts already counts toward the two day stamps.
+  for (let i = 0; i < 12 && !earned("days-3"); i++) await waitOnBench(world);
+  const missing = achievementDefinitions.filter(d => !earned(d.id));
   expect(missing.length === 0, "尚未获得 " + missing.map(d => d.name).join("、"));
-  log(`同一份新档累计已取得全部 ${ordinary.length} 枚非计时徽章，小游戏、收信、花海与两条独立遗迹支线可并存`);
+  log(`同一份新档取得全部 ${achievementDefinitions.length} 枚徽章，包含小世界里经过 1 日与 3 日的两枚陪伴章`);
 }

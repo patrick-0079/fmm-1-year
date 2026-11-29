@@ -1,4 +1,4 @@
-/** The scenery clock can skip to dusk. The stamp book counts only real, visible play. */
+/** Tracks real time spent with the started game visible and online. */
 export const PLAYTIME_KEY = "fufu-foreground-play-v1";
 const ACTIVE_PLAYTIME_KEY = "fufu-active-play-v1";
 const IDLE_LIMIT = 30_000;
@@ -41,7 +41,7 @@ export class ForegroundPlayClock {
   private readonly onChange: () => void;
   private readonly onSharedReset: () => void;
 
-  constructor(onChange: () => void, onSharedReset: () => void = () => {}, mode: "foreground" | "active" = "foreground") {
+  constructor(onChange: () => void = () => {}, onSharedReset: () => void = () => {}, mode: "foreground" | "active" = "foreground") {
     this.mode = mode;
     this.key = mode === "active" ? ACTIVE_PLAYTIME_KEY : PLAYTIME_KEY;
     this.onChange = onChange;

@@ -66,9 +66,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
   let refreshAchievements: ((announce?: boolean) => boolean) | undefined;
   let updateActiveTime: (() => void) | undefined;
   const activeClock = new ForegroundPlayClock(() => updateActiveTime?.(), undefined, "active");
-  const playClock = new ForegroundPlayClock(() => {
-    if (!resetInProgress && refreshAchievements?.()) persistSharedCollections();
-  }, reloadAfterSharedReset);
+  const playClock = new ForegroundPlayClock(undefined, reloadAfterSharedReset);
   function reloadAfterSharedReset() {
     if (resetInProgress) return;
     sharedResetPending = true;
@@ -945,13 +943,16 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     hasBouquet: inventory.hasBouquet(),
     hasFlowerMap: inventory.hasFlowerMap(),
     pickedEggs: nature.pickedEggs,
-    playSeconds: playClock.seconds,
+    elapsedWorldSeconds: nature.elapsed,
   });
   refreshAchievements = (announce = true) => {
     const {entries, fresh} = reconcileAchievements(progress, achievementContext());
     inventory.achievementBook.update(entries, progress.achievements.earned.at(-1));
     if (announce && fresh.length) notices.showAchievements(entries.filter(entry => fresh.includes(entry.id)));
     return fresh.length > 0;
+  };
+  nature.onElapsedDaysChange = () => {
+    if (!resetInProgress && refreshAchievements?.()) persistSharedCollections();
   };
   world.onAchievementEvent = event => {
     if (!resetInProgress && recordAchievementFact(progress, event)) save();

@@ -1,5 +1,5 @@
 import { NATURE_KEY, WORLD_CLOCK_KEY, loadWorldClock, pickedGardenEggs, readGardenBag, readWorldClock } from "./nature-save";
-import { REAL_MINUTES_PER_DAY, eggAvailable, phaseNames, untilNextPhase, worldTime } from "./day";
+import { REAL_MINUTES_PER_DAY, completedWorldDays, eggAvailable, phaseNames, untilNextPhase, worldTime } from "./day";
 import type { Phase } from "./day";
 import { drawTownLight } from "./town-light";
 import { isTownInterior } from "./town-interior-id";
@@ -44,6 +44,7 @@ export class Nature {
   private storage: Storage | null = null;
   private lastUi = 0;
   private lastClockLabel = "";
+  private lastElapsedDays = 0;
   private oldPhase = "";
   private previewPhase: Phase | null = null;
   private reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -84,6 +85,7 @@ export class Nature {
     return {...time,hours,phase,label:String(hours).padStart(2,"0")+":00"};
   }
   onTimeJump: () => void = () => {};
+  onElapsedDaysChange: () => void = () => {};
   setPreviewPhase(phase:Phase|null) {
     this.previewPhase=phase;
     this.refreshClock();
@@ -333,6 +335,11 @@ export class Nature {
     if (Date.now() - this.lastUi < 350 && this.lastClockLabel === clock.label) return;
     this.lastUi = Date.now();
     this.lastClockLabel = clock.label;
+    const elapsedDays = completedWorldDays(this.elapsed);
+    if (elapsedDays !== this.lastElapsedDays) {
+      this.lastElapsedDays = elapsedDays;
+      this.onElapsedDaysChange();
+    }
     const time = document.querySelector(".time-pill")!;
     this.world.canvas.parentElement!.dataset.lightScene=this.world.scene;
     (time as HTMLElement).dataset.phase=clock.phase;

@@ -1,6 +1,6 @@
 import type { Progress } from "./core.ts";
 import type { GameId } from "./arcade-engines.ts";
-import { REAL_MINUTES_PER_DAY } from "./day.ts";
+import { completedWorldDays } from "./day.ts";
 import { ARCADES, TOWN_NPCS } from "./town-data.ts";
 import { earnedSeals, rings, seals } from "./astrolabe.ts";
 import { rainbowFlowers } from "./rainbow-flowers.ts";
@@ -135,7 +135,7 @@ const advanced: Definition[] = [
   { id: "miner-320", chapter: "advanced", name: "再往井底一点", difficulty: "进阶", description: "在「琥珀深井黄金矿工」的任意一局中，攒够 160 矿光时选择「继续游玩」，在同一局攒到至少 320 矿光。" },
   ...days.map(({ days, name, difficulty }): Definition => ({
     id: "days-" + days, chapter: "advanced", name, difficulty,
-    description: `开始冒险后，保持联网且游戏页面可见，累计游玩 ${days * REAL_MINUTES_PER_DAY} 分钟。只计算实际经过的时间，可以分多次完成。`,
+    description: `在小世界度过${days}日`,
   })),
 ];
 export const achievementDefinitions: readonly Definition[] = [...daily, ...letters, ...games, ...explore, ...advanced];
@@ -194,7 +194,7 @@ export interface AchievementContext {
   wearingWreath: boolean;
   hasBouquet: boolean;
   hasFlowerMap: boolean;
-  playSeconds: number;
+  elapsedWorldSeconds: number;
   /** Remaining historical daily receipts: supply the egg IDs, not the day keys. */
   pickedEggs?: readonly string[];
 }
@@ -354,12 +354,12 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
     : `小镇小物 ${keepsakes} / ${townInteriorKeys.length}` + (keepsakes === townInteriorKeys.length ? " · 待向暖栗领取" : "");
   meters.set("town-miko", collection);
   meters.set("ruin-set", meter(progress.astrolabe.found.length, rings.length, "枚星盘环"));
-  const minutes = Math.floor(Math.max(0, Number.isFinite(context.playSeconds) ? context.playSeconds : 0) / 60);
+  const elapsedDays = completedWorldDays(context.elapsedWorldSeconds);
   for (const { days: n } of days) {
     const id = "days-" + n;
-    const play = meter(minutes, n * REAL_MINUTES_PER_DAY, "分钟前台游玩");
-    if (minutes < play.goal && progress.achievements.earned.includes(id)) play.progressLabel = `已盖章 · 累计前台游玩 ${minutes} 分钟`;
-    meters.set(id, play);
+    const dayMeter = meter(Math.min(elapsedDays, n), n, "日");
+    if (elapsedDays < n && progress.achievements.earned.includes(id)) dayMeter.progressLabel = "已盖章";
+    meters.set(id, dayMeter);
   }
   const fresh: string[] = [];
   const collected = new Set(progress.achievements.earned);

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "vite";
+import { openBadgeBook, closeBadgeBook } from "./badge-book-controls.mjs";
 
 // Hold both player actions at the same save boundary until both UIs accepted them.
 async function simultaneousGardenActions(page, actions) {
@@ -23,13 +24,15 @@ async function verifyFlowerReminder(browser, url, epoch) {
     await page.goto(url);
     await page.waitForFunction(() => window.contentQA?.ready());
     await page.evaluate(async () => {
-      const { rainbowFlowers } = await import("/src/rainbow-flowers.ts");
+      const { rainbowFlowers, rainbowFlowerBounds } = await import("/src/rainbow-flowers.ts");
       const rose = rainbowFlowers[0];
+      const bounds = rainbowFlowerBounds(rose);
       const ctx = document.querySelector("#world").getContext("2d");
       const gradient = ctx.createRadialGradient.bind(ctx);
       window.qaRoseLit = false;
       ctx.createRadialGradient = (...args) => {
-        if (args[0] === rose.x && args[3] === rose.x && args[5] === 17) window.qaRoseLit = true;
+        const [x0, y0, , x1, y1] = args;
+        if (x0 === rose.x && x1 === rose.x && y0 === y1 && y0 >= bounds.y && y0 <= bounds.y + bounds.h) window.qaRoseLit = true;
         return gradient(...args);
       };
     });
@@ -205,6 +208,22 @@ try {
   const clock = (page, phase, label) => page.locator('.time-pill[data-phase="' + phase + '"]').filter({ hasText: label }).waitFor({state:"attached"});
   const bag = page => page.evaluate(() => JSON.parse(localStorage.getItem("fufu-garden-bag-v1")));
   const apples = (page, count) => page.locator(".bag-count").filter({ hasText: "苹果 " + count + " ·" }).waitFor({ state: "attached" });
+  async function checkDayStamps(page, completedDays) {
+    await page.waitForFunction(days => {
+      const earned = window.contentQA.snapshot().progress.achievements.earned;
+      return [1, 3].every(goal => earned.includes(`days-${goal}`) === (days >= goal));
+    }, completedDays);
+    const book = await openBadgeBook(page);
+    await book.locator('[data-book-chapter="advanced"]').click();
+    for (const goal of [1, 3]) {
+      const stamp = book.locator(`[data-book-pick="days-${goal}"]`);
+      await stamp.click();
+      assert.equal(await book.locator(".achievement-detail p").innerText(), `在小世界度过${goal}日`);
+      assert.equal(await book.locator(".achievement-detail-progress").innerText(), `${Math.min(completedDays, goal)} / ${goal} 日`);
+      assert.equal(await stamp.locator(".stamp-earned").count(), Number(completedDays >= goal));
+    }
+    await closeBadgeBook(page);
+  }
 
   const first = await open(), second = await open();
   await Promise.all([approach(first, "garden", "apple"), approach(second, "garden", "apple")]);
@@ -223,6 +242,7 @@ try {
 
   await context.clock.setFixedTime(epoch + 960_000);
   await clock(first, "night", "00:00");
+  await checkDayStamps(first, 0);
   await Promise.all([approach(first, "garden", "apple"), approach(second, "challenge", "apple")]);
   await Promise.all([use(first), use(second)]);
   await Promise.all([apples(first, 5), apples(second, 5)]);
@@ -256,6 +276,7 @@ try {
     await clock(page, "day", "08:00");
   }
   console.log("双击与两页同时休息只到下一个时段，电台换班、刷新续时和采集记录均通过");
+  await checkDayStamps(second, 1);
   await Promise.all([approach(first, "garden", "apple"), approach(second, "garden", "apple")]);
   await use(first);
   await Promise.all([apples(first, 6), apples(second, 6)]);
@@ -281,6 +302,23 @@ try {
   await Promise.all([clock(first, "night", "20:00"), clock(second, "night", "20:00")]);
   assert.equal(await first.evaluate(() => window.contentQA.snapshot().rest.kind), "lying");
   console.log("小屋卧床从 08:00 睡到 17:00，收起互动后继续睡到 20:00，两页时钟同步且芙芙仍在床上");
+  await context.setOffline(true);
+  await context.clock.setFixedTime(epoch + 961_000 + 1_440_000);
+  await first.locator(".day-hint").filter({ hasText: "第 3 天" }).waitFor({ state: "attached" });
+  await checkDayStamps(second, 2);
+  await first.locator(".activity-close").click();
+  await first.locator(".bed-sleep").click();
+  await clock(first, "dawn", "05:00");
+  await checkDayStamps(second, 2);
+  await first.locator(".activity-close").click();
+  await first.locator(".bed-sleep").click();
+  await clock(first, "day", "08:00");
+  await checkDayStamps(first, 3);
+  await context.setOffline(false);
+  await second.reload();
+  await second.locator(".enter-button").click();
+  await checkDayStamps(second, 3);
+  console.log("长椅等到次日 08:00 获得一日章，断网经过第二个昼夜后，在床上睡到第四天 08:00 获得三日章，刷新后仍已盖章");
   await verifyForeground(context, first, second);
   assert.deepEqual(errors, []);
   await context.close();
