@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { canStand, canTravelBetween, findPath, readProgress } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
-import { rainbowFlowers, rainbowIds, meadowOpen, meadowGate, pickRainbow, rainbowReminderStrength } from "../src/rainbow-flowers.ts";
+import { rainbowFlowers, rainbowFlowerBounds, rainbowIds, meadowOpen, meadowGate, pickRainbow, rainbowReminderStrength } from "../src/rainbow-flowers.ts";
 import { producers } from "../src/content.ts";
 import { campfire, enteredTravelCircle, meadowExit, campTapeSpot } from "../src/meadow-map.ts";
 import { clickedInteraction, nearbyInteraction } from "../src/interaction.ts";
@@ -24,11 +24,16 @@ test("unpicked flower reminders fade in every 30 seconds and hold steady in redu
   }
 });
 
-test("small flowers remain clickable at their petals", () => {
+test("each map flower fits its scaled cue and can be picked at the petals or from its approach", () => {
   for (const f of rainbowFlowers) {
-    const spots=scenes[f.scene].spots;
-    assert.equal(clickedInteraction({x:f.x,y:f.y-9},spots,s=>s.y-(s.markerOffset??12))?.id,f.id);
-    assert.ok(spots.find(s=>s.id===f.id)?.selfMarked);
+    const spots = scenes[f.scene].spots;
+    const spot = spots.find(s => s.id === f.id)!;
+    const bounds = rainbowFlowerBounds(f);
+    assert.ok(bounds.h <= (f.scene === "challenge" ? 23 : 14) && bounds.h >= 12, f.id);
+    assert.deepEqual(spot.cue?.objectBox, {x: bounds.x - f.x, y: bounds.y - f.y, w: bounds.w, h: bounds.h});
+    assert.equal(clickedInteraction({x: f.x, y: bounds.y + bounds.h * .35}, spots)?.id, f.id);
+    assert.equal(nearbyInteraction(spot.approach, spots)?.id, f.id);
+    assert.ok(spot.selfMarked);
   }
 });
 test("both travel circles trigger when entering their centres and leave each return landing clear", () => {

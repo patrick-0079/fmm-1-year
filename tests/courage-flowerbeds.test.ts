@@ -44,11 +44,12 @@ test("five illustrated discoveries respond to taps on the props and are separate
 
 test("touching the illustrated outer petals picks the flower while its empty corners remain walkable", () => {
   for (const [id,x,y] of [
-    ["prism-lily",1031,489],["prism-lily",1005,520],["prism-lily",1067,522],
-    ["prism-peony",1161,368],["prism-peony",1143,397],["prism-peony",1208,394],
+    ["prism-lily",1034,517],["prism-lily",1023,530],["prism-lily",1048,525],
+    ["prism-peony",1171,397],["prism-peony",1163,407],["prism-peony",1188,408],
     ["courage",1126,87],["courage",1099,122],["courage",1158,100],
   ] as const) assert.equal(clickedInteraction({x,y},map.spots)?.id,id);
-  for (const [x,y] of [[1005,489],[1067,539],[1143,368],[1208,420],[1099,86],[1158,133]]) {
+  for (const [x,y] of [[1031,489],[1005,520],[1067,522],[1023,517],[1024,538],
+    [1161,368],[1143,397],[1208,394],[1162,397],[1189,418],[1099,86],[1158,133]]) {
     assert.equal(clickedInteraction({x,y},map.spots),undefined);
   }
 });

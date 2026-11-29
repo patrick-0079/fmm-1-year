@@ -4,9 +4,27 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "../src/courage-sightline.ts";
 import { courageBloomFrames, couragePlantingFrames, couragePropFrames, type AtlasEntry } from "../src/courage-planting-frames.ts";
+import { courageLandmarks, courageRareBloomBounds } from "../src/courage-layout.ts";
 
 const atlasFile = fileURLToPath(new URL("../src/assets/courage-canopy.webp", import.meta.url));
 const decoded = sharp(atlasFile).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+
+test("the low daisy beds at the creek and north path leave the actor's shoes in front", async () => {
+  const { data, info } = await decoded;
+  const scale = 15 / 16;
+  for (const [feetX, feetY] of [[1151, 236], [326, 141]]) {
+    for (const [name, sx, sy, w, h, nativeX, nativeY] of couragePlantingFrames) {
+      for (let dy = -13; dy <= 0; dy++) {
+        for (let dx = -8; dx <= 8; dx++) {
+          const x = Math.floor((feetX + dx + .5) / scale - nativeX);
+          const y = Math.floor((feetY + dy + .5) / scale - nativeY);
+          if (x >= 0 && x < w && y >= 0 && y < h)
+            assert.equal(data[(info.width * (sy + y) + sx + x)], 0, name + " covers the path");
+        }
+      }
+    }
+  }
+});
 
 test("every courage foreground frame fits the atlas and painting, with a clear sampling gutter", async () => {
   const { data, info: { width, height } } = await decoded;
@@ -72,17 +90,29 @@ test("climbing spikes, iris bouquets, hedge daisies and seedbed stones keep thei
   assert.ok(groupAlpha("seed", 476, 837) < 8, "exposed soil between seedlings");
 });
 
-test("dense tree crowns, the puppet stage, rolling track and rare flowers reveal the actor's face and retain cover around it", async () => {
+test("the two collectible garden flowers keep their original roots while the ground painting fits below the knees", () => {
+  for (const [id, root] of [["prism-lily", courageLandmarks.lily], ["prism-peony", courageLandmarks.peony]] as const) {
+    const [, , , w, h, nativeX, nativeY, foot] = courageBloomFrames[id];
+    const bounds = courageRareBloomBounds[id];
+    assert.deepEqual(root, {x:Math.round((nativeX + w / 2) * 15 / 16), y:Math.round(foot * 15 / 16)});
+    assert.equal(bounds.x + bounds.w / 2, root.x);
+    assert.equal(bounds.y + (foot - nativeY) * bounds.h / h, root.y);
+    assert.ok(bounds.w >= 27 && bounds.w <= 29 && bounds.h >= 21 && bounds.h <= 23, id);
+    assert.ok(Math.abs(bounds.w / bounds.h - w / h) < .001);
+    assert.equal(courageSightlineNames.has(id), false);
+  }
+});
+
+test("dense tree crowns, the puppet stage and rolling track reveal the actor's face and retain cover around it", async () => {
   const { data, info: { width } } = await decoded;
   const scale = 15 / 16;
-  const frames = [...couragePropFrames, ...Object.values(courageBloomFrames)];
   for (const [id, x, y] of [
     ["apple-tree", 1264, 321], ["nw-tree", 192, 104], ["north-tree", 656, 66],
     ["ancient-tree", 457, 287], ["theatre", 723, 134], ["theatre", 727, 161],
-    ["rolling-track", 1199, 525], ["prism-peony", 1167, 418],
+    ["rolling-track", 1199, 525],
   ] as const) {
     assert.ok(courageSightlineNames.has(id));
-    const [, sx, sy, w, h, ox, oy] = frames.find(([name]) => name === id)!;
+    const [, sx, sy, w, h, ox, oy] = couragePropFrames.find(([name]) => name === id)!;
     const strength = courageSightlineStrength(x, y, (px, py) => {
       const ix = Math.floor((px + .5) / scale - ox), iy = Math.floor((py + .5) / scale - oy);
       return ix >= 0 && iy >= 0 && ix < w && iy < h ? data[(sy + iy) * width + sx + ix] : 0;

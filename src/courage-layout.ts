@@ -1,17 +1,20 @@
 import type { Hazard, Obstacle, Point } from "./core.ts";
 import type { Hotspot } from "./maps.ts";
+import { courageBloomFrames, type AtlasEntry } from "./courage-planting-frames.ts";
 
 export const courageSize = { width: 1440, height: 960 };
 // Horizontal bands follow the illustration's petals and leaves. The bare
 // corners stay available to a player tapping the path beside a flower.
 export const courageBloomHitAreas = {
   "prism-lily": [
-    {x:1028,y:487,w:20,h:9}, {x:1012,y:495,w:42,h:9},
-    {x:1004,y:503,w:65,h:30}, {x:1019,y:532,w:27,h:9},
+    {x:1032,y:517,w:9,h:4}, {x:1027,y:521,w:17,h:3},
+    {x:1024,y:524,w:25,h:5}, {x:1022,y:529,w:28,h:5},
+    {x:1030,y:534,w:14,h:5},
   ],
   "prism-peony": [
-    {x:1156,y:367,w:39,h:9}, {x:1141,y:375,w:69,h:31},
-    {x:1152,y:405,w:52,h:8}, {x:1157,y:413,w:41,h:9},
+    {x:1168,y:397,w:17,h:3}, {x:1164,y:400,w:24,h:2},
+    {x:1162,y:402,w:28,h:10}, {x:1165,y:412,w:23,h:2},
+    {x:1168,y:414,w:18,h:5},
   ],
   courage: [
     {x:1122,y:85,w:20,h:6}, {x:1104,y:90,w:55,h:26},
@@ -22,10 +25,20 @@ export const courageLandmarks = {
   tree: {x:454,y:510}, gardener: {x:540,y:806}, rabe: {x:1317,y:179},
   courage: {x:1132,y:125}, bridge: {x:914,y:535}, bench: {x:1203,y:714},
   apple: {x:1303,y:418}, spawn: {x:676,y:836}, gate: {x:676,y:906},
-  lily: {x:1032,y:535}, peony: {x:1172,y:395}, flowers: {x:301,y:212},
+  lily: {x:1036,y:538}, peony: {x:1176,y:418}, flowers: {x:301,y:212},
   wreath: {x:297,y:772}, drop: {x:621,y:159}, dew: {x:863,y:178},
   sunset: {x:903,y:655}, firefly: {x:1035,y:745},
 } as const;
+
+// Scale the isolated petals and leaves around their original soil contact.
+function rareBloomBounds([, , , w, h, , nativeY, foot]: AtlasEntry, root: Point) {
+  const pixel = (15 / 16) * .42;
+  return {x:root.x - w * pixel / 2, y:root.y - (foot - nativeY) * pixel, w:w * pixel, h:h * pixel};
+}
+export const courageRareBloomBounds = {
+  "prism-lily": rareBloomBounds(courageBloomFrames["prism-lily"], courageLandmarks.lily),
+  "prism-peony": rareBloomBounds(courageBloomFrames["prism-peony"], courageLandmarks.peony),
+};
 
 // The original garden painting is 1536 × 1024. Trace illustrated boundaries at
 // their source resolution, then project into the same world as actor feet.

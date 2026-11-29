@@ -1,6 +1,7 @@
 import type { Point, Rect } from "./core";
 import type { DepthLayer } from "./world";
 import { courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "./courage-sightline";
+import { courageRareBloomBounds } from "./courage-layout";
 import { courageBloomFrames, couragePlantingFrames, couragePropFrames, type AtlasEntry } from "./courage-planting-frames";
 
 // Source pixels in the 1536 × 1024 painting project directly into the 1440 × 960 world.
@@ -50,15 +51,13 @@ export function paintCourageRollingTrack(c: CanvasRenderingContext2D, atlas: HTM
   paint(c, atlas, rollingTrack);
 }
 
-const rareBlooms = {
-  "prism-lily": makeStamp(courageBloomFrames["prism-lily"]),
-  "prism-peony": makeStamp(courageBloomFrames["prism-peony"]),
-};
-
 export function courageRainbowBloom(id: string, atlas: HTMLImageElement | undefined) {
-  if (!atlas || (id !== "prism-lily" && id !== "prism-peony")) return;
-  const stamp = rareBlooms[id];
-  return { y: stamp.depth, outline: { image: atlas, frame: stamp.frame, scale: 1 / scale }, draw: (c: CanvasRenderingContext2D) => paint(c, atlas, stamp) };
+  if (!atlas?.naturalWidth || (id !== "prism-lily" && id !== "prism-peony")) return;
+  const [, sx, sy, w, h] = courageBloomFrames[id];
+  const bounds = courageRareBloomBounds[id];
+  return {bounds, draw(c: CanvasRenderingContext2D) {
+    c.drawImage(atlas, sx, sy, w, h, bounds.x, bounds.y, bounds.w, bounds.h);
+  }};
 }
 
 export function courageSceneryLayers(atlas: HTMLImageElement | undefined, view: Rect, player: Point,
@@ -79,7 +78,7 @@ export function courageSceneryLayers(atlas: HTMLImageElement | undefined, view: 
 }
 
 const tallFrames = new Map(
-  [...stamps, ...Object.values(rareBlooms)].filter(stamp => courageSightlineNames.has(stamp.name))
+  stamps.filter(stamp => courageSightlineNames.has(stamp.name))
     .map(stamp => [stamp.frame, stamp] as const),
 );
 const stampAlpha = new WeakMap<HTMLImageElement, Map<Stamp, Uint8Array>>();
