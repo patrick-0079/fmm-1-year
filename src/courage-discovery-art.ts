@@ -1,4 +1,5 @@
 import { drawAppleRun } from "./courage-apple-art";
+import type { WorkshopPropPainter } from "./courage-workshop-types";
 import { courageRollingTrackDepth, paintCourageRollingTrack } from "./courage-scenery";
 import type { Point } from "./core";
 import type { World, DepthLayer } from "./world";
@@ -9,6 +10,7 @@ export interface DiscoveryAnimation {
   kind: "straighten" | "tie" | "feed" | "show" | "turn" | "water" | "basket" | "bell";
   elapsed: number;
   duration: number;
+  finishedAtStart: boolean;
 }
 export const birdWatchingPlace = { x: 140, y: 232 };
 const clamp = (v: number) => Math.max(0, Math.min(1,v));
@@ -152,7 +154,7 @@ function sluice(c: Ink, stage: number, motion: DiscoveryAnimation | undefined, t
   }
   c.stroke(); c.strokeStyle="#d6f2df"; c.lineWidth=1.1; c.setLineDash([3,7]); c.lineDashOffset=reduced ? 0 : -time*10; c.stroke();
   c.restore();
-  const wet=stage>=3 ? 1 : ease((p-.58)/.36);
+  const wet=flow && !motion.finishedAtStart ? ease((p-.58)/.36) : 1;
   if(wet) {
     ellipse(c,989,366,13*wet,3.5*wet,"#73563166");
     c.save(); c.translate(984,366); c.scale(wet,wet);
@@ -161,15 +163,15 @@ function sluice(c: Ink, stage: number, motion: DiscoveryAnimation | undefined, t
   }
 }
 
-function appleRun(c: Ink, world: World, stage: number, motion: DiscoveryAnimation | undefined, loaded: boolean, reduced: boolean) {
+function appleRun(c: Ink, world: World, stage: number, motion: DiscoveryAnimation | undefined, loaded: boolean, reduced: boolean, paint: WorkshopPropPainter) {
   const play = motion?.kind === "basket" || motion?.kind === "bell"
     ? {route: motion.kind, fraction: motion.elapsed / motion.duration} : undefined;
-  drawAppleRun(c, {completed:stage >= 2, loaded:loaded || stage === 1, route:play?.route ?? "basket",play,reduced},
-    context => { if (world.courageCanopy) paintCourageRollingTrack(context,world.courageCanopy); });
+  drawAppleRun(c, {completed:play ? !!motion?.finishedAtStart : stage >= 2, loaded:loaded || stage === 1, route:play?.route ?? "basket",play,reduced},
+    context => { if (world.courageCanopy) paintCourageRollingTrack(context,world.courageCanopy); },paint);
 }
 
 export function discoveryLayers(world: World, state: CourageDiscoveryState, playing: ReadonlyMap<CourageDiscoveryId, DiscoveryAnimation>,
-  repeatBirds: boolean, appleLoaded: boolean, reduced: boolean): DepthLayer[] {
+  repeatBirds: boolean, appleLoaded: boolean, reduced: boolean, paint: WorkshopPropPainter): DepthLayer[] {
   const t=world.ambientTime, night=world.currentPhase==="night", view=world.visibleArea;
   const visible=(x:number,y:number) => x>=view.x-130 && y>=view.y-130 && x<=view.x+view.w+130 && y<=view.y+view.h+130;
   const layers: DepthLayer[]=[];
@@ -177,6 +179,6 @@ export function discoveryLayers(world: World, state: CourageDiscoveryState, play
   if(visible(192,187)) layers.push({y:(state["courage-birds"] ? 219 : 224)*.9375+.25,draw:c=>birds(c,world.courageHollyhock,state["courage-birds"]??0,playing.get("courage-birds"),repeatBirds,t,reduced)});
   if(visible(760,143)) layers.push({y:178*.9375+.2,draw:c=>theater(c,!!state["courage-theater"],playing.get("courage-theater"),night,reduced)});
   if(visible(950,330)) layers.push({y:354*.9375+.2,draw:c=>sluice(c,state["courage-sluice"]??0,playing.get("courage-sluice"),t,reduced)});
-  if(visible(1254,523)) layers.push({y:courageRollingTrackDepth(world.player.x)+.2,draw:c=>appleRun(c,world,state["courage-apple-run"]??0,playing.get("courage-apple-run"),appleLoaded,reduced)});
+  if(visible(1254,523)) layers.push({y:courageRollingTrackDepth(world.player.x)+.2,draw:c=>appleRun(c,world,state["courage-apple-run"]??0,playing.get("courage-apple-run"),appleLoaded,reduced,paint)});
   return layers;
 }

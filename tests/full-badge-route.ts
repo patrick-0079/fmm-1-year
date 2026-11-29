@@ -1,5 +1,7 @@
 import { arriveOnShift, scheduledResident } from "./resident-visits";
 import { achievementDefinitions } from "../src/achievements";
+import type { CourageDiscoveryId } from "../src/courage-discovery-state";
+import { birdWatchingPlace } from "../src/courage-discovery-art";
 import { producers } from "../src/star-catalog";
 import { bassScore } from "../src/bass-score";
 import { campEncounterIds } from "../src/camp-encounters";
@@ -56,6 +58,29 @@ export async function verifyFullBadgeRoute(world: World, log: (line: string) => 
   }
   function key(target: Element, value: string, down = true) {
     target.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { key: value, bubbles: true, cancelable: true }));
+  }
+  async function workshop(id: CourageDiscoveryId, keys: [string, number][]) {
+    await interactAt("challenge", id);
+    const stage = el(".garden-workshop-stage");
+    for (const [value, count] of keys) {
+      for (let i = 0; i < count; i++) {
+        key(stage, value);
+        key(stage, value, false);
+      }
+    }
+    if (id === "courage-birds") {
+      expect(!earned(id), "只挂上籽食环时不应取得山雀徽章");
+      const target = world.project(birdWatchingPlace), rect = world.canvas.getBoundingClientRect();
+      const at = {
+        clientX: rect.left + target.x * rect.width / 600,
+        clientY: rect.top + target.y * rect.height / 400,
+        pointerType: "mouse", bubbles: true,
+      };
+      world.canvas.dispatchEvent(new PointerEvent("pointerdown", at));
+      world.canvas.dispatchEvent(new PointerEvent("pointerup", at));
+    }
+    await wait(() => earned(id), "古树花园发现没有取得对应徽章 " + id);
+    closeActivity();
   }
   const action = (prefix: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(".activity-actions button"))
     .find(button => !button.disabled && button.textContent?.startsWith(prefix));
@@ -212,6 +237,12 @@ export async function verifyFullBadgeRoute(world: World, log: (line: string) => 
   }
   closeActivity();
   expect(earned("friends"), "见过 25 位角色后未盖章");
+  await workshop("courage-apple-run", [[" ",1], ["ArrowLeft",4], ["Enter",1], ["ArrowDown",1], [" ",1]]);
+  await workshop("courage-hollyhock", [["ArrowLeft",6], ["ArrowRight",1], ["ArrowLeft",1], ["ArrowRight",1]]);
+  await workshop("courage-theater", [["ArrowRight",26]]);
+  await workshop("courage-birds", [[" ",1], ["ArrowRight",16], ["ArrowUp",5], [" ",1]]);
+  await workshop("courage-sluice", [["ArrowLeft",5], [" ",1], ["ArrowRight",5], [" ",1], ["ArrowUp",3], [" ",1]]);
+  log("在古树花园完成五处发现，逐项核对对应的新徽章");
   await verifyArcadeStamps(world, log);
   await verifyDuelStamp(world);
   log("通过浅笑的邀约入场，按牌面逐回合出牌，赢下星牌首胜章");

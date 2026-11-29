@@ -14,6 +14,8 @@ import { collectHandedLetter, grantDebugLetters, markLetterRead } from "../src/r
 import { rainbowIds } from "../src/rainbow-flowers.ts";
 import { producers } from "../src/star-catalog.ts";
 import { rings } from "../src/astrolabe.ts";
+import { advanceCourageDiscovery, type CourageDiscoveryId } from "../src/courage-discovery-state.ts";
+import { mergeCollections } from "../src/shared-collections.ts";
 
 const empty: AchievementContext = { townTalked: [], owned: [], wearingWreath: false, hasBouquet: false, hasFlowerMap: false, playSeconds: 0 };
 const newGame = () => readProgress(null);
@@ -65,10 +67,10 @@ test("two open books keep the highest single run and show the score that earned 
   }
 });
 
-test("the book starts with 64 unique stamps in five chapters and seals unopened public letters", () => {
+test("the book starts with 69 unique stamps in five chapters and seals unopened public letters", () => {
   const p = newGame(), { entries, fresh } = reconcileAchievements(p, empty);
-  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 8, 21, 6]);
-  assert.equal(new Set(entries.map(e => e.id)).size, 64);
+  assert.deepEqual(achievementChapters.map(c => entries.filter(e => e.chapter === c.id).length), [16, 13, 13, 21, 6]);
+  assert.equal(new Set(entries.map(e => e.id)).size, 69);
   assert.deepEqual(fresh, []);
   assert.ok(entries.every(e => !e.earned && e.current === 0 && e.progressLabel));
   const mail = entries.filter(e => e.chapter === "letters");
@@ -247,6 +249,7 @@ test("every documented stamp can be completed and replay never duplicates receip
   p.residents.welcomeReceived = p.residents.guardianInvited = true;
   p.residents.cake = "eaten";
   p.gardenTape = "carried";
+  p.courageDiscoveries = { "courage-hollyhock": 2, "courage-birds": 2, "courage-theater": 1, "courage-sluice": 3, "courage-apple-run": 2 };
   p.rainbowFlowers = [...rainbowIds];
   p.townKeepsakes.items = [...townInteriorKeys];
   p.creditStars = producers.map(s => s.id);
@@ -256,11 +259,47 @@ test("every documented stamp can be completed and replay never duplicates receip
   for (const l of allLetters) markLetterRead(p.residents, l.id);
   for (const id of Object.keys(ARCADES) as GameId[]) p.arcadeBests[id] = 400;
   const ctx = { ...empty, hasBouquet:true, hasFlowerMap:true, owned:["mikoOutfit"], townTalked: TOWN_NPCS.map(n => n.id), playSeconds: 7 * 24 * 60 };
-  assert.equal(reconcileAchievements(p, ctx).fresh.length, 64);
+  assert.equal(reconcileAchievements(p, ctx).fresh.length, 69);
   assert.deepEqual(reconcileAchievements(p, ctx).fresh, []);
-  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 64);
+  assert.equal(reconcileAchievements(readProgress(JSON.stringify(p)), ctx).entries.filter(e => e.earned).length, 69);
   assert.deepEqual(readAchievementMemory({ earned: ["cake","bad","cake","gifts"] }).earned, ["cake","gifts"]);
   assert.equal(achievementDefinitions.filter(d => d.id.startsWith("ruin-")).length, 5);
+});
+
+test("the five garden workshops stamp only their last action, in any order and once across refreshes", () => {
+  const route: [CourageDiscoveryId, number][] = [
+    ["courage-sluice", 3], ["courage-apple-run", 2], ["courage-theater", 1],
+    ["courage-birds", 2], ["courage-hollyhock", 2],
+  ];
+  let current = newGame();
+  for (const [id, final] of route) {
+    for (let step = 1; step <= final; step++) {
+      advanceCourageDiscovery(current.courageDiscoveries, id, step);
+      assert.deepEqual(reconcileAchievements(current, empty).fresh, step === final ? [id] : []);
+      current = readProgress(JSON.stringify(current));
+      assert.deepEqual(reconcileAchievements(current, empty).fresh, []);
+    }
+    advanceCourageDiscovery(current.courageDiscoveries, id, final);
+    assert.deepEqual(reconcileAchievements(current, empty).fresh, []);
+  }
+  assert.equal(current.achievements.earned.length, 5);
+});
+
+test("a four-discovery save backfills four garden stamps and merges a fifth from another visit", () => {
+  const current = readProgress(JSON.stringify({ ...newGame(), courageDiscoveries: {
+    "courage-apple-run": 2, "courage-sluice": 3, "courage-hollyhock": 2, "courage-theater": 1, "courage-birds": 1,
+  } }));
+  const first = reconcileAchievements(current, empty).fresh;
+  assert.deepEqual(new Set(first), new Set(["courage-apple-run", "courage-sluice", "courage-hollyhock", "courage-theater"]));
+  const other = newGame();
+  advanceCourageDiscovery(other.courageDiscoveries, "courage-birds", 2);
+  mergeCollections(current, other);
+  assert.deepEqual(reconcileAchievements(current, empty).fresh, ["courage-birds"]);
+  mergeCollections(current, other);
+  assert.deepEqual(reconcileAchievements(current, empty).fresh, []);
+  const reloaded = readProgress(JSON.stringify(current));
+  assert.equal(reloaded.achievements.earned.length, 5);
+  assert.deepEqual(reconcileAchievements(reloaded, empty).fresh, []);
 });
 
 test("persistent story and inventory receipts backfill gifts while a reserved cake and an unanswered camp stay pending", () => {

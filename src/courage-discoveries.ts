@@ -2,7 +2,7 @@ import type { Activities } from "./activities";
 import type { Hotspot } from "./maps";
 import type { World } from "./world";
 import { sfx } from "./sound";
-import { isCourageDiscovery, type CourageDiscoveryId, type CourageDiscoveryState } from "./courage-discovery-state";
+import { discoveryFinished, isCourageDiscovery, type CourageDiscoveryId, type CourageDiscoveryState } from "./courage-discovery-state";
 import { birdWatchingPlace, discoveryLayers, type DiscoveryAnimation } from "./courage-discovery-art";
 import { createWaterAppleGame } from "./courage-water-apple-game";
 import { bellStrike } from "./courage-apple-track";
@@ -25,7 +25,7 @@ export class CourageDiscoveries {
     private advance:(id:CourageDiscoveryId,step:number)=>void) {
     const depth=world.getDepthLayers, tick=world.onTick;
     world.getDepthLayers=()=>world.scene==="challenge"
-      ? [...depth(),...discoveryLayers(world,this.read(),this.playing,this.repeatBirds,this.appleLoaded,this.reduced.matches)] : depth();
+      ? [...depth(),...discoveryLayers(world,this.read(),this.playing,this.repeatBirds,this.appleLoaded,this.reduced.matches,drawWorkshopProp)] : depth();
     world.onTick=(dt,t)=>{
       tick(dt,t);
       if(dt>0 && world.scene==="challenge" && !world.busy && (!world.paused || activities.gardenWorkshopOpen))this.tick(dt);
@@ -34,13 +34,15 @@ export class CourageDiscoveries {
   leave() { this.playing.clear(); this.repeatBirds=false; this.appleLoaded=false; }
 
   private play(id:CourageDiscoveryId, kind:DiscoveryAnimation["kind"]) {
-    this.playing.set(id,{kind,elapsed:0,duration:durations[kind]});
+    this.playing.set(id,{kind,elapsed:0,duration:durations[kind],finishedAtStart:discoveryFinished(this.read(),id)});
   }
   private tick(dt:number) {
     const w=this.world;
     if(!w.paused && (this.read()[birds]===1 || this.repeatBirds) && !this.playing.has(birds) &&
       Math.hypot(w.player.x-birdWatchingPlace.x,w.player.y-birdWatchingPlace.y)<=20) {
-      this.repeatBirds=false; this.play(birds,"feed");
+      this.repeatBirds=false;
+      this.play(birds,"feed");
+      this.advance(birds,2);
     }
     for(const [id,m] of this.playing) {
       const previous=m.elapsed;
@@ -48,19 +50,16 @@ export class CourageDiscoveries {
       if(m.kind==="bell" && previous<m.duration*bellStrike && m.elapsed>=m.duration*bellStrike)sfx("checkpoint");
       if(m.elapsed<m.duration)continue;
       this.playing.delete(id);
-      if(m.kind==="feed" || m.kind==="basket" || m.kind==="bell")this.advance(id,2);
-      if(m.kind==="water")this.advance(id,3);
     }
   }
   interact(spot:Hotspot) {
     const id=spot.id;
     if(this.world.scene!=="challenge" || !isCourageDiscovery(id))return false;
-    if(this.playing.has(id) && ["feed","water","basket","bell"].includes(this.playing.get(id)!.kind))return true;
     const saved=this.read()[id] ?? 0;
     let game:WorkshopGame;
     if(id==="courage-hollyhock") {
       game=flowerGame(saved,drawWorkshopProp,step=>{
-        this.advance(id,step); this.play(id,step===1?"straighten":"tie");
+        this.play(id,step===1?"straighten":"tie"); this.advance(id,step);
       });
     } else if(id===birds) {
       game=birdGame(saved,drawWorkshopProp,()=>{
@@ -74,9 +73,10 @@ export class CourageDiscoveries {
     } else {
       game=createWaterAppleGame(id,saved,(motion,step)=>{
         if(motion==="load") { this.appleLoaded=true; this.advance(id,step); return; }
-        if(motion==="turn")this.advance(id,step);
         if(motion==="basket" || motion==="bell")this.appleLoaded=false;
         this.play(id,motion);
+        // The move is already irreversible. A map change or reload may skip its animation.
+        this.advance(id,step);
       },drawWorkshopProp,this.appleLoaded);
     }
     this.activities.workbench(game.title,(root,status)=>mountGardenWorkshop(root,status,this.world,id,game),"garden-workshop");

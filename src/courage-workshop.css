@@ -14,7 +14,8 @@
 }
 .activity-hud[data-mode="garden-workshop"] .activity-close {
   grid-area: close; justify-self: end; align-self: center; margin: 2px 6px;
-  min-height: 29px; padding: 3px 10px; color: #5c5540; background: #fff9ea; border: 1px solid #baad8f; border-radius: 16px;
+  min-height: 30px; padding: 3px 10px; color: #5c5540; background: #fff9ea; border: 1px solid #baad8f; border-radius: 16px;
+  font: 600 clamp(12px, 1.7cqw, 15px)/1.25 system-ui,sans-serif;
 }
 .activity-hud[data-mode="garden-workshop"] .activity-actions {
   grid-area: scene; display: block; padding: 0; margin: 0; min-width: 0; line-height: 0;
@@ -24,5 +25,22 @@
 .garden-workshop-stage:focus-visible { outline: 2px solid #f2d785; outline-offset: -3px; }
 .activity-hud[data-mode="garden-workshop"] .activity-status {
   grid-area: hint; display: block; padding: .45em .85em; margin: 0; text-align: left; color: #4e503b;
-  font: 500 clamp(11px, 1.8cqw, 15px)/1.45 system-ui,sans-serif;
+  font: 500 clamp(12px, 1.8cqw, 15px)/1.45 system-ui,sans-serif;
+}
+.scene-wrap .activity-hud[data-mode="garden-workshop"][data-workshop-finished] {
+  grid-template-areas: "title close" "scene scene" "hint replay";
+}
+.activity-hud[data-workshop-finished] .activity-status { align-self: center; color: #375335; }
+.activity-hud[data-workshop-finished] .activity-close {
+  color: #fff9e8; border-color: #536847; background: #536847;
+}
+.activity-hud .garden-replay {
+  grid-area: replay; align-self: center; margin: 4px 7px 4px 0; padding: 4px 8px;
+  font: inherit; font-size: clamp(12px, 1.7cqw, 14px); color: #674b32;
+  background: #fcf2df; border: 1px solid #bfaa8a; border-radius: 5px; cursor: pointer;
+}
+.activity-hud .garden-replay[hidden] { display: none; }
+@media (pointer: coarse) {
+  .activity-hud[data-mode="garden-workshop"] .activity-close,
+  .activity-hud[data-mode="garden-workshop"] .garden-replay { min-height: 34px; }
 }

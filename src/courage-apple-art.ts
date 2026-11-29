@@ -57,13 +57,10 @@ function frontRails(c:Ink,route:AppleRoute) {
   else line(c,"M1306.3 523.4 L1338.6 530.1","#a37547",1.4);
 }
 
-function finishedSign(c:Ink,progress:number) {
+function finishedSign(c:Ink,progress:number,paint:WorkshopPropPainter) {
   if(progress<=0)return;
-  c.save();c.translate(1231,526.5);c.scale(1,progress);
-  line(c,"M0 0 l0 8","#725438",1.4);
-  fill(c,"M-6.2 -9.4 Q-7.4 -10.6 -5.1 -11.1 L6.6 -11.1 Q8 -11.1 8 -9.3 L8 -1.1 Q8 .4 6.4 .4 L-5.5 .4Q-6.7 .2 -6.7 -1Z",shade(c,-11,12,"#e8c88c","#cba56b","#b18953"),"#795a38",.68);
-  fill(c,"M.3 -6.8 Q3 -8.5 4.1 -6.1 Q5 -3.1 1.6 -2.2 Q-.1 -2.7 -1 -2.2 Q-4.2 -4 -3.4 -6.4 Q-2.3 -8 .3 -6.8Z","#b36542");
-  line(c,"M.4 -7 Q0 -9 1.8 -9","#657747",.85);c.restore();
+  c.save();c.translate(1231,535);c.scale(1,progress);
+  paint(c,"appleSign",-11,-20.6,22);c.restore();
 }
 
 export interface ApplePlayback { route:AppleRoute; fraction:number }
@@ -82,7 +79,7 @@ interface RollView {
   paintProp?: WorkshopPropPainter;
 }
 
-export function drawAppleRun(c:Ink,view:RollView,repaint:(c:Ink)=>void) {
+export function drawAppleRun(c:Ink,view:RollView,repaint:(c:Ink)=>void,paintSign:WorkshopPropPainter) {
   const {play,route}=view;
   const progress=play?.fraction??0;
   const at=view.dragging ?? (play ? applePosition(play.route,progress) : view.loaded ? appleStart : appleInBasket);
@@ -115,20 +112,25 @@ export function drawAppleRun(c:Ink,view:RollView,repaint:(c:Ink)=>void) {
     if(!view.reduced)line(c,`M1349 ${494-impact*2} q2.5 2.7 1.3 5.3`,"#eec364",1);
     c.restore();
   }
-  finishedSign(c,view.completed?1:play ? Math.min(1,Math.max(0,(progress-.941)/.055)):0);
+  finishedSign(c,view.completed?1:play ? Math.min(1,Math.max(0,(progress-.941)/.055)):0,paintSign);
 }
 
 // A larger drawing of the same apparatus is used by the directly playable
 // close-up. The track centres, moving apple and occlusion paths are shared.
 export function closeupAppleFurniture(c:Ink,paintProp:WorkshopPropPainter,bellAngle:number) {
-  oval(c,1266,552.3,89,7.4,"#51472c22");
+  function timber(x:number,y:number,toX:number,toY:number,width:number) {
+    c.save();c.translate(x,y);
+    c.rotate(Math.atan2(toY-y,toX-x)-Math.PI/2);
+    paintProp(c,"oakPost",-width/2,0,width,Math.hypot(toX-x,toY-y));
+    c.restore();
+  }
+  const contact=c.createRadialGradient(0,0,0,0,0,1);
+  contact.addColorStop(0,"#59432f57");contact.addColorStop(1,"#59432f00");
+  c.save();c.translate(1272,549.5);c.scale(92,8.6);
+  c.fillStyle=contact;c.fillRect(-1,-1,2,2);c.restore();
   for(const [x,y,h] of [[1184,487,50],[1191,485,48],[1244,499,39],[1227,518,32],[1301,524,30],[1311,517,31]]) {
-    c.save();
-    const leg=new Path2D(`M${x-2} ${y} l4 -.8 .3 ${h} -3.2 1.1Z`);c.clip(leg);
-    // Use the painted oak face for the grain of the upright timber as well.
-    c.translate(x+2,y);c.rotate(Math.PI/2);
-    paintProp(c,"channel",-h*.09,-h*.22,h*1.19,h*.32);c.restore();
-    line(c,`M${x+1.7} ${y+2} l.3 ${h-3}`,"#6e513e",.62);
+    oval(c,x+1,y+h,3.9,1.1,"#66513839");
+    timber(x,y,x+.3,y+h,4.4);
   }
   function openChute(x:number,y:number,width:number,height:number,slope:number) {
     c.save();c.translate(x,y);c.transform(1,slope,0,1,0,0);
@@ -139,9 +141,11 @@ export function closeupAppleFurniture(c:Ink,paintProp:WorkshopPropPainter,bellAn
   }
   openChute(1222,497.5,93,24,.154);
   openChute(1178.6,470.7,80.5,23.6,.222);
-  line(c,"M1320.6 545.8 L1320.4 483.7 Q1320 477.2 1326.2 476.5 Q1338.1 476.2 1338.2 482.5","#6c5036",3.5);
-  line(c,"M1320.3 543.4 L1320.1 483.8 Q1320 477.4 1326.2 477.2 Q1336.1 477.5 1337.3 482.1","#c79861",1.3);
-  line(c,"M1338.2 481.7 L1338.6 486","#775b38",1.2);
+  timber(1320.4,476.3,1320.5,545.8,5);
+  timber(1321,490,1333,478,2.8);
+  timber(1318.7,478,1339.9,478,4);
+  oval(c,1320.6,478.2,.68,.7,"#855e34");oval(c,1331.9,478.5,.57,.57,"#78582f");
+  line(c,"M1338.3 479.3 q-1 2.9 -.2 5 q.7 1.1 1.5 -.3","#775b38",1.05);
   c.save();c.translate(1338.6,484);c.rotate(bellAngle);
   paintProp(c,"bell",-8.8,0,17.6);c.restore();
   paintProp(c,"basket",1320.1,521.85,43);

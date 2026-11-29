@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "../src/courage-sightline.ts";
 import { courageBloomFrames, couragePlantingFrames, couragePropFrames, type AtlasEntry } from "../src/courage-planting-frames.ts";
+import { canStand } from "../src/core.ts";
+import { scenes } from "../src/maps.ts";
 import { courageLandmarks, courageRareBloomBounds } from "../src/courage-layout.ts";
 
 const atlasFile = fileURLToPath(new URL("../src/assets/courage-canopy.webp", import.meta.url));
@@ -53,7 +55,7 @@ test("every courage foreground frame fits the atlas and painting, with a clear s
   }
 });
 
-test("climbing spikes, iris bouquets, hedge daisies and seedbed stones keep their painted gaps", async () => {
+test("climbing spikes, iris bouquets and hedge daisies keep their painted gaps", async () => {
   const { data, info: { width } } = await decoded;
   function alphaAt(frame: AtlasEntry, px: number, py: number) {
     const [, sx, sy, w, h, x, y] = frame;
@@ -85,9 +87,22 @@ test("climbing spikes, iris bouquets, hedge daisies and seedbed stones keep thei
   for (const [x, y] of [[563, 905], [561, 910], [566, 913]]) {
     assert.ok(groupAlpha("gate-west-", x, y) < 8, "dirt path behind the south planting");
   }
-  assert.ok(groupAlpha("seed", 438, 862) > 220, "near stone rim");
-  assert.ok(groupAlpha("seed", 433, 892) < 8, "grass beside the stone rim");
-  assert.ok(groupAlpha("seed", 476, 837) < 8, "exposed soil between seedlings");
+
+});
+
+test("the nursery and raised rocks stay in the ground painting and block the player's feet", () => {
+  assert.ok(couragePlantingFrames.every(([name]) => !name.startsWith("seed-") && !name.startsWith("garden-rock-")));
+  const garden = scenes.challenge;
+  const stand = (x: number, y: number) => canStand({x,y}, garden.walls, garden.bounds, garden.floor, garden.surfaces);
+  for (const [x, y] of [
+    [408,817], [447,789], [496,805], // nursery rim, soil and basket
+    [749,745], [735,689], [791,759], [861,694], [912,806], // both banks of the lower bend
+    [50,279], [281,194], [617,106], [640,169], [916,353], [1140,544], [1158,560], [1198,561],
+    [290,774], [1054,280], [1006,352], [1074,333], [956,424], [936,446], [976,485], [959,603],
+  ]) assert.equal(stand(x,y), false, "walkable painted stone or nursery at " + [x,y]);
+  for (const [x, y] of [[675,837], [391,819], [438,836], [483,744], [526,808], [914,535], [697,756], [212,212]]) {
+    assert.equal(stand(x,y), true, "lost path beside the nursery, bridge or rocks at " + [x,y]);
+  }
 });
 
 test("the two collectible garden flowers keep their original roots while the ground painting fits below the knees", () => {

@@ -93,3 +93,45 @@ test("keyboard completes the water channels and can resume at either seated sock
   gate.key("ArrowUp");gate.key("Enter");assert.deepEqual(gate.receipt,[]);
   gate.key("ArrowUp");gate.key("ArrowUp");gate.key("Enter");assert.deepEqual(gate.receipt,["water:3"]);
 });
+
+test("sluice releases once, gives a closing message for either input, and restores that ending on reload",()=>{
+  const {game,key,receipt}=workshop("courage-sluice",2);
+  for(let i=0;i<3;i++)key("ArrowUp");
+  key("Enter");
+  assert.deepEqual(receipt,["water:3"]);
+  assert.equal(game.finished,false);
+  game.update!(2.81,false);
+  const restored=workshop("courage-sluice",3).game;
+  for(const water of [game,restored]){
+    assert.equal(water.finished,true);
+    assert.match(water.hint(false),/引水完成/);
+    assert.equal(water.hint(false),water.hint(true));
+    assert.doesNotMatch(water.hint(true),/按|松手|提起|再玩/);
+    water.key("ArrowUp",true);
+    assert.equal(water.finished,true,"a held key cannot restart a finished game");
+    water.replay();
+    assert.equal(water.finished,false);
+    assert.match(water.hint(false),/铜横柄/);
+  }
+  assert.equal(receipt.length,1);
+});
+
+test("each apple route ends in the basket and reopening or choosing replay issues no receipts",()=>{
+  for(const direction of ["ArrowUp","ArrowDown"]){
+    const {game,key,receipt}=workshop("courage-apple-run",1);
+    key(direction);key("Enter");
+    assert.equal(receipt.length,1);
+    assert.equal(game.finished,false);
+    game.update!(2.11,false);
+    assert.equal(game.finished,true);
+    assert.match(game.hint(false),/藤篮/);
+    assert.equal(game.hint(false).includes("铜铃"),direction==="ArrowUp");
+    const restored=workshop("courage-apple-run",2);
+    assert.equal(restored.game.finished,true);
+    assert.match(restored.game.hint(true),/木牌/);
+    restored.game.replay();
+    assert.equal(restored.game.finished,false);
+    assert.match(restored.game.hint(true),/拿起木苹果/);
+    assert.deepEqual(restored.receipt,[]);
+  }
+});

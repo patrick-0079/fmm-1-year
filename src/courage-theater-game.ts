@@ -4,39 +4,25 @@ import type { WorkshopGame, WorkshopPropPainter } from "./courage-workshop-types
 const pivot = {x:417,y:155}, radius = 40, turn = Math.PI * 2;
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
-// The silhouette grows directly with the paper roller, including while rewinding.
-function shadow(c:CanvasRenderingContext2D, progress:number, night:boolean) {
-  c.save();
-  c.translate(251,198);
-  c.fillStyle = night ? "#795039" : "#68523d";
-  c.strokeStyle = c.fillStyle;
-  c.shadowColor = "#825e3f60"; c.shadowBlur = 2;
-  c.lineCap = "round"; c.lineWidth = 3;
-  c.beginPath(); c.ellipse(0,0,6,3,-.34,0,turn); c.fill();
-  const growth=clamp(progress/.7), y=-86*growth;
-  c.beginPath(); c.moveTo(0,1); c.quadraticCurveTo(-12*growth,y*.55,4*growth,y); c.stroke();
-  for (let i=0; i<4; i++) {
-    const amount=clamp((progress-.16-i*.105)/.2);
-    if (!amount) continue;
-    c.save(); c.translate(-3,-15-i*12); c.scale((i%2?1:-1)*amount,amount);
-    c.beginPath(); c.moveTo(0,0); c.bezierCurveTo(2,-7,5,-13,10,-15);
-    c.lineTo(10,-13); c.lineTo(15,-17); c.lineTo(16,-15); c.quadraticCurveTo(22,-18,29,-18);
-    c.quadraticCurveTo(23,-9,19,-7); c.lineTo(20,-6); c.quadraticCurveTo(12,-1,0,0); c.fill();
-    c.save(); c.strokeStyle="#d2aa72"; c.globalAlpha=.66; c.lineWidth=.9;
-    c.beginPath(); c.moveTo(3,-2); c.quadraticCurveTo(13,-9,24,-15); c.stroke(); c.restore(); c.restore();
-  }
-  const blossom=clamp((progress-.64)/.36);
-  if(blossom) {
-    c.save(); c.translate(4,y); c.scale(blossom,blossom);
-    for(let i=0;i<6;i++) {
-      c.rotate(turn/6);
-      c.beginPath(); c.moveTo(0,0); c.bezierCurveTo(-13,-8,-13,-21,-6,-22);
-      c.quadraticCurveTo(-2,-24,0,-20); c.bezierCurveTo(6,-27,14,-17,7,-7); c.closePath(); c.fill();
-      c.save(); c.strokeStyle="#d2aa72"; c.lineWidth=.9; c.globalAlpha=.58;
-      c.beginPath(); c.moveTo(0,-4); c.quadraticCurveTo(-2,-11,-4,-16);
-      c.moveTo(1,-5); c.quadraticCurveTo(3,-11,5,-14); c.stroke(); c.restore();
-    }
-    c.fillStyle="#d9ae6f"; c.beginPath(); c.arc(0,0,4,0,turn); c.fill(); c.restore();
+// The puppet is hinged where the calyx meets the stem. Both halves share the
+// same paper cutting, so the open flower also lines up when the reel rewinds.
+const bloomOutline="M-1 -1 H225 V146 H166 Q125 151 93 119 L85 116 L57 122 L4 123 Z";
+let foliage: Path2D | undefined, flowerHead: Path2D | undefined;
+function shadow(c:CanvasRenderingContext2D, progress:number, night:boolean, paint:WorkshopPropPainter) {
+  const growth=clamp(progress/.74), opening=clamp((progress-.54)/.46);
+  c.save();c.translate(251,200);
+  c.globalCompositeOperation="multiply";
+  c.globalAlpha=night?.88:.78;
+  c.shadowColor="#79502d49";c.shadowBlur=1.2;
+  c.fillStyle="#76583c";c.beginPath();c.ellipse(0,0,5.4,2.7,-.32,0,turn);c.fill();
+  if(growth>0) {
+    c.scale(.315*growth,.315*growth);c.translate(-101,-359);
+    foliage ??= new Path2D("M-2 -2 H226 V362 H-2 Z "+bloomOutline);
+    flowerHead ??= new Path2D(bloomOutline);
+    c.save();c.clip(foliage,"evenodd");paint(c,"puppet",0,0,224,360);c.restore();
+    c.translate(90,116);c.rotate((1-opening)*-.34);
+    c.scale(.08+.92*opening,.17+.83*opening);c.translate(-90,-116);
+    c.clip(flowerHead);paint(c,"puppet",0,0,224,360);
   }
   c.restore();
 }
@@ -54,25 +40,31 @@ export function theaterGame(seen:boolean, night:boolean, paint: WorkshopPropPain
   const angleAt=(p:Point)=>Math.atan2(p.y-pivot.y,p.x-pivot.x);
   return {
     title:"花影小剧场",
+    get finished() { return ended; },
+    replayLabel:"再放一场",
+    replay() { rotation=0; ended=false; caught=undefined; freshGrip=false; },
     hint(keys) {
-      if(ended)return keys ? "幕上的花开了。按 → 从种子再放一场，按 ← 倒放。" : "花开了。顺时针可以从头再放，反转木柄可以倒放。";
+      if(ended)return "幕上的花开了。花影停在最后一幕，这场戏演完了。";
       return keys ? "按住 → 转动木柄，按 ← 倒卷，看看影子怎样开花。" : "握住右侧木柄绕轴转一圈。慢慢转，看种子发芽、长叶、开花。";
     },
     draw(c) {
-      // A fixed bearing connects the crankshaft to the right post of the stage.
-      const bearing=c.createLinearGradient(0,142,0,172);
-      bearing.addColorStop(0,"#e3ad5d"); bearing.addColorStop(.24,"#a96d32"); bearing.addColorStop(1,"#654429");
-      c.fillStyle=bearing; c.beginPath(); c.moveTo(389,137); c.lineTo(421,145);
-      c.quadraticCurveTo(431,153,421,164); c.lineTo(392,179); c.closePath(); c.fill();
-      c.strokeStyle="#664826"; c.lineWidth=1.2; c.stroke();
+      // The bearing is bolted to the right-hand stile under the moving crank.
+      c.save();c.beginPath();c.roundRect(388,148,30,16,4);c.clip();
+      paint(c,"channel",382,113,50,53);c.restore();
+      c.save();c.beginPath();c.ellipse(pivot.x,pivot.y,10,9,0,0,turn);c.clip();
+      paint(c,"socket",pivot.x-19.1,pivot.y-8.2,37,45);c.restore();
       paint(c,"theater",92,17,322);
       if(night) {
-        c.save(); c.fillStyle="#ffc25a43"; c.fillRect(143,82,220,127); c.restore();
+        const lamp=c.createRadialGradient(249,157,8,249,157,81);
+        lamp.addColorStop(0,"#ffe2a696");lamp.addColorStop(.67,"#ffdc8633");lamp.addColorStop(1,"#ffdc8600");
+        c.fillStyle=lamp;c.fillRect(167,75,164,137);
       }
-      shadow(c,rotation/turn,night);
+      shadow(c,rotation/turn,night,paint);
       c.save(); c.translate(pivot.x,pivot.y);
-      c.lineWidth=2; c.strokeStyle="#ffe1a791"; c.setLineDash([3,6]);
-      c.beginPath(); c.arc(0,0,radius,0,turn); c.stroke(); c.setLineDash([]);
+      if(!ended) {
+        c.lineWidth=2; c.strokeStyle="#ffe1a791"; c.setLineDash([3,6]);
+        c.beginPath(); c.arc(0,0,radius,0,turn); c.stroke(); c.setLineDash([]);
+      }
       c.rotate(rotation); paint(c,"crank",-9,-10,60); c.restore();
     },
     pointer(kind,p) {

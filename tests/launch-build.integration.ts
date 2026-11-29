@@ -140,7 +140,7 @@ test("switching full → invitation → full cleans the deployed directory", asy
   assert.deepEqual(entries.find(([file]) => file.startsWith("assets/rainbow-flowers-v15-"))?.[2], ["*"]);
   assert.deepEqual(entries.find(([file]) => file.startsWith("assets/courage-paper-scenes-"))?.[2], ["*"]);
   assert.deepEqual(entries.find(([file]) => file.startsWith("assets/courage-paper-garden-"))?.[2], ["*"]);
-  for (const prefix of ["courage-garden", "courage-canopy", "courage-hollyhock", "courage-workshop-gardens", "courage-workshop-tools"])
+  for (const prefix of ["courage-garden", "courage-canopy", "courage-hollyhock", "courage-workshop-gardens", "courage-workshop-tools", "courage-workshop-fittings"])
     assert.deepEqual(entries.find(([file]) => file.startsWith("assets/" + prefix + "-"))?.[2], ["challenge"]);
   const npcScenes = entries.find(([file]) => file.startsWith("assets/town-npcs-"))?.[2];
   assert.ok(npcScenes?.includes("town") && !npcScenes.includes("town-radio"));

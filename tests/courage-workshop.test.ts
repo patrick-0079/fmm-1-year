@@ -77,3 +77,25 @@ test("shadow puppets follow the crank, rewind, and hold their flowering frame wh
   theater.key("ArrowRight",false);
   assert.doesNotMatch(theater.hint(true),/幕上的花开了/);
 });
+
+test("completed flower, birds and theater reopen at their endings and keep replay separate",()=>{
+  const receipts:number[]=[];
+  const flower=flowerGame(2,paint,n=>receipts.push(n));
+  assert.equal(flower.finished,true);
+  flower.replay();
+  assert.equal(flower.finished,true);
+  assert.deepEqual(receipts,[]);
+  const waiting=birdGame(1,paint,()=>assert.fail("reading the stump directions must not complete the event"));
+  assert.equal(waiting.finished,false);
+  assert.match(waiting.hint(false),/矮树墩/);
+  let visits=0;
+  const birds=birdGame(2,paint,()=>visits++);
+  assert.equal(birds.finished,true);
+  assert.equal(visits,0);
+  birds.replay();
+  assert.equal(visits,1);
+  const theater=theaterGame(true,false,paint,()=>assert.fail("starting another show is not a completion"));
+  assert.equal(theater.finished,true);
+  theater.replay();
+  assert.equal(theater.finished,false);
+});

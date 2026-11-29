@@ -415,7 +415,7 @@ export const scenes: Record<SceneId, Scene> = {
       { id:"dew", title:"清晨彩蛋 · 晨露花", ...courageLandmarks.dew,
         approach:{x:865,y:202}, radius:45, markerOffset:35, color:"#b5e2e6" },
       { id:"sunset", title:"黄昏彩蛋 · 金色小纸船", ...courageLandmarks.sunset,
-        approach:{x:945,y:659}, radius:54, color:"#edc375" },
+        approach:{x:948,y:652}, radius:54, color:"#edc375" },
       { id:"firefly", title:"星夜彩蛋 · 萤火心愿", ...courageLandmarks.firefly,
         approach:{x:1038,y:768}, radius:48, color:"#e8dd8f" },
       ...courageActivities,

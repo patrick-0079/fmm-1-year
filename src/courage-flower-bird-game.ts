@@ -12,7 +12,12 @@ function guide(c: CanvasRenderingContext2D, p: Point, radius: number) {
 }
 function cord(c: CanvasRenderingContext2D, points: Point[], width: number) {
   c.lineCap = "round"; c.lineJoin = "round"; c.beginPath();
-  points.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
+  c.moveTo(points[0].x,points[0].y);
+  for (let i=1;i<points.length;i++) {
+    const a=points[i-1], b=points[i];
+    const slack=Math.min(13,Math.abs(b.x-a.x)*.08);
+    c.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2+slack,b.x,b.y);
+  }
   c.strokeStyle = "#705239"; c.lineWidth = width + 1.6; c.stroke();
   c.strokeStyle = "#e6c797"; c.lineWidth = width; c.stroke();
   c.strokeStyle = "#fff0ca"; c.setLineDash([2, 4]); c.lineWidth = 1; c.stroke(); c.setLineDash([]);
@@ -21,7 +26,7 @@ function cord(c: CanvasRenderingContext2D, points: Point[], width: number) {
 export function flowerGame(saved: number, paint: WorkshopPropPainter, advance: (step: number) => void): WorkshopGame {
   const root = {x:267, y:242}, loose = {x:147, y:207};
   const support = {x:272,y:74};
-  const wraps = [{x:294,y:148}, {x:253,y:137}, {x:290,y:133}];
+  const wraps = [{x:294,y:164}, {x:253,y:153}, {x:290,y:149}];
   let stage = saved, angle = stage ? 0 : 1.04, next = 0, sway = 0;
   let hand: Point | undefined, gripAngle = angle;
   let gripOffset = {x:0,y:0};
@@ -30,29 +35,27 @@ export function flowerGame(saved: number, paint: WorkshopPropPainter, advance: (
   function tied() { hand = undefined; stage = 2; sway = 1; advance(2); }
   return {
     title: "扶起蜀葵",
+    get finished() { return stage === 2; },
+    replayLabel: "轻碰花穗",
+    replay() { sway=1; },
     hint(keys) {
-      if (stage === 2) return keys ? "绳结系好了。按空格轻碰花穗。" : "棉绳已经系紧。碰一碰花穗，看它轻轻弹起。";
+      if (stage === 2) return "蜀葵扶好了。棉绳托住花茎，粉色花穗在风里轻轻摇晃。";
       if (!stage) return keys ? "按 ← 慢慢扶起花茎，靠到竹架上。" : "捧住倒下的粉色花穗，向左上方扶到竹架旁。";
       return keys ? ["按 → 把棉绳送到竹架边。", "按 ← 绕过花茎。", "按 → 拉紧绳结。"][next]
         : next ? "跟着亮起的位置绕过花茎，再把绳尾拉紧。" : "从线轴拖出棉绳，沿亮点绕过花茎和竹架。";
     },
     draw(c) {
       c.save();
-      c.lineCap = "round";
-      for (const [x,y,tx,ty] of [[276,243,280,35],[213,237,280,88]]) {
-        const poles = c.createLinearGradient(x-3,0,x+4,0);
-        poles.addColorStop(0,"#725e35"); poles.addColorStop(.5,"#d4b47a"); poles.addColorStop(1,"#977641");
-        c.strokeStyle = poles; c.lineWidth = 6; c.beginPath(); c.moveTo(x,y); c.lineTo(tx,ty); c.stroke();
-        for(let i=1; i<6; i++) {
-          const k=i/6, a=x+(tx-x)*k, b=y+(ty-y)*k;
-          c.fillStyle="#817048"; c.fillRect(a-3.4,b,6.8,2);
-        }
-      }
+      paint(c,"bamboo",190,34,95);
+      const contact=c.createRadialGradient(0,0,0,0,0,1);
+      contact.addColorStop(0,"#5239216b");contact.addColorStop(1,"#52392100");
+      c.save();c.translate(104,228);c.scale(44,6);
+      c.fillStyle=contact;c.fillRect(-1,-1,2,2);c.restore();
       paint(c,"spool",62,181,88);
       c.save(); c.translate(root.x,root.y); c.rotate(angle + Math.sin(sway*12)*sway*.065);
       paint(c,"flower",-47,-199,94,199); c.restore();
       if (stage === 2) {
-        cord(c,[{x:258,y:140},{x:280,y:138},{x:282,y:133},{x:261,y:137},{x:276,y:142},{x:288,y:150}],3);
+        paint(c,"cottonKnot",261,164,20);
       } else if (stage === 1) {
         cord(c,[loose,...wraps.slice(0,next),hand ?? {x:loose.x+9,y:loose.y+4}],2.8);
         guide(c,hand || next ? wraps[next] : loose,9);
@@ -108,8 +111,12 @@ export function birdGame(saved: number, paint: WorkshopPropPainter, hang: () => 
   function place() { held=false; perched=true; hang(); }
   return {
     title: "山雀来吃饭",
+    get finished() { return saved === 2; },
+    replayLabel: "再看山雀",
+    replay: place,
     hint(keys) {
-      if(perched) return keys ? "食环挂好了。按 ↓ 退回林间，再走到矮树墩旁看鸟。" : "轻向下拉一拉食环，再走到树墩旁等山雀。";
+      if(saved===2) return "两只山雀都来过了。枝头留着食环，鸟儿还会回来。";
+      if(perched) return "食环已经挂好。收起近景，走到鸟架左下方的矮树墩旁等山雀。";
       if(keys) {
         if(!held)return "按空格拿起树墩上的籽食环。";
         if(distance(loop,twig)<31)return "绳圈对准枝钩了，按空格挂稳。";
@@ -122,18 +129,30 @@ export function birdGame(saved: number, paint: WorkshopPropPainter, hang: () => 
     },
     draw(c,t) {
       c.save();
-      c.strokeStyle="#745535"; c.lineWidth=3; c.lineCap="round";
-      c.beginPath(); c.moveTo(397,44); c.quadraticCurveTo(386,45,twig.x,twig.y); c.stroke();
+      const branch=new Path2D("M405 41 Q397 44 393 46 Q388 49 386 56 Q384 60 382 55 Q383 57 384 54 Q386 48 391 45 L388 40 L393 44 Q400 40 405 41Z");
+      c.fillStyle="#6a4a2c";c.fill(branch);
+      c.strokeStyle="#d4a065";c.lineWidth=1;c.lineCap="round";
+      c.beginPath();c.moveTo(400,42);c.quadraticCurveTo(389,46,386,51);c.stroke();
       if(!perched && !held) {
-        c.save(); c.translate(stump.x,stump.y+20); c.rotate(-.14);
-        paint(c,"ring",-27,-12,54,28); c.restore();
+        c.save();c.translate(stump.x,stump.y+21);c.rotate(-.06);
+        c.fillStyle="#50371d42";c.beginPath();c.ellipse(0,2,26,6,0,0,2*Math.PI);c.fill();
+        paint(c,"restingRing",-26,-30,52);c.restore();
       } else {
         const at=perched ? twig : loop;
         c.save(); c.translate(at.x,at.y); if(perched)c.rotate(Math.sin(t*1.6)*.023);
-        paint(c,"ring",-25,-3,50); c.restore();
+        paint(c,"ring",-25,-3,50);
+        if(saved===2){
+          // Both feet grip the near edge and follow the swinging seed ring.
+          c.save();c.translate(-19,38);
+          c.rotate(.055+.045*Math.sin(t*3));paint(c,"bird",-32,-37,50);c.restore();
+        }
+        c.restore();
       }
       if(!perched) guide(c,twig,10);
-      if(saved===2) { paint(c,"bird",twig.x-64,twig.y+1,53); }
+      if(saved===2){
+        c.save();c.translate(477,62);c.scale(-1,1);c.rotate(-.06);
+        paint(c,"bird",-25,-29,39);c.restore();
+      }
       c.restore();
     },
     pointer(kind,p) {

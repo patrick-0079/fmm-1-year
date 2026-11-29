@@ -4,6 +4,7 @@ import { REAL_MINUTES_PER_DAY } from "./day.ts";
 import { ARCADES, TOWN_NPCS } from "./town-data.ts";
 import { earnedSeals, rings, seals } from "./astrolabe.ts";
 import { rainbowFlowers } from "./rainbow-flowers.ts";
+import { courageDiscoveries, discoveryFinished, type CourageDiscoveryId } from "./courage-discovery-state.ts";
 import { producers } from "./star-catalog.ts";
 import { deliveryIds } from "./letters.generated.ts";
 import { achievementEvents, type AchievementEvent } from "./achievement-events.ts";
@@ -92,6 +93,17 @@ const games = gameRows.map(({ id, name, difficulty, verb, unit, goal }): Definit
 }));
 games.push({ id: "qianxiao-duel-win", chapter: "games", name: "浅笑 · 赢下这一局",
   difficulty: "普通", description: "和浅笑玩星牌，赢下任意一局。" });
+const gardenStamps: Record<CourageDiscoveryId, [name: string, description: string]> = {
+  "courage-hollyhock": ["蜀葵上的蝴蝶结", "在勇气花园扶正蜀葵，把棉绳绕过花茎和竹架，拉紧绳结。"],
+  "courage-birds": ["枝头的两位客人", "在勇气花园挂好籽食环，退到树墩旁，等第二只山雀也落上枝头。"],
+  "courage-theater": ["木幕上的花", "转动花影小剧场的摇柄，让幕上的种子一路长到开花。"],
+  "courage-sluice": ["鸢尾喝到水了", "接好勇气花园溪畔的两段木槽，提起闸板，让水流进鸢尾花床。"],
+  "courage-apple-run": ["木苹果到站", "把木苹果送上滚道，选好岔道，推它滚进藤篮或敲响铜铃。"],
+};
+for (const id of courageDiscoveries) {
+  const [name, description] = gardenStamps[id];
+  games.push({id, chapter: "games", name, description, difficulty: "简单"});
+}
 const explore: Definition[] = [
   { id: "rainbow", chapter: "explore", name: "种下一圈彩虹", difficulty: "普通", description: "采齐七种特殊花。周年花园和勇气花园各有两种，小镇有三种。" },
   { id: "day-secrets", chapter: "explore", name: "一天里的三个秘密", difficulty: "探索", description: "跟着游戏里的时钟，清晨采晨露花，黄昏拾金色纸船，星夜收下萤火心愿。周年花园和勇气花园都能找到这三样，可以分几天收齐。", hint: "花园里的小礼物跟着晨昏出现，今天错过的，改天也能再找。" },
@@ -294,6 +306,7 @@ export function reconcileAchievements(progress: Progress, context: AchievementCo
   }
   let clearedGames = 0;
   meters.set("qianxiao-duel-win", yesNo(facts.has("qianxiao-duel-win")));
+  for (const id of courageDiscoveries) meters.set(id, yesNo(discoveryFinished(progress.courageDiscoveries, id)));
   for (const g of gameRows) {
     const best = progress.arcadeBests[g.id] ?? 0;
     const score = meter(best, g.goal, g.unit);

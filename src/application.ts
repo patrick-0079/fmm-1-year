@@ -35,7 +35,7 @@ import { NightMeadow } from "./night-meadow";
 import { EchoRuins } from "./echo-ruins";
 import { Elders } from "./elders";
 import { CourageDiscoveries } from "./courage-discoveries";
-import { advanceCourageDiscovery, discoveryFinished, finishedDiscoveries } from "./courage-discovery-state";
+import { advanceCourageDiscovery, courageDiscoveries, discoveryFinished, finishedDiscoveries } from "./courage-discovery-state";
 import { collectHandedLetter, grantDebugLetters, handedLetters, hasHandedLetter, mailboxLetters, markLetterRead, mergeResidentStory, mailSummary, postLetter,
   unreadLetterIds, type LetterHandoff } from "./resident-story";
 import { AstrolabeQuest } from "./astrolabe-quest";
@@ -442,7 +442,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
     if (acquired) {
       inventory.refreshStoryKeepsakes();
       const count = finishedDiscoveries(progress.courageDiscoveries).length;
-      toast(count === 1 ? "获得古树花园立体卡 · 可以在背包的纪念物中展开" : `古树花园立体卡 · 亮起了第 ${count} 处风景`);
+      toast(count === 1 ? "获得古树花园立体卡 · 在背包的纪念物中查看第一处纸景" : `古树花园立体卡 · 已完成 ${count} / ${courageDiscoveries.length} 处发现`);
       sfx("match");
     }
   });

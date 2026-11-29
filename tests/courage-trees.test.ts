@@ -45,6 +45,23 @@ test("the rear hedge, stone bridge abutment and creek rocks leave no isolated fo
   }
 });
 
+test("the painted creek blocks its spring, rock seams and shallow southern bend while the bank paths stay open", () => {
+  for (const [x,y] of [
+    [1110,248],[1020,372],[944,451],[868,576],
+    [820,752],[831,760],[850,773],[902,796],
+  ]) {
+    assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),false,`wet bank at ${x},${y}`);
+  }
+  for (const [a,b] of [
+    [{x:966,y:660},{x:948,y:652}], // the paper boat on the east bank
+    [{x:783,y:807},{x:849,y:815}], // the path beyond the western stones
+    [{x:794,y:839},{x:953,y:839}], // the southern path past the end of the stream
+  ]) {
+    assert.ok(canTravelBetween(a,b,map));
+    assert.ok(canTravelBetween(b,a,map));
+  }
+});
+
 test("Rabe's heels block a directly overlapping player while her front and sides remain open", () => {
   for (const [x,y] of [[1316,168],[1317,168],[1318,168],[1316,169],[1317,169],[1318,169]]) {
     assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),false);
