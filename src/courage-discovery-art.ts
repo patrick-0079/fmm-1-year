@@ -1,3 +1,5 @@
+import { drawAppleRun } from "./courage-apple-art";
+import { courageRollingTrackDepth, paintCourageRollingTrack } from "./courage-scenery";
 import type { Point } from "./core";
 import type { World, DepthLayer } from "./world";
 import type { CourageDiscoveryId, CourageDiscoveryState } from "./courage-discovery-state";
@@ -73,10 +75,10 @@ function birds(c: Ink, art: HTMLImageElement | undefined, stage: number, motion:
     const start=i*1.2;
     if (elapsed<start) continue;
     const p=reduced ? 1 : ease((elapsed-start)/.9);
-    const visiting = !motion && !reduced ? .5+.5*Math.cos(t*.55) : 0;
-    const secondHop = i ? ease((visiting-.35)/.35) : 0;
-    const x=(i ? 281-50*secondHop : 217)+(1-p)*(i ? 36 : -75);
-    const y=(i ? 185-43*secondHop : 143)-(1-p)*49-Math.sin(p*Math.PI)*12-Math.sin(secondHop*Math.PI)*16;
+    const visiting = reduced ? 0 : .5+.5*Math.cos(t*.55);
+    const secondHop = i ? ease((visiting-.35)/.35)*p : 0;
+    const x=(i ? 281-51*secondHop : 216.5)+(1-p)*(i ? 36 : -75);
+    const y=(i ? 185-44.5*secondHop : 139.7)-(1-p)*49-Math.sin(p*Math.PI)*12-Math.sin(secondHop*Math.PI)*16;
     bird(c,art,i,x,y,p===1 ? Math.max(0,Math.sin(t*3+i*2)):0,p<1 || (secondHop>0 && secondHop<1));
   }
 }
@@ -111,9 +113,12 @@ function theater(c: Ink, done: boolean, motion: DiscoveryAnimation | undefined, 
   }
   c.restore();
   if(motion && !reduced) {
-    const a=p*Math.PI*8; const x=799+3*Math.cos(a), y=125+7*Math.sin(a);
-    stroke(c,`M798 124 L${x} ${y} l12 2`,"#704720",3.6);
-    ellipse(c,x+12,y+2,4.5,2.35,"#c9974c",.16);
+    // The wooden grip is already in the painting. Animate its axle and the
+    // rotating highlight on that grip instead of projecting a second handle.
+    const a=p*Math.PI*8;
+    c.save();c.translate(797.7,125.1);c.scale(.47,1);
+    for(let i=0;i<3;i++){const q=a+i*Math.PI*2/3;stroke(c,`M0 0 L${Math.cos(q)*6.7} ${Math.sin(q)*8.1}`,"#bf8e4c",1.4);}
+    c.restore();stroke(c,`M808.4 ${126.8+Math.sin(a)*.9} l5.3 1`,"#e6b96d",.9);
   }
 }
 
@@ -156,40 +161,11 @@ function sluice(c: Ink, stage: number, motion: DiscoveryAnimation | undefined, t
   }
 }
 
-function woodenApple(c: Ink, x: number, y: number, angle: number) {
-  c.save(); c.translate(x,y); c.rotate(angle);
-  shape(c,"M0 -6 C5 -10 11 -4 7 3 Q3 10 0 7 Q-4 9 -7 2 C-11 -5 -5 -10 0 -6Z","#9d492f");
-  shape(c,"M0 -5 C6 -9 9 -2 5 3 Q3 7 0 6 Q-4 7 -6 1 Q-8 -5 -3 -6Z","#d87144");
-  stroke(c,"M-5 -2 Q-3 -6 -1 -5 M-4 2 Q-3 4 -1 4","#edac70",.95);
-  stroke(c,"M0 -6 Q0 -9 3 -11","#745133",1.4); shape(c,"M1 -8 Q-6 -13 -6 -9 Q-2 -6 1 -8","#79934b"); c.restore();
-}
-function appleRun(c: Ink, stage: number, motion: DiscoveryAnimation | undefined, loaded: boolean, reduced: boolean) {
-  const p = motion ? motion.elapsed/motion.duration : 0;
-  const bell=motion?.kind === "bell";
-  const fork=bell ? -.40 : .13;
-  c.save(); c.translate(1301,513); c.rotate(fork);
-  shape(c,"M-7 -2 L9 -1 L11 2 L-7 2Z","#c49352"); stroke(c,"M-7 -2 L9 -1","#f4c57c",1.2); c.restore();
-  if(motion) {
-    const path = bell ? [[1200,476],[1246,489],[1254,501],[1298,511],[1336,491]] : [[1200,476],[1246,489],[1254,501],[1298,511],[1340,535]];
-    const along = clamp(p/.80)*(path.length-1), i=Math.min(path.length-2,Math.floor(along));
-    const q=along-i, a=path[i], b=path[i+1], hop=i===3 ? Math.sin(q*Math.PI)*12 : 0;
-    const x=a[0]+(b[0]-a[0])*q, y=a[1]+(b[1]-a[1])*q-hop;
-    if(!reduced || p>.7) woodenApple(c,x,y,reduced ? 0 : along*3);
-    if(bell && p>.76) {
-      const ripple=clamp((p-.76)/.24);
-      c.save(); c.globalAlpha=1-ripple; c.strokeStyle="#ffdd91"; c.lineWidth=1.5;
-      c.beginPath(); c.arc(1338,495,9+ripple*9,-1.2,.25); c.stroke(); c.restore();
-    }
-  } else if(loaded || stage===1) woodenApple(c,1200,476,0);
-  else woodenApple(c,1188,514,-.15);
-  if(stage>=2 || (motion && p>.76)) {
-    c.save(); c.translate(1210,518); c.rotate(-.08);
-    if (stage<2 && !reduced) c.scale(1,ease((p-.76)/.24));
-    stroke(c,"M0 1 L0 12","#79603e",2.4);
-    shape(c,"M-8 -8 Q-9 -10 -6 -10 L7 -10 Q9 -10 9 -7 L9 2 L-8 2Z","#97663c");
-    stroke(c,"M-7 -8 L7 -8","#efbf78",1.25);
-    ellipse(c,0,-3.4,3.2,2.9,"#edaa6b"); stroke(c,"M0 -6 q0 -2 2 -2","#617a3a",1.2); c.restore();
-  }
+function appleRun(c: Ink, world: World, stage: number, motion: DiscoveryAnimation | undefined, loaded: boolean, reduced: boolean) {
+  const play = motion?.kind === "basket" || motion?.kind === "bell"
+    ? {route: motion.kind, fraction: motion.elapsed / motion.duration} : undefined;
+  drawAppleRun(c, {completed:stage >= 2, loaded:loaded || stage === 1, route:play?.route ?? "basket",play,reduced},
+    context => { if (world.courageCanopy) paintCourageRollingTrack(context,world.courageCanopy); });
 }
 
 export function discoveryLayers(world: World, state: CourageDiscoveryState, playing: ReadonlyMap<CourageDiscoveryId, DiscoveryAnimation>,
@@ -201,6 +177,6 @@ export function discoveryLayers(world: World, state: CourageDiscoveryState, play
   if(visible(192,187)) layers.push({y:(state["courage-birds"] ? 219 : 224)*.9375+.25,draw:c=>birds(c,world.courageHollyhock,state["courage-birds"]??0,playing.get("courage-birds"),repeatBirds,t,reduced)});
   if(visible(760,143)) layers.push({y:178*.9375+.2,draw:c=>theater(c,!!state["courage-theater"],playing.get("courage-theater"),night,reduced)});
   if(visible(950,330)) layers.push({y:354*.9375+.2,draw:c=>sluice(c,state["courage-sluice"]??0,playing.get("courage-sluice"),t,reduced)});
-  if(visible(1254,523)) layers.push({y:587*.9375+.2,draw:c=>appleRun(c,state["courage-apple-run"]??0,playing.get("courage-apple-run"),appleLoaded,reduced)});
+  if(visible(1254,523)) layers.push({y:courageRollingTrackDepth(world.player.x)+.2,draw:c=>appleRun(c,world,state["courage-apple-run"]??0,playing.get("courage-apple-run"),appleLoaded,reduced)});
   return layers;
 }

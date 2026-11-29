@@ -1,6 +1,7 @@
 import type { Geometry, Hazard, Point } from "./core.ts";
 import { courageActivities, courageBloomHitAreas, courageFloor, courageHazards, courageLandmarks, courageSize, courageWalls } from "./courage-layout.ts";
 import { creeks } from "./creek-layout.ts";
+import { courageLampFootprints } from "./courage-lanterns.ts";
 import { townScene } from "./town-map.ts";
 import { fenceSegments } from "./fences.ts";
 import { gardenPlantingBeds } from "./garden-planting-beds.ts";
@@ -391,7 +392,7 @@ export const scenes: Record<SceneId, Scene> = {
     bounds: { x: 12, y: 50, w: 1420, h: 907 },
     floor: courageFloor,
     spawn: courageLandmarks.spawn,
-    walls: [...courageWalls],
+    walls: [...courageWalls, ...courageLampFootprints],
     hazards: courageHazards,
     spots: [
       { id:"return-gate", title:"回周年花园", ...courageLandmarks.gate,
@@ -414,7 +415,7 @@ export const scenes: Record<SceneId, Scene> = {
       { id:"dew", title:"清晨彩蛋 · 晨露花", ...courageLandmarks.dew,
         approach:{x:865,y:202}, radius:45, markerOffset:35, color:"#b5e2e6" },
       { id:"sunset", title:"黄昏彩蛋 · 金色小纸船", ...courageLandmarks.sunset,
-        approach:{x:938,y:672}, radius:54, color:"#edc375" },
+        approach:{x:945,y:659}, radius:54, color:"#edc375" },
       { id:"firefly", title:"星夜彩蛋 · 萤火心愿", ...courageLandmarks.firefly,
         approach:{x:1038,y:768}, radius:48, color:"#e8dd8f" },
       ...courageActivities,
@@ -428,13 +429,18 @@ scenes.garden.spots.push(xiaoyeSpot);
 scenes.garden.walls.push(xiaoyeFootprint);
 scenes.garden.spots.push(suyanSpot);
 scenes.garden.walls.push(suyanFootprint);
+const visitorShoeOutlines: Partial<Record<(typeof anniversaryVisitors)[number]["key"], number[][]>> = {
+  // The sheep's hooves turn across the sloping mine lane; the nurse wears
+  // longer shoes, whose heels meet just behind the centre of her stance.
+  dianziyang:[[-6,-3],[-3,-5],[2,-5],[4,-3],[0,-1],[-4,0]],
+  rabe:[[-6,-3],[-2,-6],[0,-7],[2,-6],[6,-3],[6,2],[-6,2]],
+};
 for (const {key, scene, spot, footWidth} of anniversaryVisitors) {
   scenes[scene].spots.push(spot);
   const label = "周年来宾 · " + spot.title;
-  // The sheep's hooves face across the sloping mine lane. Its fleece hangs
-  // over the path, but the player can walk along that edge.
-  scenes[scene].walls.push(key === "dianziyang"
-    ? polygon(label, [[-6,-3],[-3,-5],[2,-5],[4,-3],[0,-1],[-4,0]].map(([x,y]) => [spot.x+x, spot.y+y]))
+  const shoes = visitorShoeOutlines[key];
+  scenes[scene].walls.push(shoes
+    ? polygon(label, shoes.map(([x,y]) => [spot.x+x, spot.y+y]))
     : {label, x: spot.x - footWidth / 2, y: spot.y - 3, w: footWidth, h: 5});
 }
 for (const scene of ["challenge", "ruins"] as const) {
@@ -473,11 +479,21 @@ for (const id of ["garden", "challenge"] as const) {
     { label: "小溪上游", points: creeks[id].upper },
     { label: "小溪下游", points: creeks[id].lower },
   );
-  const { x, y, w, h } = creeks[id].bridge;
-  for (const railY of [y, y+h-3]) {
-    outdoor.walls.push({label: id === "garden" ? "木桥护栏" : "石桥护栏", x: x+3, y: railY, w: w-6, h: 3});
-  }
 }
+const gardenBridge = creeks.garden.bridge;
+for (const y of [gardenBridge.y, gardenBridge.y + gardenBridge.h - 3]) {
+  scenes.garden.walls.push({label:"木桥护栏", x:gardenBridge.x+3, y, w:gardenBridge.w-6, h:3});
+}
+// The stone bridge rises in the middle. Trace the footprint on the paving
+// between its end piers instead of blocking the whole span at one height.
+scenes.challenge.walls.push(
+  polygon("石桥北栏", [[839,511],[858,505],[881,500],[907,497],[929,497],[955,500],
+    [977,505],[993,511],[993,516],[976,511],[953,506],[928,503],[907,503],
+    [882,506],[860,511],[839,516]]),
+  polygon("石桥南栏", [[831,554],[844,554],[865,548],[891,544],[913,543],[940,545],
+    [965,549],[984,555],[999,555],[999,574],[985,574],[982,565],[963,560],
+    [939,556],[913,554],[892,555],[868,559],[865,570],[859,575],[848,578],[845,574],[831,574]]),
+);
 
 const flowers = { x: 548, y: 410 }, drop = { x: 590, y: 365 };
 scenes.garden.spots.push(

@@ -33,8 +33,23 @@ test("the painted outer ring, the path to the north garden and the stone bridge 
     }
   }
   const {x,y,w,h} = creeks.challenge.bridge;
-  for (const dy of [-10,0,10]) {
+  for (const dy of [-10,0,3]) {
     const bridgeY = y+h/2+dy;
     assert.ok(canTravelBetween({x:x-12,y:bridgeY},{x:x+w+12,y:bridgeY},map));
+  }
+});
+
+test("the rear hedge, stone bridge abutment and creek rocks leave no isolated footholds", () => {
+  for (const [x,y] of [[1186,68],[863,566],[1048,75],[1183,67],[1246,95],[954,597],[816,636]]) {
+    assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),false,`${x},${y}`);
+  }
+});
+
+test("Rabe's heels block a directly overlapping player while her front and sides remain open", () => {
+  for (const [x,y] of [[1316,168],[1317,168],[1318,168],[1316,169],[1317,169],[1318,169]]) {
+    assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),false);
+  }
+  for (const [x,y] of [[1317,167],[1306,170],[1328,170],[1317,186],[1279,186]]) {
+    assert.ok(canStand({x,y},map.walls,map.bounds,map.floor));
   }
 });

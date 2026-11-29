@@ -83,7 +83,7 @@ export class FlowerTrail {
     rainbowFlowers.forEach((flower,i) => {
       if (flower.scene !== this.world.scene || found.includes(flower.id)) return;
       const painted = flower.scene === "challenge" ? courageRainbowBloom(flower.id, this.world.courageCanopy) : undefined;
-      layers.push({y:painted?.y ?? flower.y, draw:c=>{
+      layers.push({y:painted?.y ?? flower.y, outline:painted?.outline, draw:c=>{
         const size = [15,14,16,14,15,16,14][i];
         c.save();
         c.fillStyle = "#364d422e";

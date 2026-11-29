@@ -1,84 +1,38 @@
 import type { Point, Rect } from "./core";
 import type { DepthLayer } from "./world";
+import { courageSightlineNames, courageSightlineOpacity, courageSightlineStrength } from "./courage-sightline";
+import { courageBloomFrames, couragePlantingFrames, couragePropFrames, type AtlasEntry } from "./courage-planting-frames";
 
 // Source pixels in the 1536 × 1024 painting project directly into the 1440 × 960 world.
 // Each transparent cutout preserves the open sky between branches and the gaps in rails.
 const scale = 15 / 16;
-type AtlasEntry = readonly [name: string, sx: number, sy: number, w: number, h: number, x: number, y: number, feet: number];
-const entries: readonly AtlasEntry[] = [
-  ["ancient-tree", 2, 2, 728, 499, 195, 151, 553],
-  ["apple-tree", 733, 2, 220, 173, 1268, 283, 451],
-  ["bench", 956, 2, 107, 67, 1226, 709, 773],
-  ["bridge-back", 2, 504, 181, 29, 886, 527, 552],
-  ["bridge-front", 186, 504, 186, 41, 883, 579, 615],
-  ["theatre", 375, 504, 130, 103, 750, 79, 178],
-  ["bird-perch", 508, 504, 73, 92, 178, 130, 219],
-  ["stump", 584, 504, 42, 29, 131, 198, 224],
-  ["sluice", 629, 504, 74, 104, 979, 297, 354],
-  ["rolling-track", 706, 504, 197, 96, 1256, 500, 587],
-  ["hollyhock-bed", 906, 504, 147, 200, 67, 612, 810],
-  ["gardener-bed", 1056, 504, 120, 71, 431, 809, 876],
-  ["nw-tree", 2, 707, 354, 218, 0, 0, 211],
-  ["north-tree", 359, 707, 164, 117, 619, 0, 115],
-  ["goal-fence-left", 526, 707, 103, 78, 1087, 125, 198],
-  ["goal-fence-right", 632, 707, 93, 87, 1230, 115, 198],
-  ["brook-irises", 728, 707, 158, 89, 1007, 234, 320],
-  ["midstream-irises", 889, 707, 124, 75, 973, 382, 455],
-  ["north-blossom", 1016, 707, 111, 107, 997, 45, 156],
-  ["east-blossoms", 2, 928, 184, 166, 1352, 634, 772],
-  ["bank-daisy", 189, 928, 108, 85, 800, 614, 688],
-  ["west-rim", 300, 928, 81, 113, 0, 544, 637],
-  ["south-blue-bank", 384, 928, 215, 199, 0, 726, 898],
-  ["gate-west-bed", 2, 1130, 616, 132, 23, 854, 978],
-  ["gate-east-bed", 2, 1265, 734, 185, 802, 798, 975],
-  ["east-apple-flower", 739, 1265, 97, 75, 1439, 425, 498],
-  ["nurse-grove", 839, 1265, 264, 99, 1272, 178, 257],
-  ["fruit-0", 2, 1453, 226, 127, 1269, 282, 451],
-  ["fruit-1", 231, 1453, 226, 127, 1269, 282, 451],
-  ["fruit-2", 460, 1453, 226, 127, 1269, 282, 451],
-  ["courage-flower", 689, 1453, 64, 51, 1172, 92, 145],
-];
-
-function makeStamp([name, sx, sy, w, h, nativeX, nativeY, feet]: AtlasEntry) {
+function makeStamp([name, sx, sy, w, h, nativeX, nativeY, feet, profile]: AtlasEntry) {
   const x = nativeX * scale, y = nativeY * scale;
   return { name, frame: [sx, sy, w, h, x, y] as const,
-    rect: { x, y, w: w * scale, h: h * scale }, depth: feet * scale };
+    rect: { x, y, w: w * scale, h: h * scale }, depth: feet * scale, profile };
 }
 
-const painting = entries.map(makeStamp);
+const painting = [...couragePropFrames, ...couragePlantingFrames].map(makeStamp);
 const stamps = painting.filter(stamp => !stamp.name.startsWith("fruit-"));
 const fruit = painting.filter(stamp => stamp.name.startsWith("fruit-"));
-const canopyMasks = new WeakMap<HTMLImageElement, Uint8ClampedArray>();
 const ancientTree = stamps[0];
 
-// The front of the circular bed curves towards the viewer beyond the trunk.
-// Narrow strips keep the opposite sides of that curve at their own depth.
+// Ground contact follows the near edge of the ancient tree's circular bed.
 const planterEdge = [[212, 543], [225, 569], [247, 590], [285, 613],
   [345, 634], [423, 646], [489, 650], [550, 642], [619, 628],
   [682, 609], [729, 585], [751, 553]] as const;
-const frontPlanting = planterEdge.slice(1).map(([end, endY], i) => {
-  const [start, startY] = planterEdge[i];
-  const maxY = Math.max(startY, endY);
-  return makeStamp(["planter-edge", 2 + start - 195, 2 + 512 - 151,
-    end - start, maxY - 512, start, 512, (startY + endY) / 2]);
-});
 
-function canopyCoversFace(atlas: HTMLImageElement, player: Point) {
-  const { frame: [sx, sy, w, h, x, y] } = ancientTree;
-  const faceX = Math.round((player.x - x) / scale), faceY = Math.round((player.y - y - 26) / scale);
-  if (player.y >= ancientTree.depth || faceX < 8 || faceX >= w - 8 || faceY < 5 || faceY >= h - 5) return false;
-  let pixels = canopyMasks.get(atlas);
-  if (!pixels) {
-    const buffer = document.createElement("canvas");
-    buffer.width = w;
-    buffer.height = h;
-    const ctx = buffer.getContext("2d", { willReadFrequently: true })!;
-    ctx.drawImage(atlas, sx, sy, w, h, 0, 0, w, h);
-    pixels = ctx.getImageData(0, 0, w, h).data;
-    canopyMasks.set(atlas, pixels);
+function contactDepth(stamp: Stamp, worldX: number) {
+  const profile = stamp === ancientTree ? planterEdge : stamp.profile;
+  if (!profile?.length) return stamp.depth;
+  const x = worldX / scale;
+  let y = profile[0][1];
+  for (let i = 1; i < profile.length && x > profile[i - 1][0]; i++) {
+    const [left, near] = profile[i - 1];
+    const [right, far] = profile[i];
+    y = near + (far - near) * Math.min(1, (x - left) / (right - left));
   }
-  // A few leaves crossing a face stay opaque. Open a sightline inside dense foliage.
-  return [0, -7, 7].every(offset => pixels[((faceY * w) + faceX + offset) * 4 + 3] > 170);
+  return stamp === ancientTree ? Math.max(y * scale, stamp.depth) : y * scale;
 }
 
 type Stamp = typeof ancientTree;
@@ -88,56 +42,150 @@ function paint(c: CanvasRenderingContext2D, atlas: HTMLImageElement, stamp: Stam
   c.drawImage(atlas, sx, sy, w, h, rect.x, rect.y, rect.w, rect.h);
 }
 
+const rollingTrack = stamps.find(stamp => stamp.name === "rolling-track")!;
+export function courageRollingTrackDepth(worldX: number) {
+  return contactDepth(rollingTrack, worldX);
+}
+export function paintCourageRollingTrack(c: CanvasRenderingContext2D, atlas: HTMLImageElement) {
+  paint(c, atlas, rollingTrack);
+}
+
 const rareBlooms = {
-  "prism-lily": makeStamp(["prism-lily", 756, 1453, 69, 55, 1071, 521, 574]),
-  "prism-peony": makeStamp(["prism-peony", 828, 1453, 73, 57, 1218, 392, 446]),
+  "prism-lily": makeStamp(courageBloomFrames["prism-lily"]),
+  "prism-peony": makeStamp(courageBloomFrames["prism-peony"]),
 };
 
 export function courageRainbowBloom(id: string, atlas: HTMLImageElement | undefined) {
   if (!atlas || (id !== "prism-lily" && id !== "prism-peony")) return;
   const stamp = rareBlooms[id];
-  return { y: stamp.depth, draw: (c: CanvasRenderingContext2D) => paint(c, atlas, stamp) };
-}
-
-function paintWithSightline(c: CanvasRenderingContext2D, atlas: HTMLImageElement, player: Point) {
-  const { rect } = ancientTree;
-  const sight = new Path2D();
-  sight.ellipse(player.x, player.y - 27, 23, 32, 0, 0, Math.PI * 2);
-  const outside = new Path2D(sight);
-  outside.rect(rect.x, rect.y, rect.w, rect.h);
-  c.save();
-  c.clip(outside, "evenodd");
-  paint(c, atlas, ancientTree);
-  c.restore();
-  c.save();
-  c.clip(sight);
-  c.globalAlpha *= .42;
-  paint(c, atlas, ancientTree);
-  c.restore();
+  return { y: stamp.depth, outline: { image: atlas, frame: stamp.frame, scale: 1 / scale }, draw: (c: CanvasRenderingContext2D) => paint(c, atlas, stamp) };
 }
 
 export function courageSceneryLayers(atlas: HTMLImageElement | undefined, view: Rect, player: Point,
   pickedApples: number, seated: boolean): DepthLayer[] {
   if (!atlas?.naturalWidth) return [];
   const visible = [...stamps, ...fruit.slice(pickedApples)];
-  // The base already contains this painting. Replay only the segments in
-  // front of a passing actor after their feet have crossed the trunk's depth.
-  if (player.y >= ancientTree.depth) {
-    for (const edge of frontPlanting) {
-      if (player.y < edge.depth && Math.abs(player.x - edge.rect.x - edge.rect.w / 2) < edge.rect.w / 2 + 32)
-        visible.push(edge);
-    }
-  }
   const layers: DepthLayer[] = [];
   for (const stamp of visible) {
     const r = stamp.rect;
     if (r.x + r.w < view.x || r.y + r.h < view.y || r.x > view.x + view.w || r.y > view.y + view.h) continue;
-    const reveal = stamp === ancientTree && canopyCoversFace(atlas, player);
     layers.push({
-      y: seated && stamp.name === "bench" ? player.y - 1 : stamp.depth,
+      y: seated && stamp.name === "bench" ? player.y - 1 : contactDepth(stamp, player.x),
       outline: { image: atlas, frame: stamp.frame, scale: 1 / scale },
-      draw: c => reveal ? paintWithSightline(c, atlas, player) : paint(c, atlas, stamp),
+      draw: c => paint(c, atlas, stamp),
     });
   }
   return layers;
+}
+
+const tallFrames = new Map(
+  [...stamps, ...Object.values(rareBlooms)].filter(stamp => courageSightlineNames.has(stamp.name))
+    .map(stamp => [stamp.frame, stamp] as const),
+);
+const stampAlpha = new WeakMap<HTMLImageElement, Map<Stamp, Uint8Array>>();
+function getStampAlpha(atlas: HTMLImageElement, stamp: Stamp) {
+  let masks = stampAlpha.get(atlas);
+  if (!masks) {
+    masks = new Map();
+    stampAlpha.set(atlas, masks);
+  }
+  let alpha = masks.get(stamp);
+  if (!alpha) {
+    const [sx, sy, w, h] = stamp.frame;
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const c = canvas.getContext("2d", { willReadFrequently: true })!;
+    c.drawImage(atlas, sx, sy, w, h, 0, 0, w, h);
+    const rgba = c.getImageData(0, 0, w, h).data;
+    alpha = new Uint8Array(w * h);
+    for (let p = 0; p < alpha.length; p++) alpha[p] = rgba[4 * p + 3];
+    masks.set(stamp, alpha);
+  }
+  return alpha;
+}
+function coversNearFace(stamp: Stamp, x: number, y: number) {
+  const r = stamp.rect;
+  return x + 12 >= r.x && x - 12 <= r.x + r.w && y - 25 >= r.y && y - 40 <= r.y + r.h;
+}
+
+const sightBuffers = new WeakMap<HTMLCanvasElement, { actor: CanvasRenderingContext2D, mask: CanvasRenderingContext2D }>();
+let sightBrush: HTMLCanvasElement | undefined;
+function faceBrush() {
+  if (sightBrush) return sightBrush;
+  const brush = document.createElement("canvas");
+  brush.width = 96; brush.height = 104;
+  const c = brush.getContext("2d")!, pixels = c.createImageData(brush.width, brush.height);
+  for (let y = 0; y < brush.height; y++) {
+    for (let x = 0; x < brush.width; x++)
+      pixels.data[(y * brush.width + x) * 4 + 3] = Math.round(255 * courageSightlineOpacity(x + .5 - 48, y + .5 - 84));
+  }
+  c.putImageData(pixels, 0, 0);
+  sightBrush = brush;
+  return brush;
+}
+
+export function courageActorSightline(c: CanvasRenderingContext2D, atlas: HTMLImageElement | undefined,
+  layers: readonly DepthLayer[], player: Point, seated: boolean, drawSprite: (surface: CanvasRenderingContext2D) => void) {
+  if (!atlas?.naturalWidth) return;
+  const px = Math.round(player.x), py = Math.round(player.y), faceBaseline = py + (seated ? 4 : 0);
+  const covers: Stamp[] = [];
+  for (const layer of layers) {
+    if (layer.y <= player.y || !layer.outline || !("frame" in layer.outline)) continue;
+    const stamp = tallFrames.get(layer.outline.frame);
+    if (stamp && coversNearFace(stamp, px, faceBaseline)) covers.push(stamp);
+  }
+  if (!covers.length) return;
+  const masks = covers.map(stamp => ({stamp, alpha: getStampAlpha(atlas, stamp)}));
+  const strength = courageSightlineStrength(px, faceBaseline, (x, y) => {
+    let open = 1;
+    for (const {stamp, alpha} of masks) {
+      const [, , w, h, ox, oy] = stamp.frame;
+      const ix = Math.floor((x + .5 - ox) / scale), iy = Math.floor((y + .5 - oy) / scale);
+      if (ix >= 0 && iy >= 0 && ix < w && iy < h)
+        open *= 1 - alpha[iy * w + ix] / 255;
+    }
+    return 255 * (1 - open);
+  });
+  if (strength < .01) return;
+
+  // Rasterize the real pose once on the same device-pixel grid as the world. The usual
+  // depth pass and the local reveal share its pixels, including equipment and animation.
+  let buffers = sightBuffers.get(c.canvas);
+  if (!buffers) {
+    buffers = { actor: document.createElement("canvas").getContext("2d")!, mask: document.createElement("canvas").getContext("2d")! };
+    sightBuffers.set(c.canvas, buffers);
+  }
+  const { actor, mask } = buffers;
+  const t = c.getTransform();
+  const left = Math.floor((px - 55) * t.a + t.e), top = Math.floor((py - 86) * t.d + t.f);
+  const width = Math.ceil(110 * t.a) + 2, height = Math.ceil(106 * t.d) + 2;
+  for (const surface of [actor, mask]) {
+    if (surface.canvas.width !== width || surface.canvas.height !== height) {
+      surface.canvas.width = width;
+      surface.canvas.height = height;
+    }
+    surface.resetTransform();
+    surface.clearRect(0, 0, width, height);
+    surface.setTransform(t.a, t.b, t.c, t.d, t.e - left, t.f - top);
+    surface.imageSmoothingEnabled = false;
+  }
+  drawSprite(actor);
+  for (const stamp of covers) paint(mask, atlas, stamp);
+  mask.globalCompositeOperation = "destination-in";
+  mask.imageSmoothingEnabled = true;
+  mask.drawImage(faceBrush(), px - 48, faceBaseline - 84);
+  mask.resetTransform();
+  mask.globalCompositeOperation = "source-in";
+  mask.drawImage(actor.canvas, 0, 0);
+  mask.globalCompositeOperation = "source-over";
+  const compositeAtPlayer = (surface: CanvasRenderingContext2D, image: HTMLCanvasElement, opacity: number) => {
+    surface.save();
+    surface.globalAlpha *= opacity;
+    surface.drawImage(image, (left - t.e) / t.a, (top - t.f) / t.d, width / t.a, height / t.d);
+    surface.restore();
+  };
+  return {
+    draw: (surface: CanvasRenderingContext2D) => compositeAtPlayer(surface, actor.canvas, 1),
+    reveal: () => compositeAtPlayer(c, mask.canvas, strength),
+  };
 }

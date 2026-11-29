@@ -5,7 +5,9 @@ import { starLit, type AstrolabeState } from "./astrolabe.ts";
 export const elderPlaces = {
   challenge: {
     id: "elder-gardener", title: "园丁爷爷", ...courageLandmarks.gardener,
-    approach: { x: 563, y: 811 }, radius: 42, markerOffset: 54, color: "#90a265",
+    approach: { x: 576, y: 811 }, radius: 42, markerOffset: 58, color: "#90a265",
+    cue: {kind:"talk", action:"与园丁爷爷交谈", verb:"交谈", natural:false,
+      anchor:{x:16,y:-55}, objectBox:{x:-22,y:-55,w:44,h:58}},
   },
   ruins: {
     id: "elder-guardian", title: "遗迹守护者", x: 493, y: 383,

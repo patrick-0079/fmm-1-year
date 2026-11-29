@@ -1,0 +1,28 @@
+.scene-wrap .activity-hud[data-mode="garden-workshop"] {
+  inset: 50% auto auto 50%; transform: translate(-50%,-50%);
+  width: min(96%, 830px); max-height: 98%; overflow: auto; box-sizing: border-box;
+  margin: 0; padding: 0; color: #423d2e; border: 2px solid #74674c; border-radius: 9px;
+  background: #fff3dc; box-shadow: 0 0 0 1px #f4dfab, 0 12px 32px #28271da8;
+  display: grid; grid-template-areas: "title close" "scene scene" "hint hint";
+  grid-template-columns: 1fr auto; gap: 0;
+}
+.scene-wrap .activity-hud[data-mode="garden-workshop"][hidden] { display: none; }
+.activity-hud[data-mode="garden-workshop"] .activity-heading { display: contents; }
+.activity-hud[data-mode="garden-workshop"] .dialogue-name {
+  grid-area: title; padding: .38em .8em; margin: 0; align-self: center;
+  color: #48543a; font: 700 clamp(15px, 2.7cqw, 23px)/1.15 KaiTi, serif;
+}
+.activity-hud[data-mode="garden-workshop"] .activity-close {
+  grid-area: close; justify-self: end; align-self: center; margin: 2px 6px;
+  min-height: 29px; padding: 3px 10px; color: #5c5540; background: #fff9ea; border: 1px solid #baad8f; border-radius: 16px;
+}
+.activity-hud[data-mode="garden-workshop"] .activity-actions {
+  grid-area: scene; display: block; padding: 0; margin: 0; min-width: 0; line-height: 0;
+}
+.garden-workshop-stage { display: block; width: 100%; aspect-ratio: 600 / 270; height: auto; touch-action: none; cursor: grab; }
+.garden-workshop-stage:active { cursor: grabbing; }
+.garden-workshop-stage:focus-visible { outline: 2px solid #f2d785; outline-offset: -3px; }
+.activity-hud[data-mode="garden-workshop"] .activity-status {
+  grid-area: hint; display: block; padding: .45em .85em; margin: 0; text-align: left; color: #4e503b;
+  font: 500 clamp(11px, 1.8cqw, 15px)/1.45 system-ui,sans-serif;
+}

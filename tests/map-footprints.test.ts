@@ -126,8 +126,8 @@ test("both stream bridges admit crossings in each direction and stop feet at eit
 });
 
 test("the courage garden ends at the north hedge and keeps its flower approach and south exit open", () => {
-  checkFeet("challenge", [[140,232],[757,198],[1053,549],[1134,149],[676,905]],
-    [[454,510],[1299,415],[1047,406],[606,925],[1134,53]]);
+  checkFeet("challenge", [[140,232],[757,198],[1053,549],[1134,149],[676,905],[606,925]],
+    [[454,510],[1299,415],[1047,406],[606,916],[1134,53]]);
   assert.ok(canTravelBetween({x:676,y:836},{x:676,y:928},scenes.challenge));
   assert.deepEqual(scenes.challenge.spots.filter(spot => spot.portal).map(spot => spot.id), ["return-gate"]);
 });

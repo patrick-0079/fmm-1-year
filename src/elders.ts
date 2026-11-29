@@ -1,4 +1,5 @@
 import { actionOption } from "./dialogue-options.ts";
+import { courageActorScale } from "./courage-actors.ts";
 import type { World, DepthLayer } from "./world";
 import type { Activities } from "./activities";
 import type { Progress } from "./core";
@@ -155,6 +156,7 @@ export class Elders {
     return { y: npc.y, draw: c => {
       c.save();
       c.translate(npc.x, npc.y);
+      if (scene === "challenge") c.scale(courageActorScale, courageActorScale);
       c.fillStyle = scene === "ruins" ? "#1f273e60" : "#34523740";
       c.beginPath();
       c.ellipse(0, 1, 10, 3, 0, 0, Math.PI * 2);

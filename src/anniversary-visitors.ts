@@ -7,6 +7,7 @@ import type { World } from "./world";
 import { gardenChatTopics, introduceSender, senderIntroductions, showGardenChat } from "./garden-chat-topics";
 import { greetGardenVisitor, type VisitorGesture } from "./garden-visitor-dialogue";
 import { drawEnvelope, drawNurseGesture, drawPlayerReach, gesturePulse } from "./visitor-gesture-art";
+import { courageActorScale } from "./courage-actors";
 
 type Action = VisitorGesture | "hello";
 interface Encounter { visitor: AnniversaryVisitor; action: Action; start: number; }
@@ -102,7 +103,13 @@ export class AnniversaryVisitors {
     const nurse = anniversaryVisitors.find(visitor => visitor.key === "rabe")!.spot;
     world.onEnvironment = (c, time) => {
       ground(c, time);
-      if (world.scene === "challenge") drawSigil(c, nurse.x, nurse.y, world.ambientTime);
+      if (world.scene === "challenge") {
+        c.save();
+        c.translate(nurse.x, nurse.y);
+        c.scale(courageActorScale, courageActorScale);
+        drawSigil(c, 0, 0, world.ambientTime);
+        c.restore();
+      }
     };
     world.getDepthLayers = () => {
       if (world.scene !== "town" && world.scene !== "garden" && world.scene !== "challenge") return depth();
@@ -137,7 +144,15 @@ export class AnniversaryVisitors {
         if(!encounter || Math.hypot(world.player.x-foot.x,world.player.y-foot.y)>55)continue;
         const front=Math.max(foot.y,world.player.y)+.5;
         if(visitor.key==="rabe" && action && action!=="hello") {
-          layers.push({y:front,draw:c=>drawNurseGesture(c,action,age,foot,world.player,reduced.matches)});
+          layers.push({y:front,draw:c=>{
+            c.save();
+            c.translate(foot.x, foot.y);
+            c.scale(courageActorScale, courageActorScale);
+            drawNurseGesture(c,action,age,{x:0,y:0},{
+              x:(world.player.x-foot.x)/courageActorScale, y:(world.player.y-foot.y)/courageActorScale,
+            },reduced.matches);
+            c.restore();
+          }});
         } else if(visitor.key==="pigeon" && action==="push") {
           const t=reduced.matches?1:Math.min(1,Math.max(0,(age-.15)/.8));
           const to={x:foot.x+direction*9+(world.player.x-foot.x-direction*9)*t*.8,y:foot.y-5+(world.player.y-foot.y+5)*t*.8};

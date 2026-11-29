@@ -38,6 +38,7 @@ interface Particle extends Point {
 interface WorkbenchHandle {
   cancelInput: () => void;
   dispose: () => void;
+  tick?: (dt: number) => void;
 }
 const colors = ["#f49fbc", "#9ddbe9", "#c1a4ea", "#ffdb80", "#b4e9bc"];
 const narrowDialogue = matchMedia("(max-width: 540px)");
@@ -126,7 +127,10 @@ export class Activities {
       .addEventListener("click", () => this.close());
     world.onDraw = (c, t) => this.draw(c, t);
     world.onEffects = (c) => this.drawEffects(c);
-    world.onTick = (dt, t) => this.tick(dt, t);
+    world.onTick = (dt, t) => {
+      this.tick(dt, t);
+      this.workbenchHandle?.tick?.(dt);
+    };
     world.onPointer = (type, p) => this.pointer(type, p);
     const cancel = world.onInputCancel;
     world.onInputCancel = () => {
@@ -141,7 +145,7 @@ export class Activities {
     world.onAction = (pressed) => {
       if (!this.active || this.dismissIfOutOfReach()) return previousAction(pressed);
       if (world.suspended) return true;
-      if (this.mode === "workbench" || this.mode === "qianxiao-duel") return true;
+      if (this.mode === "workbench" || this.gardenWorkshopOpen || this.mode === "qianxiao-duel") return true;
       if (this.mode === "cake" && this.cakeStage === 0) {
         this.blowing = pressed;
         if (pressed) sfx("blow");
@@ -531,9 +535,7 @@ export class Activities {
     this.menu(text, options);
     this.activityLocation = { scene: this.world.scene, spot };
   }
-  showingLocalMenu(spot: Hotspot) {
-    return this.activityLocation?.spot === spot && this.activityLocation.scene === this.world.scene;
-  }
+  get gardenWorkshopOpen() { return this.mode === "garden-workshop"; }
   openQianxiaoDuel() {
     this.begin("qianxiao-duel", "");
     this.world.paused = true;
@@ -545,12 +547,13 @@ export class Activities {
       suspended: () => this.world.suspended,
     });
   }
-  workbench(title: string, mount: (root: HTMLElement, status: HTMLElement) => WorkbenchHandle) {
-    this.begin("workbench", "");
+  workbench(title: string, mount: (root: HTMLElement, status: HTMLElement) => WorkbenchHandle,
+    mode: "workbench" | "garden-workshop" = "workbench") {
+    this.begin(mode, "");
     this.world.paused = true;
     this.speaker.textContent = title;
     this.speaker.hidden = false;
-    this.status.id = "town-workbench-instruction";
+    this.status.id = mode === "garden-workshop" ? "garden-workshop-instruction" : "town-workbench-instruction";
     this.workbenchHandle = mount(this.controls, this.status);
   }
   dialogue(

@@ -54,7 +54,7 @@ html:has(.game-window :focus) { overflow-anchor: none; }
 .game-controls .scene-nav { display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 9px; border: 0; background: transparent; }
 .game-controls [data-scene="room"] { --ink: #895548; --wash: #fae9dc; --print-y: 0%; }
 .game-controls [data-scene="garden"] { --ink: #914d66; --wash: #f8e4e9; --print-y: 20%; }
-.game-controls [data-scene="challenge"] { --ink: #4b6d50; --wash: #e8efde; --print-y: 40%; }
+.game-controls [data-scene="challenge"] { --ink: #4d623b; --wash: #efeccf; }
 .game-controls [data-scene="town"] { --ink: #406b71; --wash: #e2efea; --print-y: 60%; }
 .game-controls [data-scene="meadow"] { --ink: #765780; --wash: #eee5f2; --print-y: 80%; }
 .game-controls [data-scene="ruins"] { --ink: #555e83; --wash: #e7e9f4; --print-y: 100%; }
@@ -164,6 +164,9 @@ html:has(.game-window :focus) { overflow-anchor: none; }
     content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; height: 100%; aspect-ratio: 1; max-width: 40%; pointer-events: none;
     background: url("./assets/map-postcards.webp?inline") right var(--print-y) / auto 600% no-repeat;
     mask-image: linear-gradient(90deg, transparent, #0006 32%, #000 85%); opacity: .78;
+  }
+  .game-controls .scene-nav > [data-scene="challenge"]::before {
+    background: url("./assets/courage-map-postcard.webp?inline") center / cover no-repeat;
   }
   .game-controls .scene-nav > button[aria-pressed="true"] {
     background: linear-gradient(105deg, var(--wash) 40%, #fff9ed); box-shadow: inset 3px 0 var(--ink), 0 2px 0 #dacdbb77;

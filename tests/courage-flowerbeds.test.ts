@@ -17,8 +17,16 @@ test("the terraced beds keep flowers, creek eggs, and the bird-watching lawn acc
   const watch = { x:140, y:232 };
   assert.ok(canTravelBetween(birds.approach,watch,map,map.hazards));
   assert.equal(touchingHazard(courageLandmarks.gardener,map.hazards,20),undefined);
-  for (const point of [{x:474,y:791},{x:186,y:725},{x:454,y:510}]) {
+  for (const point of [{x:474,y:791},{x:170,y:749},{x:454,y:510}]) {
     assert.equal(canStand(point,map.walls,map.bounds,map.floor),false);
+  }
+});
+
+test("dense plants stop feet at the roots, leaving the paving behind their hanging flowers open", () => {
+  const free = [[96,582],[991,237],[1210,231],[942,382],[403,823],[210,666],[231,677]];
+  const rooted = [[103,690],[1007,293],[946,411],[1247,242],[408,817],[938,645]];
+  for (const [points,expected] of [[free,true],[rooted,false]] as const) {
+    for (const [x,y] of points) assert.equal(canStand({x,y},map.walls,map.bounds,map.floor),expected,`${x},${y}`);
   }
 });
 
