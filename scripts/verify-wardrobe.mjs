@@ -78,8 +78,8 @@ try {
     }
     await page.getByRole("button",{name:"⚙ 调试"}).click();
     await page.locator("summary").filter({hasText:"花海营火奇遇"}).click();
-    for (const [id,verb] of [["bird","听它唱歌"],["butterfly","让它停一会儿"],["jelly","等它靠近"],["marshmallow","尝一口"],
-      ["starFawn","向它点头"],["moonBoat","闭眼许愿"],["cloudWhale","请它吹个星泡"],["cloudWhale","请它吹个星泡"]]) {
+    for (const [id,verb] of [["bird","听他唱歌"],["butterfly","让他停一会儿"],["jelly","等他靠近"],["marshmallow","尝一口"],
+      ["starFawn","向他点头"],["moonBoat","闭眼许愿"],["cloudWhale","请他吹个星泡"],["cloudWhale","请他吹个星泡"]]) {
       await page.locator('[data-debug="camp:'+id+'"]').click();
       await page.waitForFunction(verb => {
         const b=document.querySelector(".camp-respond");

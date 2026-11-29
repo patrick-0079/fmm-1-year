@@ -214,7 +214,7 @@ await check("试穿的猫仍需正式领取，邀请会保存真实伙伴位，�
   inventory.setFitting(false);
   assert(world.equipment.pet==="petCat","关闭试穿后没有继续同行");
   activities.close(); talk(); select("桃桃还记得我吗？");
-  assert(document.querySelector(".activity-status")?.textContent === "桃桃认出你啦！你想再摸摸它吗？", "星星没有认出已获得的桃桃");
+  assert(document.querySelector(".activity-status")?.textContent === "桃桃认出你啦！你想再摸摸他吗？", "星星没有认出已获得的桃桃");
   select("⌈轻轻抚摸奶油猫⌋"); select("⌈让桃桃休息⌋");
   activities.close(); talk(); select("桃桃还记得我吗？"); select("⌈轻轻抚摸奶油猫⌋"); select("⌈带上奶油猫⌋");
   assert(inventory.followingPet === "petCat", "休息后不能通过星星的问候再次邀请桃桃");

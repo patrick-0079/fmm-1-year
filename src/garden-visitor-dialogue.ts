@@ -76,14 +76,14 @@ export const gardenVisitorScripts: Record<GardenSpeaker, Script> = {
   rabe: {
     phases:{dawn:"dawn",day:"day",night:"night"}, other:["exam","play"],
     pages: {
-      intro: {text:"（触手拉住了路过的芙芙，Rabe 赶紧拦住它们）抱歉哦，它们有点不懂事", gesture:"catch", choices:[["没事哦","offer"]]},
+      intro: {text:"（触手拉住了路过的芙芙，Rabe 赶紧上前拦住）抱歉哦，我的触手有点不懂事", gesture:"catch", choices:[["没事哦","offer"]]},
       offer: {text:"受伤了，记得来找我。对了，药箱里还有除了药品之外的东西（触手拿出一封信）", gesture:"case", offer:true},
       received: {text:"（芙芙收好信封。）", gesture:"give", offer:true},
       dawn: {text:"早呀，在花园里呼吸新鲜空气对身体很好哦～（触手开心地挥舞着与你打招呼）", gesture:"wave"},
       day: {text:"中午好，芙芙午播不要太累了（触手比了个爱心）", gesture:"heart"},
       night: {text:"工作辛苦啦，早点回去休息（触手把你往小屋拉了拉）", gesture:"tug", choices:[["好哦，我会注意休息的","close"]]},
       exam: {text:"（正在整理体检结果）记得照顾好自己，常去体检看看身体情况", gesture:"checklist"},
-      play: {text:"（触手好像很想和你玩）", gesture:"beckon", choices:[[actionOption("和它们握握“手”"),"shake"]]},
+      play: {text:"（触手好像很想和你玩）", gesture:"beckon", choices:[[actionOption("和触手握握“手”"),"shake"]]},
       shake: {text:"（摸起来软乎乎的）", gesture:"handshake"},
     },
   },

@@ -49,10 +49,10 @@ const daily: Definition[] = [
   { id: "wreath", chapter: "daily", name: "芙芙今天戴花", difficulty: "简单", description: "捡到花环或采花编成花环后，在背包的「头饰」里为芙芙戴上它。" },
   { id: "bass", chapter: "daily", name: "把晚安弹给你", difficulty: "普通", description: "在白色贝斯上跟着提示亲手弹完 16 个音，静音也可以。" },
   { id: "memories", chapter: "daily", name: "这一年有画面", difficulty: "简单", description: "在小屋相册里点开任意一张照片，并在周年花园装入录像带、打开放映界面。两件事顺序不限，影片还在载入也算。" },
-  { id: "fox", chapter: "daily", name: "嗷～嗷呜", difficulty: "简单", description: "摸摸小屋狐狸，让它舒服地眯起眼睛。" },
-  { id: "fox-peace", chapter: "daily", name: "尾巴终于松开了", difficulty: "普通", description: "连续三次没摸小狐狸就离开小屋，它会生闷气。它躲开你的手时，留在屋里再摸一次，就能和好。", hint: "有时候，伸出去的手要再试一次。" },
+  { id: "fox", chapter: "daily", name: "嗷～嗷呜", difficulty: "简单", description: "摸摸小屋狐狸，让她舒服地眯起眼睛。" },
+  { id: "fox-peace", chapter: "daily", name: "尾巴终于松开了", difficulty: "普通", description: "连续三次没摸小狐狸就离开小屋，她会生闷气。她躲开你的手时，留在屋里再摸一次，就能和好。", hint: "有时候，伸出去的手要再试一次。" },
   { id: "companions", chapter: "daily", name: "旅伴有两位", difficulty: "普通", description: "在周年花园找星星带上桃桃，找霉霉带上棉棉。两位旅伴都邀请过就能获得徽章，顺序不限。" },
-  { id: "friends", chapter: "daily", name: "小路尽头都是朋友", difficulty: "挑战", description: "和下方名单里的每位朋友打过招呼。遇到小叶子时，陪它抱一会儿，等它松开才算相遇。" },
+  { id: "friends", chapter: "daily", name: "小路尽头都是朋友", difficulty: "挑战", description: "和下方名单里的每位朋友打过招呼。遇到小叶子时，陪他抱一会儿，等他松开才算相遇。" },
   { id: "bed-note", chapter: "daily", name: "床头留了一张便签", difficulty: "简单", description: "触发勇气花园的陷阱，回到小屋床上，看到小叶子的便签。", hint: "遇到小挫折回家时，看看枕边有没有人给你留话。" },
   { id: "welcome-pin", chapter: "daily", name: "银铃认出你啦", difficulty: "简单", description: "叫醒小镇迎宾员银铃，问问她在等谁，收到她送的一周年纪念胸针。" },
   { id: "qingya-bouquet", chapter: "daily", name: "青芽挑的那束花", difficulty: "简单", description: "和小镇的青芽聊聊喜欢的花，再收下她亲手挑的洋桔梗。" },
@@ -63,18 +63,18 @@ function letter(key: string, letterId: string, name: string, difficulty: Difficu
   return { id: "letter-" + key, chapter: "letters", letterId, name, difficulty, description, hint };
 }
 const letters = [
-  letter("xiaoye", deliveryIds.xiaoye, "小叶子 · 绒爪递来的信", "普通", "在周年花园问小叶子是不是穿了玩偶服。它抱住你时任选一句回应，再收下它递来的信封。"),
+  letter("xiaoye", deliveryIds.xiaoye, "小叶子 · 绒爪递来的信", "普通", "在周年花园问小叶子是不是穿了玩偶服。他抱住你时任选一句回应，再收下他递来的信封。"),
   letter("yeshenhua", deliveryIds["radio-host"], "夜神华 · 夹在节目单里", "普通", "和夜神华聊起她当电台主持的原因，任选一个回答，再收下她递来的信。"),
   letter("kerry", "kerry-anniversary-letter", "Kerry · 灵验的祝福", "简单", "在晚安信箱里拆开 Kerry 的周年来信，看到正文即可。"),
   letter("suyan", deliveryIds.suyan, "苏颜 · 很多很多颗心", "简单", "和苏颜聊聊帽子，在大巴掌之后收下她递来的信。"),
-  letter("zhenghao", deliveryIds.zhenghao, "正号 · 池塘边的悄悄话", "简单", "在小镇南边的池塘旁摸摸正号，或告诉它你也想它，再收下信封。"),
+  letter("zhenghao", deliveryIds.zhenghao, "正号 · 池塘边的悄悄话", "简单", "在小镇南边的池塘旁摸摸正号，或告诉他你也想他，再收下信封。"),
   letter("rabe", deliveryIds.rabe, "Rabe · 深夜有了去处", "简单", "在勇气花园收下 Rabe 的信，当场或稍后拆开，看到正文即可。"),
   letter("xiaoyou", deliveryIds.xiaoyou, "一橙橘小佑 · 果篮底的心意", "普通", "尝过小佑给的橘子后，在游戏里的任意一个清晨再找小佑交谈，向他道谢并收下信封。"),
   letter("guli", deliveryIds.guli, "故里 · 从鱼尾拆开", "普通", "和故里聊起烘焙跑腿员的话题，任选一个回答，再收下带着蛋糕香味的信。"),
   letter("post", deliveryIds.post, "红笺 · 晚安寄到了", "普通", "在小镇和红笺交谈，问她说的「缘分」是什么。她把信投进晚安信箱时就能获得徽章。"),
   letter("patrick", deliveryIds.patrick, "派大星 · 火边留下的信", "探索", "派大星在花海营火旁放下信封后，走近拾起就能获得徽章。以后回来捡也可以。", "草地上有些心意，要等人走近才看得见。"),
-  letter("dianziyang", deliveryIds.dianziyang, "电子羊 · 新一年的存档点", "普通", "在小镇和电子羊交谈，收下它递来的周年信。"),
-  letter("pigeon", deliveryIds.pigeon, "鸽子 · 咕咕有信", "普通", "在周年花园和鸽子交谈，收下它捎来的周年信。"),
+  letter("dianziyang", deliveryIds.dianziyang, "电子羊 · 新一年的存档点", "普通", "在小镇和电子羊交谈，收下他递来的周年信。"),
+  letter("pigeon", deliveryIds.pigeon, "鸽子 · 咕咕有信", "普通", "在周年花园和鸽子交谈，收下他捎来的周年信。"),
   letter("xiaoaimen", "xiaoaimen-anniversary-letter", "小艾门 · 一枚红爪印", "简单", "在晚安信箱里拆开小艾门的周年来信，看到正文即可。"),
 ];
 
@@ -110,7 +110,7 @@ const explore: Definition[] = [
   { id: "star-bottle", chapter: "explore", name: "瓶里住着一片星空", difficulty: "挑战", description: "拾齐花海草地上的全部署名星。", hint: "草叶之间藏着一片可以捧在手里的夜空。" },
   { id: "camp", chapter: "explore", name: "火边多了一个座位", difficulty: "探索", description: "在花海营火旁连续坐满 30 秒，等到派大星来陪你。", hint: "这里的火，好像够两个人烤。" },
   { id: "garden-tape", chapter: "explore", name: "藏在花海的这一年", difficulty: "探索", description: "在花海篝火左边找到并收下周年录像带。", hint: "小叶子记得，芙芙这一年的影像收在了哪里。" },
-  { id: "flower-map", chapter: "explore", name: "绒爪画的小路", difficulty: "简单", description: "在周年花园向小叶子打听去花海的路，收到它的手绘地图。" },
+  { id: "flower-map", chapter: "explore", name: "绒爪画的小路", difficulty: "简单", description: "在周年花园向小叶子打听去花海的路，收到他的手绘地图。" },
   { id: "guardian-notebook", chapter: "explore", name: "守护者的扉页", difficulty: "普通", description: "在回声遗迹答应守护者试试谜题，收下《遗迹手记》。已经点亮星纹砖也可以回去找她领书。" },
   { id: "camp-encounters", chapter: "explore", name: "火光里的七次相遇", difficulty: "探索", description: "坐在花海营火旁，等七种奇遇自然出现。按 F、点芙芙或点回应按钮，每种分别回应一次。错过可以再等，分几次来也算。" },
   ...seals.map(({ id, name, hint }): Definition => ({

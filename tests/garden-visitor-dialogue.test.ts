@@ -82,5 +82,5 @@ test("Rabe changes gestures with her lines and can greet, tug, sign a heart and 
   f.choose("好哦，我会注意休息的");assert.equal(f.page.text,"");
   f.world.currentPhase="dusk";f.greet();assert.match(f.page.text,/体检/);assert.equal(f.page.gesture,"checklist");
   f.greet();assert.equal(f.page.gesture,"beckon");
-  f.choose("⌈和它们握握“手”⌋");assert.equal(f.page.gesture,"handshake");
+  f.choose("⌈和触手握握“手”⌋");assert.equal(f.page.gesture,"handshake");
 });

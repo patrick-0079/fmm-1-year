@@ -780,7 +780,7 @@ export function mountGame(progress: ReturnType<typeof readProgress>, journey: Jo
       else {
         const leave = { title: "先去逛逛", run: () => activities.close() };
         if (progress.gardenTape === "missing") {
-          activities.menu("放映机的带仓还空着。去问问花园里的小叶子，它知道周年录像带在哪儿。", [leave], spot, 2.4);
+          activities.menu("放映机的带仓还空着。去问问花园里的小叶子，他知道周年录像带在哪儿。", [leave], spot, 2.4);
         } else {
           activities.menu("放映机的带仓开着。把从花海带回来的周年录像带放进去吧。", [
             { title: "放入录像带", run: () => {
