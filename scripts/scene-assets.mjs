@@ -12,7 +12,7 @@ const groups = [
   [["garden"], "garden-creek-props"],
   [["garden", "challenge", "town"], "anniversary-visitors"],
   [["challenge"], "courage-garden courage-canopy courage-hollyhock courage-path-props-v35 gardener-tending gardener-hat courage-tall-flowers garden-bench apple-tree courage-tree-oak courage-tree-birch courage-tree-crabapple"],
-  [["*"], "courage-paper-scenes"],
+  [["*"], "courage-paper-scenes courage-paper-garden"],
   [["challenge", "ruins"], "elder-residents"],
   [["town"], "anniversary-town-v13 anniversary-town-hd-v13 town-quarry town-guests town-playground-animation town-pond-water arcade-blocks-v14 arcade-hop-v14 arcade-flight-v14 arcade-link-v14 arcade-postcard-v14"],
   [["town", ...interiors], "town-work-poses"],

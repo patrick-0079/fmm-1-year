@@ -23,9 +23,7 @@ export function renderCourageCard(found: readonly CourageDiscoveryId[]) {
     <header><div><h4>古树花园立体卡</h4><p>已展开 ${unfolded.length} / 5 处纸景</p></div>
       <button type="button" data-keepsakes data-focus="courage-back">返回纪念物</button></header>
     <div class="paper-garden" role="img" aria-label="古树下已经立起了${labels}。">
-      <div class="paper-leaf left"></div><div class="paper-leaf right"></div>
       <i aria-hidden="true" class="paper-cut paper-tree"></i>${cuts}
     </div>
-    <p class="courage-card-note">${unfolded.length === 5 ? "把花园轻轻合上，五处风景都能带回家。" : labels + "。"} </p>
   </article>`;
 }

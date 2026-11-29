@@ -67,7 +67,7 @@ test("switching full → invitation → full cleans the deployed directory", asy
   assert.ok(explicit.files.some(name => name.startsWith("assets/anniversary-town-hd-v13-")));
   assert.ok(explicit.files.some(name => name.startsWith("assets/town-playground-animation-")));
   const gameArt = ["town-work-poses", "garden-guest-routines", "gardener-hat", "guardian-moonstone", "meadow-jelly-bells",
-    "anniversary-garden-tree-free", "apple-basket", "courage-canopy", "courage-hollyhock", "courage-paper-scenes", "garden-creek-props", "anniversary-visitors"];
+    "anniversary-garden-tree-free", "apple-basket", "courage-canopy", "courage-hollyhock", "courage-paper-scenes", "courage-paper-garden", "garden-creek-props", "anniversary-visitors"];
   const walkSheets = await readdir(new URL("../src/assets/resident-walk/", import.meta.url));
   for (const sheet of walkSheets) {
     const prefix = "assets/" + sheet.slice(0, -5) + "-";
@@ -139,6 +139,7 @@ test("switching full → invitation → full cleans the deployed directory", asy
   }
   assert.deepEqual(entries.find(([file]) => file.startsWith("assets/rainbow-flowers-v15-"))?.[2], ["*"]);
   assert.deepEqual(entries.find(([file]) => file.startsWith("assets/courage-paper-scenes-"))?.[2], ["*"]);
+  assert.deepEqual(entries.find(([file]) => file.startsWith("assets/courage-paper-garden-"))?.[2], ["*"]);
   for (const prefix of ["courage-garden", "courage-canopy", "courage-hollyhock"])
     assert.deepEqual(entries.find(([file]) => file.startsWith("assets/" + prefix + "-"))?.[2], ["challenge"]);
   const npcScenes = entries.find(([file]) => file.startsWith("assets/town-npcs-"))?.[2];
