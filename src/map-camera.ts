@@ -6,7 +6,8 @@ export function mapCamera(map: { width: number; height: number }, target: Point,
   const w = 600 / zoom, h = 400 / zoom;
   return {
     zoom,
-    x: Math.max(0, Math.min(map.width - w, Math.round(target.x - w / 2))),
-    y: Math.max(0, Math.min(map.height - h, Math.round(target.y - h / 2))),
+    // Let the canvas resolve device pixels after zoom and display scaling.
+    x: Math.max(0, Math.min(map.width - w, target.x - w / 2)),
+    y: Math.max(0, Math.min(map.height - h, target.y - h / 2)),
   };
 }

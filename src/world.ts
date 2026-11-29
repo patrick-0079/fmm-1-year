@@ -33,6 +33,7 @@ import { clickedInteraction, nearbyInteraction } from "./interaction";
 import { drawInteractionGlints } from "./interaction-glints";
 import { reservedShortcut, readingTarget } from "./input";
 import { connectionLayers } from "./connections";
+import { prepareTownBreeze } from "./scenery-wind";
 import { crossedTownGate } from "./gate-layout";
 import { enteredTravelCircle, meadowExit } from "./meadow-map";
 import { meadowGate } from "./rainbow-flowers";
@@ -236,7 +237,7 @@ export class World {
       ? this.getActorPresentation() : null;
     const lean = presentation?.lean;
     c.save();
-    c.translate(Math.round(this.player.x), Math.round(this.player.y));
+    c.translate(this.player.x, this.player.y);
     c.scale(this.actorScale, this.actorScale);
     if (typeof lean === "number" && Number.isFinite(lean))
       c.rotate(Math.max(-0.12, Math.min(0.12, lean)));
@@ -525,6 +526,7 @@ export class World {
     const request = prepareMapArt(scene, loading).then(async () => {
       const [images] = await Promise.all([Promise.all(urls.map(url => loadSceneImage(url))), prepareSceneArt(scene)]);
       urls.forEach((url, index) => this.images.set(url, images[index]));
+      if (scene === "town") prepareTownBreeze(this.images.get(townDetailUrl)!, this.townMap);
       if (total) report?.(total, total, fallback);
     }).finally(() => { this.mapRequests.delete(scene); });
     this.mapRequests.set(scene, request);
@@ -892,8 +894,7 @@ export class World {
       : undefined;
     const drawPlayer = (c: CanvasRenderingContext2D) => {
       if (this.actorHidden) return;
-      const x = Math.round(this.player.x),
-        y = Math.round(this.player.y);
+      const { x, y } = this.player;
       c.fillStyle = "#53496045";
       c.beginPath();
       const shadow = this.actorScale;
@@ -1019,6 +1020,6 @@ export class World {
     c.stroke();
     c.restore();
     if (this.debugOutput)
-      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height ${Math.round(43 * this.actorScale * this.zoom)} in view / ${Math.round(43 * this.actorScale)} in world · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
+      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x.toFixed(1)},${this.camera.y.toFixed(1)} ×${this.zoom} · sprite height ${Math.round(43 * this.actorScale * this.zoom)} in view / ${Math.round(43 * this.actorScale)} in world · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
   }
 }

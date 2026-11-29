@@ -129,8 +129,8 @@ function faceBrush() {
 export function courageActorSightline(c: CanvasRenderingContext2D, atlas: HTMLImageElement | undefined,
   layers: readonly DepthLayer[], player: Point, seated: boolean, drawSprite: (surface: CanvasRenderingContext2D) => void) {
   if (!atlas?.naturalWidth) return;
-  const px = Math.round(player.x), py = Math.round(player.y);
-  const faceBaseline = py + (seated ? Math.round(3 * courageActorScale) : 0);
+  const { x: px, y: py } = player;
+  const faceBaseline = py + (seated ? 3 * courageActorScale : 0);
   const covers: Stamp[] = [];
   for (const layer of layers) {
     if (layer.y <= player.y || !layer.outline || !("frame" in layer.outline)) continue;

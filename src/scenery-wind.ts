@@ -2,6 +2,7 @@ import type { Point } from "./core";
 import type { World } from "./world";
 import { breezePulse, chimneyPhase, gustAge } from "./breeze.ts";
 import { artScale, cellHeight, cellWidth } from "./costume-frames.ts";
+import { townCanopies } from "./town-scenery.ts";
 
 type Rect = { x: number; y: number; w: number; h: number };
 // World-space ovals describe the soft part of a twig or fold and its travel at
@@ -293,6 +294,15 @@ function tileFor(art: HTMLImageElement, width: number, height: number, recipe: P
   return tile;
 }
 
+export function prepareTownBreeze(art: HTMLImageElement, { width, height }: { width: number; height: number }) {
+  // Read the HD painting while loading the map, before the first gust.
+  for (const tree of townCanopies) {
+    const recipe = canopyPatches.get(tree.x);
+    if (recipe) tileFor(art, width, height, recipe, tree.points);
+  }
+  for (const recipe of wheat) tileFor(art, width, height, recipe);
+}
+
 const modes = new WeakMap<World, { scene: string; last: number; strength: number; defer: boolean }>();
 export function windAllowance(world: World) {
   const time = world.ambientTime;
@@ -403,7 +413,8 @@ export function drawTownCrown(
     }
     const recipe = canopyPatches.get(tree.x), art = world.sceneryArtwork;
     const step = recipe && !still ? Math.round(windLevel(world, tree.x === 339 ? 0 : tree.x === 659 ? .48 : .86) * 6) : 0;
-    if (recipe && art?.naturalWidth && step) movingCover(c, world, tree.points, art, recipe, step);
+    if (recipe && art?.naturalWidth && step)
+      drawMapTile(c, world, tileFor(art, world.config.width, world.config.height, recipe, tree.points), step);
     else world.drawMapFragment(c, tree.points);
   };
   if (world.actorHidden || world.player.y >= tree.y || c.canvas !== world.canvas) {
@@ -413,7 +424,7 @@ export function drawTownCrown(
   // Leave room around the standing frame for hats and walking poses. The
   // actual dressed sprite supplies the alpha, including gaps between limbs.
   const w = cellWidth / artScale + 12, h = cellHeight / artScale + 12;
-  const frame = { x: Math.round(world.player.x) - w / 2, y: Math.round(world.player.y) + 4 - h, w, h };
+  const frame = { x: world.player.x - w / 2, y: world.player.y + 4 - h, w, h };
   if (!overlaps(bounds, frame)) {
     paint();
     return;

@@ -7,6 +7,7 @@ import {
   advancePath,
   touchingHazard,
   fitSprite,
+  PLAYER_SPEED,
 } from "../src/core.ts";
 import { scenes } from "../src/maps.ts";
 import { courageActorScale } from "../src/courage-actors.ts";
@@ -32,6 +33,24 @@ test("camera limits cover the painting up to its last pixel, including during a 
     assert.equal(southeast.zoom, magnification / courageActorScale);
     assert.equal(southeast.x + 600 / southeast.zoom, scene.width);
     assert.equal(southeast.y + 400 / southeast.zoom, scene.height);
+  }
+});
+
+test("the camera follows fractional walking steps evenly at both map scales", () => {
+  for (const [scene, scale] of [[scenes.town, 1], [scenes.challenge, courageActorScale]] as const) {
+    for (const refreshRate of [60, 120]) {
+      const step = PLAYER_SPEED / (refreshRate * Math.SQRT2);
+      let previous = mapCamera(scene, { x: scene.width / 2, y: scene.height / 2 }, scale);
+      for (let frame = 1; frame <= 12; frame++) {
+        const player = { x: scene.width / 2 + frame * step, y: scene.height / 2 - frame * step };
+        const camera = mapCamera(scene, player, scale);
+        assert.ok(Math.abs((camera.x - previous.x) - step) < 1e-9);
+        assert.ok(Math.abs((camera.y - previous.y) + step) < 1e-9);
+        assert.ok(Math.abs((player.x - camera.x) * camera.zoom - 300) < 1e-9);
+        assert.ok(Math.abs((player.y - camera.y) * camera.zoom - 200) < 1e-9);
+        previous = camera;
+      }
+    }
   }
 });
 
