@@ -100,7 +100,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
               <div class="garden-pocket">
                 <span class="pocket-items">${icon("gift")}<span class="bag-count">苹果 0 · 花朵 0 · 星屑 0</span></span>
                 <span class="exploration-count">${icon("star")} <span id="explored">0</span>/${EVENT_IDS.length} 个角落</span>
-                <span class="day-hint">${REAL_MINUTES_PER_DAY} 分钟一昼夜 · 找长椅休息，等一场黄昏和星夜</span>
+                <span class="day-hint">${REAL_MINUTES_PER_DAY} 分钟一昼夜</span>
                 <small class="save-status"></small>
               </div>
             </div>
