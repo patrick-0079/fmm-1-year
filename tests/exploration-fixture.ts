@@ -875,7 +875,9 @@ q("#check-market").addEventListener("click",()=>void run(async()=>{
   const orange=rainbowFlowers[1];await placeOnMap(orange.scene,orange.approach);world.interact();
   expect(state().rainbowFlowers.includes("prism-calendula"),"橙色金盏菊没有正常采集");
   const wreath=scenes.garden.spots.find(s=>s.id==="wreath")!;
-  world.switchScene("garden",wreath.approach);world.interact();q(".activity-close").click();
+  world.switchScene("garden",wreath.approach);world.interact();
+  await wait(()=>q(".activity-status").textContent?.includes("捡到一顶花环")===true);
+  q(".activity-close").click();
   if(!state().muted) q(".sound-toggle").click();
   const prefs=state(), bag=localStorage.getItem("fufu-souvenirs-v1");
   expect(bag?.includes("wreath") && !!landing(),"清档验收缺少真实收藏或位置存档");

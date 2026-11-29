@@ -108,6 +108,7 @@ export async function verifyNavigationRaces(world: World, log: (text: string) =>
   world.switchScene("garden");
   world.switchScene("garden", world.config.spots.find(spot => spot.id === "wreath")!.approach);
   world.interact();
+  await wait(() => q(".activity-status").textContent?.includes("捡到一顶花环") === true);
   const bag = readInventory(localStorage.getItem(INVENTORY_KEY));
   expect(bag.owned.includes("wreath") && bag.owned.includes("moonBag") && bag.bouquet && bag.equipped.backpack === "moonBag",
     "捡起花环覆盖了另一标签页的纪念品或穿搭");
