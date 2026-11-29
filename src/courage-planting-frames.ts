@@ -30,7 +30,6 @@ export const courageBloomFrames = {
 export const couragePlantingFrames: readonly AtlasEntry[] = [
   ["bench-edge-pink", 2, 1583, 120, 94, 1416, 684, 776, [[1416, 758], [1470, 775], [1536, 769]]],
   ["bench-gold", 2, 1914, 116, 59, 1359, 742, 794],
-  ["bench-left-daisies", 182, 1680, 138, 81, 1047, 692, 767],
   ["bench-left-irises", 241, 1844, 128, 65, 1175, 668, 731],
   ["bench-left-pink", 633, 1281, 137, 107, 1328, 651, 746, [[1328, 720], [1395, 744], [1465, 741]]],
   ["bench-right-pink", 291, 930, 181, 118, 1355, 619, 723, [[1355, 722], [1410, 724], [1460, 699], [1536, 679]]],

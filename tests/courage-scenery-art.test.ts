@@ -11,13 +11,16 @@ import { courageLandmarks, courageRareBloomBounds } from "../src/courage-layout.
 const atlasFile = fileURLToPath(new URL("../src/assets/courage-canopy.webp", import.meta.url));
 const decoded = sharp(atlasFile).extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
 
-test("the low daisy beds at the creek and north path leave the actor's shoes in front", async () => {
+test("low daisies leave the paths clear and the entire actor in front of the bench-side flowers", async () => {
   const { data, info } = await decoded;
   const scale = 15 / 16;
-  for (const [feetX, feetY] of [[1151, 236], [326, 141]]) {
+  for (const [feetX, feetY, halfWidth, height] of [
+    [1151, 236, 8, 13], [326, 141, 8, 13],
+    [1085, 688, 15, 55], // From the shoes to the head, beside the eastern bench.
+  ]) {
     for (const [name, sx, sy, w, h, nativeX, nativeY] of couragePlantingFrames) {
-      for (let dy = -13; dy <= 0; dy++) {
-        for (let dx = -8; dx <= 8; dx++) {
+      for (let dy = -height; dy <= 0; dy++) {
+        for (let dx = -halfWidth; dx <= halfWidth; dx++) {
           const x = Math.floor((feetX + dx + .5) / scale - nativeX);
           const y = Math.floor((feetY + dy + .5) / scale - nativeY);
           if (x >= 0 && x < w && y >= 0 && y < h)
