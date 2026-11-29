@@ -1,7 +1,10 @@
 import type { Point } from "./core";
 import type { World } from "./world";
+import type { SceneId } from "./maps.ts";
 import { breezePulse, chimneyPhase, gustAge } from "./breeze.ts";
 import { artScale, cellHeight, cellWidth } from "./costume-frames.ts";
+import { tentRoof } from "./meadow-ground.ts";
+import { stairLintel } from "./ruins-map.ts";
 import { townCanopies } from "./town-scenery.ts";
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -22,6 +25,7 @@ interface Tile extends Rect {
 const patch = (...folds: Fold[]): Patch => ({ folds });
 const curtain = patch([223.3, 78.8, 9.1, 8.6, 1.35, -0.85], [216.8, 75.7, 4.8, 8.7, 0.5, -0.28]);
 const tent = patch([188.5, 146.1, 7.5, 8.2, 1.45, -1.75], [183.1, 140.2, 5, 7, 0.5, -0.55]);
+const tentForeground = { ...tent };
 const ivy = patch([417.5, 491.1, 4.8, 7.8, 1.35, -0.48], [484.8, 493.9, 4.1, 7.2, 1.1, -0.54]);
 const ivyForeground = { ...ivy };
 // Native 1536px art: the little blue openings between individual trailing
@@ -294,13 +298,25 @@ function tileFor(art: HTMLImageElement, width: number, height: number, recipe: P
   return tile;
 }
 
-export function prepareTownBreeze(art: HTMLImageElement, { width, height }: { width: number; height: number }) {
-  // Read the HD painting while loading the map, before the first gust.
-  for (const tree of townCanopies) {
-    const recipe = canopyPatches.get(tree.x);
-    if (recipe) tileFor(art, width, height, recipe, tree.points);
+export function prepareSceneryBreeze(scene: SceneId, art: HTMLImageElement,
+  { width, height }: { width: number; height: number }) {
+  // Read scenery pixels during map loading, before rendering the first pose.
+  if (scene === "town") {
+    for (const tree of townCanopies) {
+      const recipe = canopyPatches.get(tree.x);
+      if (recipe) tileFor(art, width, height, recipe, tree.points);
+    }
+    for (const recipe of wheat) tileFor(art, width, height, recipe);
+  } else if (scene === "ruins") {
+    // The gaps through the hanging ivy also need the clipped still pose.
+    pose(tileFor(art, width, height, ivyForeground, stairLintel), 0);
+    tileFor(art, width, height, ivy);
+  } else if (scene === "meadow") {
+    tileFor(art, width, height, tent);
+    tileFor(art, width, height, tentForeground, tentRoof);
+  } else if (scene === "room") {
+    tileFor(art, width, height, curtain);
   }
-  for (const recipe of wheat) tileFor(art, width, height, recipe);
 }
 
 const modes = new WeakMap<World, { scene: string; last: number; strength: number; defer: boolean }>();
@@ -363,7 +379,6 @@ export function drawCurtainBreeze(c: CanvasRenderingContext2D, world: World) {
 // The roof and lintel paint over actors behind them. Composite the complete
 // native silhouette once so its bent tips stay transparent over the actor.
 // Also warp the ground pass, which shows through the space a lifted hem leaves.
-const foregroundCopies = new Map<Patch, Patch>([[ivy, ivyForeground]]);
 export function drawFabricGround(c: CanvasRenderingContext2D, world: World) {
   const recipe = world.scene === "ruins" ? ivy : tent;
   mapTile(c, world, recipe, windLevel(world, 0.5));
@@ -376,23 +391,8 @@ export function drawFlexibleCover(c: CanvasRenderingContext2D, world: World, out
     world.drawMapFragment(c, outline);
     return;
   }
-  const recipe = world.scene === "ruins" ? ivy : tent;
-  movingCover(c, world, outline, art, recipe, step);
-}
-function movingCover(
-  c: CanvasRenderingContext2D,
-  world: World,
-  outline: Point[],
-  art: HTMLImageElement,
-  recipe: Patch,
-  step: number,
-) {
-  let copy = foregroundCopies.get(recipe);
-  if (!copy) {
-    copy = { ...recipe };
-    foregroundCopies.set(recipe, copy);
-  }
-  const tile = tileFor(art, world.config.width, world.config.height, copy, outline);
+  const recipe = world.scene === "ruins" ? ivyForeground : tentForeground;
+  const tile = tileFor(art, world.config.width, world.config.height, recipe, outline);
   drawMapTile(c, world, tile, step);
 }
 

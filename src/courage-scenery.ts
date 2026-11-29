@@ -126,6 +126,11 @@ function faceBrush() {
   return brush;
 }
 
+export function prepareCourageSightline(atlas: HTMLImageElement) {
+  for (const stamp of tallFrames.values()) getStampAlpha(atlas, stamp);
+  faceBrush();
+}
+
 export function courageActorSightline(c: CanvasRenderingContext2D, atlas: HTMLImageElement | undefined,
   layers: readonly DepthLayer[], player: Point, seated: boolean, drawSprite: (surface: CanvasRenderingContext2D) => void) {
   if (!atlas?.naturalWidth) return;

@@ -73,6 +73,13 @@ function glassMask(artwork: HTMLImageElement) {
   return mask;
 }
 
+export function prepareRoomWindow(artwork: HTMLImageElement) {
+  const sky = sceneArt.skies;
+  if (!artwork.naturalWidth || !sky.naturalWidth) return;
+  glassMask(artwork);
+  for (const phase of ["dawn", "day", "dusk"] as const) cloudSprite(sky, phase);
+}
+
 /** Trace the actual glass, leaving the mullions, curtains and sill untouched. */
 export function drawRoomWindow(
   c: CanvasRenderingContext2D,

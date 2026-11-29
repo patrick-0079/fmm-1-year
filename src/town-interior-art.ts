@@ -132,6 +132,17 @@ export function paintTownInteriorLight(c: CanvasRenderingContext2D, image: HTMLI
   c.restore();
 }
 
+const preparedInteriorLights = new WeakSet<HTMLImageElement>();
+export function prepareTownInteriorLight(image: HTMLImageElement, scene: TownInteriorId) {
+  if (preparedInteriorLights.has(image)) return;
+  // Compositing the first crossfade forces the atlas to rasterize on Canvas.
+  const scratch = document.createElement("canvas");
+  scratch.width = 600;
+  scratch.height = 400;
+  paintTownInteriorLight(scratch.getContext("2d")!, image, scene, "dusk", { from: "dusk", to: "night", mix: .5 });
+  preparedInteriorLights.add(image);
+}
+
 export function interiorFurniture(
   image: HTMLImageElement, scene: TownInteriorId, phase: Phase, keepsakes: TownKeepsakes, effect: RoomEffect | undefined, time: number,
   showOutlines = false,

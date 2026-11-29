@@ -17,6 +17,11 @@ import wellUrl from "./assets/echo-well.webp";
 import { crossedEchoGate, townQuarry } from "./ruins-map";
 import { meadowAtlasUrl, orchardAtlasUrl } from "./wild-art";
 import { prepareSceneArt, sceneArt } from "./scene-art";
+import { prepareRoomWindow } from "./window-sky";
+import { preparePlushFrames } from "./plush-idle";
+import { prepareCampGuestArt } from "./camp-guest";
+import { prepareSceneDaylight } from "./scene-daylight";
+import { prepareTownLight } from "./town-light";
 import { prepareMapArt, loadSceneImage } from "./texture-cache";
 import type { LoadProgress } from "./resource-queue";
 import trapsUrl from "./assets/courage-path-props-v35.webp";
@@ -33,7 +38,7 @@ import { clickedInteraction, nearbyInteraction } from "./interaction";
 import { drawInteractionGlints } from "./interaction-glints";
 import { reservedShortcut, readingTarget } from "./input";
 import { connectionLayers } from "./connections";
-import { prepareTownBreeze } from "./scenery-wind";
+import { prepareSceneryBreeze } from "./scenery-wind";
 import { crossedTownGate } from "./gate-layout";
 import { enteredTravelCircle, meadowExit } from "./meadow-map";
 import { meadowGate } from "./rainbow-flowers";
@@ -58,10 +63,10 @@ import {
 } from "./core";
 import { scenes, type BaseSceneId, type Hotspot, type Scene, type SceneId } from "./maps";
 import { courageLanternLayers } from "./courage-lanterns";
-import { courageActorSightline } from "./courage-scenery";
+import { courageActorSightline, prepareCourageSightline } from "./courage-scenery";
 import { isTownInterior, type TownInteriorId } from "./town-interior-id";
 import { crossedInteriorDoor } from "./town-interiors";
-import { interiorWindowLayers, paintTownInterior, paintTownInteriorLight, townInteriorArt } from "./town-interior-art";
+import { interiorWindowLayers, paintTownInterior, paintTownInteriorLight, prepareTownInteriorLight, townInteriorArt } from "./town-interior-art";
 import type { RoomEffect } from "./town-interior-activities";
 import type { DaylightMix } from "./daylight-mix";
 export { scenes, type SceneId } from "./maps";
@@ -526,7 +531,30 @@ export class World {
     const request = prepareMapArt(scene, loading).then(async () => {
       const [images] = await Promise.all([Promise.all(urls.map(url => loadSceneImage(url))), prepareSceneArt(scene)]);
       urls.forEach((url, index) => this.images.set(url, images[index]));
-      if (scene === "town") prepareTownBreeze(this.images.get(townDetailUrl)!, this.townMap);
+      const background = this.images.get(scene === "town" ? townDetailUrl : art[scene])!;
+      prepareSceneryBreeze(scene, background, scene === "town" ? this.townMap : scenes[scene]);
+      switch (scene) {
+        case "room":
+          prepareRoomWindow(background);
+          prepareSceneDaylight(scene);
+          break;
+        case "garden":
+          preparePlushFrames(sceneArt.xiaoye);
+          prepareSceneDaylight(scene);
+          break;
+        case "challenge":
+          prepareCourageSightline(this.images.get(courageCanopyUrl)!);
+          prepareSceneDaylight(scene);
+          break;
+        case "meadow":
+          prepareCampGuestArt(sceneArt.patrickCamp);
+          break;
+        case "town":
+          prepareTownLight();
+          break;
+        default:
+          if (isTownInterior(scene)) prepareTownInteriorLight(background, scene);
+      }
       if (total) report?.(total, total, fallback);
     }).finally(() => { this.mapRequests.delete(scene); });
     this.mapRequests.set(scene, request);
@@ -669,6 +697,9 @@ export class World {
     this.updateCamera();
     this.onNearby(null);
     this.onScene(scene);
+    // Paint the arrival while the transition still owns input and is on screen.
+    this.draw();
+    this.last = 0;
   }
   interact() {
     if (this.paused || this.busy || this.suspended) return;

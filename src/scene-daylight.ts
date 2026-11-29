@@ -68,6 +68,10 @@ function grade(scene: Scene, phase: Phase) {
   return sheet;
 }
 
+export function prepareSceneDaylight(scene: Scene) {
+  for (const phase of Object.keys(palettes[scene]) as Phase[]) grade(scene, phase);
+}
+
 /** Each stop is rasterized once, at half size: only its smooth atmospheric light is cached. */
 export function drawSceneDaylight(c: CanvasRenderingContext2D, scene: Scene, light: DaylightMix) {
   const first = grade(scene, light.from);

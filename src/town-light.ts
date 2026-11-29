@@ -35,6 +35,11 @@ function sky(phase: Phase) {
   skies.set(phase, image);
   return image;
 }
+
+export function prepareTownLight() {
+  for (const phase of Object.keys(palettes) as Phase[]) sky(phase);
+}
+
 export function drawTownLight(
   c: CanvasRenderingContext2D,
   hour: number,

@@ -1,6 +1,15 @@
 import { xiaoyeFrames } from "./xiaoye-data";
 
-const frames=new Map<string,HTMLCanvasElement>();
+type PlushFrameSet = { frames: Map<string, HTMLCanvasElement>; prepared: boolean };
+const frameSets = new WeakMap<HTMLImageElement, PlushFrameSet>();
+function frameSet(image: HTMLImageElement) {
+  let set = frameSets.get(image);
+  if (!set) {
+    set = { frames: new Map(), prepared: false };
+    frameSets.set(image, set);
+  }
+  return set;
+}
 const eyes=[[.546,.345,.062,.052],[.820,.312,.052,.049]];
 const lidColor=[99,60,45];
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
@@ -10,6 +19,7 @@ const smooth=(v:number)=>{const x=clamp(v);return x*x*(3-2*x);};
 export function plushWaveFrame(image:HTMLImageElement, night:boolean, step:number) {
   if (!step) return;
   const key="wave/"+night+"/"+step;
+  const { frames } = frameSet(image);
   const cached=frames.get(key);
   if(cached)return cached;
   const f=xiaoyeFrames[night?3:1], h=174, scale=h/f.h, w=Math.round(f.w*scale);
@@ -49,6 +59,7 @@ export const lampLift=(p:ReturnType<typeof plushIdleMotion>,height:number,mirror
 export function plushIdleFrame(image:HTMLImageElement,night:boolean,pose:ReturnType<typeof plushIdleMotion>) {
   if(!(pose.ear || pose.blink || pose.up || pose.swing))return;
   const key=[night,pose.ear,pose.blink,pose.up,pose.swing].join("/");
+  const { frames } = frameSet(image);
   const cached=frames.get(key);
   if(cached)return cached;
   const f=xiaoyeFrames[night?2:0], h=174,w=Math.round(f.w/f.h*h);
@@ -89,4 +100,24 @@ export function plushIdleFrame(image:HTMLImageElement,night:boolean,pose:ReturnT
     }
   }
   c.putImageData(out,0,0);frames.set(key,canvas);return canvas;
+}
+
+export function preparePlushFrames(image: HTMLImageElement) {
+  if (!image.naturalWidth) return;
+  const set = frameSet(image);
+  if (set.prepared) return;
+
+  const still = { ear: 0, blink: 0, up: 0, swing: 0 };
+  for (let ear = 1; ear <= 4; ear++) plushIdleFrame(image, false, { ...still, ear });
+  for (let blink = 1; blink <= 3; blink++) plushIdleFrame(image, false, { ...still, blink });
+  for (let up = 1; up <= 5; up++) plushIdleFrame(image, true, { ...still, up });
+  // The swing follows the lift. Include the brief poses between adjacent lift steps.
+  for (const [up, swing] of [[5, 1], [5, 2], [4, 2], [3, 2], [2, 2], [1, 2], [1, 1], [0, 1], [0, -1]]) {
+    plushIdleFrame(image, true, { ...still, up, swing });
+  }
+  for (let step = 1; step <= 6; step++) {
+    plushWaveFrame(image, false, step);
+    plushWaveFrame(image, true, step);
+  }
+  set.prepared = true;
 }
