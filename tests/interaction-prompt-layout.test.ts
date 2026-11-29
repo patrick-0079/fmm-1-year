@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { placeInteractionPrompt, promptHoverContains, type PromptBox } from "../src/interaction-prompt-layout.ts";
 import { townAttractionSpots } from "../src/town-attraction-layout.ts";
+import { mapCamera } from "../src/map-camera.ts";
+import { scenes } from "../src/maps.ts";
 
 const overlap = (a: PromptBox, b: PromptBox) =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
@@ -96,11 +98,11 @@ test("the wish-tile prompt leaves the paved crossing east of (596,340) open to t
   const spot = townAttractionSpots.find(spot => spot.id === "arcade-link")!;
   const cue = spot.cue!;
   assert.ok(cue.walkway);
+  const camera = mapCamera(scenes.town, { x:596, y:340 }, 1);
   for (const width of [298, 360, 934]) {
     const viewport = { w: width, h: width * 2 / 3 };
-    const scale = .9 * width / 600;
-    // The town camera is centered on the player at the west end of the crossing.
-    const project = (x: number, y: number) => ({ x: (x - 263) * scale, y: (y - 118) * scale });
+    const scale = camera.zoom * width / 600;
+    const project = (x: number, y: number) => ({ x: (x - camera.x) * scale, y: (y - camera.y) * scale });
     const box = (x: number, y: number, w: number, h: number) => ({ ...project(x, y), w: w * scale, h: h * scale });
     const fromSpot = (r: PromptBox) => box(spot.x + r.x, spot.y + r.y, r.w, r.h);
     const anchor = project(spot.x + cue.anchor.x, spot.y + cue.anchor.y);

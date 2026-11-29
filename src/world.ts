@@ -25,6 +25,7 @@ import { emptyInventory, type Equipped } from "./items";
 import { bedRest, benchRest, type RestState } from "./rest";
 import { artScale, avatarPose } from "./costume-frames";
 import { courageActorBounds, courageActorScale } from "./courage-actors";
+import { mapCamera } from "./map-camera";
 import { avatarUrls, drawAvatar } from "./avatar";
 import type { CampAvatarPose } from "./camp-costumes";
 import type { Facing } from "./equipment";
@@ -114,8 +115,8 @@ export class World {
   readonly chats: ResidentChats;
   isPresentingDialogue: () => boolean = () => false;
   player: Point = { ...scenes.room.spawn };
-  private camera: Point = { x: 0, y: 0 };
-  private zoom = 1;
+  private camera = { x: 0, y: 0, zoom: 1 };
+  private get zoom() { return this.camera.zoom; }
   private focus: { point: Point; zoom: number } | null = null;
   private images = new Map<string, HTMLImageElement>();
   private mapRequests = new Map<SceneId, Promise<void>>();
@@ -855,26 +856,7 @@ export class World {
     this.stepDistance = next % avatarStride;
   }
   private updateCamera() {
-    this.zoom = this.focus?.zoom ?? (this.scene === "town" ? 0.9 : 1);
-    const center = this.focus?.point ?? this.player;
-    this.camera.x = Math.round(
-      Math.max(
-        0,
-        Math.min(
-          this.config.width - 600 / this.zoom,
-          center.x - 300 / this.zoom,
-        ),
-      ),
-    );
-    this.camera.y = Math.round(
-      Math.max(
-        0,
-        Math.min(
-          this.config.height - 400 / this.zoom,
-          center.y - 200 / this.zoom,
-        ),
-      ),
-    );
+    this.camera = mapCamera(this.config, this.focus?.point ?? this.player, this.actorScale, this.focus?.zoom);
   }
   private draw() {
     const c = this.ctx,
@@ -1037,6 +1019,6 @@ export class World {
     c.stroke();
     c.restore();
     if (this.debugOutput)
-      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height ${Math.round(43 * this.actorScale)} / exact crop · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
+      this.debugOutput.textContent = `${this.scene} · feet ${this.player.x.toFixed(1)},${this.player.y.toFixed(1)} · respawn home-bed · pose ${this.restState?.kind ?? "standing"} · camera ${this.camera.x},${this.camera.y} ×${this.zoom} · sprite height ${Math.round(43 * this.actorScale * this.zoom)} in view / ${Math.round(43 * this.actorScale)} in world · ${this.busy ? "stumble" : this.paused ? "paused" : "walk"} · path ${this.path.length}`;
   }
 }
