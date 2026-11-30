@@ -417,8 +417,20 @@ q("#check-fox").addEventListener("click",()=>void run(async()=>{
     await go("garden", i === 1);expect(state().roomFox.missed===i+1,"离开没有结算");
   }
   await world.prepareScene("challenge");
-  world.switchScene("challenge",scenes.challenge.hazards[0]);
-  await wait(()=>world.scene==="room" && !q(".bed-note").hidden);
+  const drawEnvironment = world.onEnvironment;
+  let firstRoomPose: string | null | undefined;
+  world.onEnvironment = (context, time) => {
+    if (world.scene === "room" && firstRoomPose === undefined)
+      firstRoomPose = world.restState?.kind ?? null;
+    drawEnvironment(context, time);
+  };
+  try {
+    world.switchScene("challenge",scenes.challenge.hazards[0]);
+    await wait(() => firstRoomPose !== undefined && !q(".bed-note").hidden);
+  } finally {
+    world.onEnvironment = drawEnvironment;
+  }
+  expect(firstRoomPose === "lying", "复活后第一帧没有直接显示床上的躺姿");
   expect(state().achievements.earned.includes("bed-note"),"陷阱复活便签展开后没有盖章");
   expect(q(".bed-note small").textContent?.includes("起身"),"床上的便签没有提示如何起身");
   expect(bubble.hidden && state().roomFox.waitingForNote,"小狐狸抢在便签之前问候");

@@ -61,6 +61,10 @@ function alignedCampSheet(sheet: HTMLImageElement) {
   return output;
 }
 
+export function prepareCampGuestArt(sheet: HTMLImageElement) {
+  if (sheet.naturalWidth) alignedCampSheet(sheet);
+}
+
 type CampWorld = Pick<World, "scene" | "restState" | "paused">;
 interface CampVisit {
   seat: RestState;

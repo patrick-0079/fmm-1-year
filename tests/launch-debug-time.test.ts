@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { formatBeijingInput, parseBeijingInput } from "../src/launch/beijing-input.ts";
+import { OPEN_AT } from "../src/launch/time.ts";
 
 test("debug fields mean Beijing time regardless of the browser's own timezone", () => {
-  const opening = Date.parse("2026-12-01T14:10:00Z");
-  assert.equal(formatBeijingInput(opening), "2026-12-01T22:10:00");
-  assert.equal(parseBeijingInput("2026-12-01T22:10"), opening);
-  assert.equal(parseBeijingInput("2026-12-01T22:10:09"), opening + 9000);
+  assert.equal(formatBeijingInput(OPEN_AT), "2026-12-01T22:40:00");
+  assert.equal(parseBeijingInput("2026-12-01T22:40"), OPEN_AT);
+  assert.equal(parseBeijingInput("2026-12-01T22:40:09"), OPEN_AT + 9000);
   assert.equal(formatBeijingInput(Date.parse("2026-12-31T18:00:00Z")), "2027-01-01T02:00:00");
   assert.equal(parseBeijingInput("1970-01-01T08:00:00"), 0);
   assert.equal(formatBeijingInput(parseBeijingInput("9999-12-31T23:59:59")!), "9999-12-31T23:59:59");
